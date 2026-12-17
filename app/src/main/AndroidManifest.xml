@@ -27,7 +27,7 @@
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
         <package android:name="com.instagram.android" />
-        <!-- Akun Auvalys: the browser's Custom Tabs service, so the sign-in sheet is started and connected ahead -->
+        <!-- Akun Nocturne: the browser's Custom Tabs service, so the sign-in sheet is started and connected ahead -->
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />
         </intent>
@@ -42,7 +42,7 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
-    <!-- poster and share pictures: saving into Pictures/Auvalys on Android 8 and 9 (10+ needs no permission) -->
+    <!-- poster and share pictures: saving into Pictures/Nocturne on Android 8 and 9 (10+ needs no permission) -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
@@ -55,7 +55,7 @@
         android:required="false" />
 
     <application
-        android:name=".AuvalysApp"
+        android:name=".NocturneApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
@@ -65,7 +65,7 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:enableOnBackInvokedCallback="true"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Auvalys">
+        android:theme="@style/Theme.Nocturne">
 
         <!-- the launcher entries are the activity-aliases below (one per app icon) -->
         <activity
@@ -107,35 +107,35 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
-            <!-- Titik Temu invites (FEATURES 40): the https link is an App Link (srv.auvalys.id serves assetlinks.json) -->
+            <!-- Titik Temu invites (FEATURES 40): the https link is an App Link (srv.nocturne.id serves assetlinks.json) -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
-                <data android:host="srv.auvalys.id" />
+                <data android:host="srv.nocturne.id" />
                 <data android:pathPrefix="/t/" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="auvalys" android:host="temu" />
+                <data android:scheme="nocturne" android:host="temu" />
             </intent-filter>
-            <!-- Dengar Bersama room invites (FEATURES 41): an App Link like the Titik Temu one, and auvalys://room -->
+            <!-- Dengar Bersama room invites (FEATURES 41): an App Link like the Titik Temu one, and nocturne://room -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
-                <data android:host="srv.auvalys.id" />
+                <data android:host="srv.nocturne.id" />
                 <data android:pathPrefix="/r/" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="auvalys" android:host="room" />
+                <data android:scheme="nocturne" android:host="room" />
             </intent-filter>
             <!-- shared playlists (FEATURES 44): an App Link like the room and Titik Temu ones; the page needs no account -->
             <intent-filter android:autoVerify="true">
@@ -143,7 +143,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
-                <data android:host="srv.auvalys.id" />
+                <data android:host="srv.nocturne.id" />
                 <data android:pathPrefix="/p/" />
             </intent-filter>
         </activity>
@@ -429,7 +429,7 @@
             android:excludeFromRecents="false"
             android:exported="false"
             android:process=":crash"
-            android:theme="@style/Theme.Auvalys" />
+            android:theme="@style/Theme.Nocturne" />
 
         <provider
             android:name=".feature.about.LookFileProvider"
@@ -445,9 +445,9 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.Auvalys" />
+            android:theme="@style/Theme.Nocturne" />
 
-        <!-- PC sync code (auvalys://sync?..., or the earlier zaneva://sync?... and auralys://sync?...) scanned with another camera app
+        <!-- PC sync code (nocturne://sync?..., or the earlier zaneva://sync?... and auralys://sync?...) scanned with another camera app
              opens the sync screen; nothing starts before the user confirms -->
         <activity
             android:name=".feature.sync.SyncLinkActivity"
@@ -455,12 +455,12 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:taskAffinity=""
-            android:theme="@style/Theme.Auvalys">
+            android:theme="@style/Theme.Nocturne">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="auvalys" android:host="sync" />
+                <data android:scheme="nocturne" android:host="sync" />
                 <!-- the name in between (Zaneva), still accepted -->
                 <data android:scheme="zaneva" android:host="sync" />
                 <!-- wire name shared with the PC app: its QR codes still say auralys://sync until it is renamed -->
@@ -468,11 +468,11 @@
             </intent-filter>
         </activity>
 
-        <!-- Akun Auvalys: the end of the Google sign-in in the browser (auvalys://auth/done?code=..&state=..). It shows
+        <!-- Akun Nocturne: the end of the Google sign-in in the browser (nocturne://auth/done?code=..&state=..). It shows
              nothing: it hands the code over (checked against the state the app sent) and brings the app back, which
              closes the Custom Tab. -->
         <activity
-            android:name=".feature.account.auvalys.AuthDoneActivity"
+            android:name=".feature.account.nocturne.AuthDoneActivity"
             android:excludeFromRecents="true"
             android:exported="true"
             android:noHistory="true"
@@ -481,7 +481,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="auvalys" android:host="auth" android:path="/done" />
+                <data android:scheme="nocturne" android:host="auth" android:path="/done" />
             </intent-filter>
         </activity>
 
@@ -493,8 +493,8 @@
             android:launchMode="singleInstance"
             android:noHistory="false"
             android:showWhenLocked="true"
-            android:taskAffinity="com.auvalys.music.lockscreen"
-            android:theme="@style/Theme.Auvalys.LockScreen" />
+            android:taskAffinity="com.nocturne.music.lockscreen"
+            android:theme="@style/Theme.Nocturne.LockScreen" />
 
         <!-- lyrics share pictures (its own provider class, so it never clashes with other features') -->
         <provider
@@ -564,7 +564,7 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:taskAffinity=""
-            android:theme="@style/Theme.Auvalys.Invisible" />
+            android:theme="@style/Theme.Nocturne.Invisible" />
         <!-- library: downloads keep running with a notification -->
         <service
             android:name=".feature.downloads.DownloadService"
@@ -586,13 +586,13 @@
             android:name=".feature.lyrics.share.ShareVideoActivity"
             android:exported="false"
             android:label="@string/lyrics_share_video"
-            android:theme="@style/Theme.Auvalys" />
+            android:theme="@style/Theme.Nocturne" />
         <!-- create: poster maker (feature/poster) -->
         <activity
             android:name=".feature.poster.PosterActivity"
             android:exported="false"
             android:label="@string/poster_title"
-            android:theme="@style/Theme.Auvalys"
+            android:theme="@style/Theme.Nocturne"
             android:windowSoftInputMode="adjustResize" />
         <!-- end poster maker -->
 
@@ -671,7 +671,7 @@
             android:exported="true"
             android:label="@string/widget_settings_title"
             android:taskAffinity=""
-            android:theme="@style/Theme.Auvalys">
+            android:theme="@style/Theme.Nocturne">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
@@ -684,9 +684,9 @@
             android:exported="true"
             android:label="@string/recognition_title"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.Auvalys">
+            android:theme="@style/Theme.Nocturne">
             <intent-filter>
-                <action android:name="com.auvalys.music.action.RECOGNITION" />
+                <action android:name="com.nocturne.music.action.RECOGNITION" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
@@ -696,7 +696,7 @@
             android:foregroundServiceType="microphone">
             <!-- started by the Quick Settings tile's helper (feature/playback/tile, engineer sound) -->
             <intent-filter>
-                <action android:name="com.auvalys.music.action.RECOGNIZE_BACKGROUND" />
+                <action android:name="com.nocturne.music.action.RECOGNIZE_BACKGROUND" />
             </intent-filter>
         </service>
         <!-- end music recognition -->

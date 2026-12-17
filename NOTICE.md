@@ -1,12 +1,17 @@
 # Third-party notices
 
-Auvalys is free software by DAPZ.DEV, released under the GNU General Public License version 3 (see `LICENSE`). It uses
-the open-source components below; each keeps its own licence.
+Nocturne is a fork of **Auvalys** by **DAPZ.DEV** (https://auvalys.id), released under the GNU General Public License
+version 3 (see `LICENSE`). The application id, package names, resources and user-facing text were renamed from Auvalys to
+Nocturne; the code itself is the work of DAPZ.DEV and its upstream credits below. This fork is not an official Auvalys
+release.
+
+The app uses the open-source components below; each keeps its own licence.
 
 ## GPL-3.0 projects credited
 
-| Project | Licence | What Auvalys owes it |
+| Project | Licence | What this app owes it |
 |---|---|---|
+| Auvalys (https://auvalys.id) | GPL-3.0 | the whole application: this fork renames its package, resources and text but keeps its code |
 | Metrolist (https://github.com/MetrolistGroup/Metrolist) | GPL-3.0 | some translations and constant values that came into Auvalys through the old Auralys app |
 | SongRec (https://github.com/marin-m/SongRec) | GPL-3.0 | the audio fingerprint method used by music recognition |
 
@@ -88,5 +93,5 @@ The logo (carried over from Auralys) and its launcher variants, the developer ba
 ## Trademarks
 
 YouTube and YouTube Music are trademarks of Google LLC. Spotify is a trademark of Spotify AB. Apple Music and Shazam are
-trademarks of Apple Inc. Telegram and TikTok are trademarks of their respective owners. Auvalys is not affiliated with,
-sponsored or endorsed by any of them.
+trademarks of Apple Inc. Telegram and TikTok are trademarks of their respective owners. Nocturne is not affiliated with,
+sponsored or endorsed by any of them, nor with DAPZ.DEV.

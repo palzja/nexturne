@@ -200,7 +200,7 @@
     <!-- storage -->
 
     <!-- about -->
-    <string name="look_about_title">About Auvalys</string>
+    <string name="look_about_title">About Nocturne</string>
     <string name="look_version_line">%1$s  ·  universal</string>
     <string name="look_developer">Developer</string>
     <string name="look_social">Social</string>
@@ -211,27 +211,27 @@
     <string name="look_qris">QRIS code</string>
     <string name="look_qris_hint">Scan with an e-wallet or banking app. Any amount.</string>
     <string name="look_save_qris">Save QRIS</string>
-    <string name="look_qris_saved">QRIS saved to Pictures/Auvalys</string>
+    <string name="look_qris_saved">QRIS saved to Pictures/Nocturne</string>
     <string name="look_qris_save_failed">Couldn\'t save the QRIS</string>
     <string name="look_support_note">Optional. Every feature stays free.</string>
     <string name="look_licences">Open-source licences</string>
-    <string name="look_licences_intro">Auvalys uses the following open-source work, each under its own licence.</string>
+    <string name="look_licences_intro">Nocturne uses the following open-source work, each under its own licence.</string>
     <string name="look_licences_libraries">Libraries</string>
     <string name="look_licences_icons">Icons</string>
     <string name="look_licences_fonts">Fonts</string>
     <string name="look_licences_data">Models and data</string>
     <string name="look_licences_count">%1$s · %2$d libraries</string>
-    <string name="look_licences_trademarks">YouTube and YouTube Music are trademarks of Google LLC. Spotify is a trademark of Spotify AB. Apple Music and Shazam are trademarks of Apple Inc. Telegram and TikTok are trademarks of their respective owners. Auvalys is not affiliated with or endorsed by them.</string>
+    <string name="look_licences_trademarks">YouTube and YouTube Music are trademarks of Google LLC. Spotify is a trademark of Spotify AB. Apple Music and Shazam are trademarks of Apple Inc. Telegram and TikTok are trademarks of their respective owners. Nocturne is not affiliated with or endorsed by them.</string>
 
     <!-- crash -->
-    <string name="look_crash_title">Auvalys stopped</string>
+    <string name="look_crash_title">Nocturne stopped</string>
     <string name="look_crash_text">Something went wrong. This report helps fix it.</string>
     <string name="look_crash_share">Share report</string>
     <string name="look_glass_blur_desc">Blurs the background behind the bottom bar and dialogs. Turn off if it feels heavy.</string>
     <string name="look_dynamic_icon_colors_desc">The home screen icon follows your phone\'s theme colours</string>
-    <string name="look_hide_thumbnail_desc">Shows the Auvalys logo instead</string>
+    <string name="look_hide_thumbnail_desc">Shows the Nocturne logo instead</string>
     <string name="look_crop_art_desc">Makes video thumbnails square</string>
-    <string name="look_support_title">Support Auvalys</string>
+    <string name="look_support_title">Support Nocturne</string>
     <string name="look_merchant">Merchant name</string>
     <string name="look_mode_system_a11y">System mode</string>
     <string name="look_mode_light_a11y">Light mode</string>
@@ -239,7 +239,7 @@
     <string name="look_mode_black_a11y">Pure black mode</string>
     <string name="look_palette_a11y">%1$s palette</string>
     <string name="look_weight_thick">Bold</string>
-    <string name="look_crash_subject">Auvalys crash report</string>
+    <string name="look_crash_subject">Nocturne crash report</string>
     <string name="look_crash_chooser">Share crash report</string>
     <string name="look_panel_title">Control panel</string>
     <string name="look_panel_volume">Volume</string>

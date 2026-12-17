@@ -32,7 +32,7 @@
     <string name="you_poster_streak_heading">STREAK MENDENGARKAN</string>
     <string name="you_poster_longest">TERPANJANG</string>
     <string name="you_poster_days_listened">HARI MENDENGARKAN</string>
-    <string name="you_poster_recap">AUVALYS RECAP</string>
+    <string name="you_poster_recap">NOCTURNE RECAP</string>
     <string name="you_poster_minutes_line">menit didengar, %1$s</string>
     <plurals name="you_days_in_row">
         <item quantity="one">hari berturut-turut</item>
@@ -53,7 +53,7 @@
     <string name="you_tools">Alat</string>
     <string name="you_identify">Kenali musik</string>
     <string name="you_equalizer">Ekualiser</string>
-    <string name="you_about">Tentang Auvalys</string>
+    <string name="you_about">Tentang Nocturne</string>
     <string name="you_more">Lainnya</string>
     <string name="you_search">Cari</string>
     <string name="you_search_history">Cari di riwayat</string>

@@ -2,7 +2,7 @@
 <resources>
     <string name="spotify_title">Spotify</string>
     <string name="spotify_connect_title">Connect Spotify</string>
-    <string name="spotify_connect_subtitle">Bring your Spotify playlists to Auvalys</string>
+    <string name="spotify_connect_subtitle">Bring your Spotify playlists to Nocturne</string>
     <string name="spotify_benefit_library">Playlists and Liked Songs in your Library</string>
     <string name="spotify_benefit_youtube">Plays through YouTube Music</string>
     <string name="spotify_benefit_canvas">Animated covers from Spotify</string>
@@ -18,7 +18,7 @@
 
     <string name="spotify_signin_title">Sign in to Spotify</string>
     <string name="spotify_signin_opening">Opening the sign-in page</string>
-    <string name="spotify_signin_privacy">This is Spotify\'s official page. Auvalys never sees your password.</string>
+    <string name="spotify_signin_privacy">This is Spotify\'s official page. Nocturne never sees your password.</string>
     <string name="spotify_signin_offline">No connection</string>
     <string name="spotify_signin_connecting">Connecting</string>
     <string name="spotify_signin_store_failed">Couldn\'t save your sign-in. Try again.</string>

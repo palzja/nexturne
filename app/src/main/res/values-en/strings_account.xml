@@ -33,7 +33,7 @@
     <string name="account_episodes_later">Episodes for later</string>
     <string name="account_sign_in_title">Sign in to YouTube Music</string>
     <string name="account_opening">Opening the sign-in page…</string>
-    <string name="account_reassure">You sign in on Google\'s official page. Auvalys never sees your password.</string>
+    <string name="account_reassure">You sign in on Google\'s official page. Nocturne never sees your password.</string>
     <string name="account_login_failed">%1$s</string>
     <string name="account_read_failed">Couldn\'t read the session. Try again.</string>
     <string name="account_no_account">No account found</string>

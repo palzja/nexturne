@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Sharing playlists with an Auvalys link (FEATURES.md 44, round b56) -->
+<!-- Sharing playlists with an Nocturne link (FEATURES.md 44, round b56) -->
 <resources>
     <!-- the share pull-down of an own playlist -->
     <string name="share_pl_menu_title">Share playlist</string>
@@ -29,7 +29,7 @@
     </plurals>
     <string name="share_pl_capped">Only the first 500 songs are included</string>
     <string name="share_pl_none_shareable">No songs can be shared</string>
-    <string name="share_pl_text">Listen to the playlist %1$s on Auvalys: %2$s</string>
+    <string name="share_pl_text">Listen to the playlist %1$s on Nocturne: %2$s</string>
     <string name="share_pl_shared_badge">Shared</string>
     <string name="share_pl_err_too_old">This isn\'t available yet. Try again later.</string>
     <string name="share_pl_err_limit">You can share up to 50 playlists.</string>

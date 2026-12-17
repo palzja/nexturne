@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Auvalys player widget: beside (the 4x2 shape; the wide layout on Android 8-11) (generated from shared parts: keep the ids the same in every form) -->
+<!-- Nocturne player widget: beside (the 4x2 shape; the wide layout on Android 8-11) (generated from shared parts: keep the ids the same in every form) -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"

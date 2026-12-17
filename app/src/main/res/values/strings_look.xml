@@ -207,31 +207,31 @@
     <string name="look_telegram">Telegram</string>
     <string name="look_tiktok">TikTok</string>
     <string name="look_support">Traktir kopi</string>
-    <string name="look_support_line">Dukung pengembang Auvalys</string>
+    <string name="look_support_line">Dukung pengembang Nocturne</string>
     <string name="look_qris">Kode QRIS</string>
     <string name="look_qris_hint">Pindai dengan e-wallet atau m-banking. Nominal bebas.</string>
     <string name="look_save_qris">Simpan QRIS</string>
-    <string name="look_qris_saved">QRIS tersimpan di Pictures/Auvalys</string>
+    <string name="look_qris_saved">QRIS tersimpan di Pictures/Nocturne</string>
     <string name="look_qris_save_failed">Gagal menyimpan QRIS</string>
     <string name="look_support_note">Sukarela, semua fitur tetap gratis.</string>
     <string name="look_licences">Lisensi sumber terbuka</string>
-    <string name="look_licences_intro">Auvalys memakai karya sumber terbuka berikut, masing-masing dengan lisensinya sendiri.</string>
+    <string name="look_licences_intro">Nocturne memakai karya sumber terbuka berikut, masing-masing dengan lisensinya sendiri.</string>
     <string name="look_licences_libraries">Pustaka</string>
     <string name="look_licences_icons">Ikon</string>
     <string name="look_licences_fonts">Font</string>
     <string name="look_licences_data">Model dan data</string>
     <string name="look_licences_count">%1$s · %2$d pustaka</string>
-    <string name="look_licences_trademarks">YouTube dan YouTube Music adalah merek dagang Google LLC. Spotify adalah merek dagang Spotify AB. Apple Music dan Shazam adalah merek dagang Apple Inc. Telegram dan TikTok adalah merek dagang pemiliknya masing-masing. Auvalys tidak berafiliasi dengan, atau didukung oleh, pemilik merek tersebut.</string>
+    <string name="look_licences_trademarks">YouTube dan YouTube Music adalah merek dagang Google LLC. Spotify adalah merek dagang Spotify AB. Apple Music dan Shazam adalah merek dagang Apple Inc. Telegram dan TikTok adalah merek dagang pemiliknya masing-masing. Nocturne tidak berafiliasi dengan, atau didukung oleh, pemilik merek tersebut.</string>
 
     <!-- crash -->
-    <string name="look_crash_title">Auvalys berhenti</string>
+    <string name="look_crash_title">Nocturne berhenti</string>
     <string name="look_crash_text">Terjadi masalah. Laporan ini membantu memperbaikinya.</string>
     <string name="look_crash_share">Bagikan laporan</string>
     <string name="look_glass_blur_desc">Memburamkan latar di belakang bilah bawah dan dialog. Matikan jika terasa berat.</string>
     <string name="look_dynamic_icon_colors_desc">Ikon di layar utama ikut warna tema ponsel</string>
-    <string name="look_hide_thumbnail_desc">Logo Auvalys tampil sebagai gantinya</string>
+    <string name="look_hide_thumbnail_desc">Logo Nocturne tampil sebagai gantinya</string>
     <string name="look_crop_art_desc">Thumbnail video jadi persegi</string>
-    <string name="look_support_title">Dukung Auvalys</string>
+    <string name="look_support_title">Dukung Nocturne</string>
     <string name="look_merchant">Nama merchant</string>
     <string name="look_mode_system_a11y">Mode sistem</string>
     <string name="look_mode_light_a11y">Mode terang</string>
@@ -239,7 +239,7 @@
     <string name="look_mode_black_a11y">Mode hitam pekat</string>
     <string name="look_palette_a11y">Palet %1$s</string>
     <string name="look_weight_thick">Tebal</string>
-    <string name="look_crash_subject">Laporan crash Auvalys</string>
+    <string name="look_crash_subject">Laporan crash Nocturne</string>
     <string name="look_crash_chooser">Bagikan laporan crash</string>
     <string name="look_panel_title">Panel kontrol</string>
     <string name="look_panel_volume">Volume</string>

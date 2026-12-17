@@ -10,7 +10,7 @@
 # {v} in a value is the app's version name, put in at run time.
 
 # the server (every call, the live socket, the invite links and the update and crash routes are built from these)
-server.base=https://srv.auvalys.id
+server.base=https://srv.nocturne.id
 server.live=/v1/live
 server.crash=/v1/crash
 server.update.latest=/v1/update/latest?pkg=
@@ -24,20 +24,20 @@ link.room=/r/
 link.playlist=/p/
 
 # the user agents the app sends
-ua.app=Auvalys/{v} Android
-ua.plain=Auvalys Android
+ua.app=Nocturne/{v} Android
+ua.plain=Nocturne Android
 ua.chrome140=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36
 ua.chrome142=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36
 ua.chrome124m=Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36
 
-# Auvalys streaming API (b59): search and stream routes (uses server.base)
+# Nocturne streaming API (b59): search and stream routes (uses server.base)
 api.search=/search
 api.stream=/stream/
 
 # the recap's genres (b58): Wikidata's API and query service (CC0 data, no key) and the agent Wikimedia asks for
 wiki.api=https://www.wikidata.org/w/api.php
 wiki.query=https://query.wikidata.org/sparql
-ua.wiki=Auvalys/{v} (https://auvalys.id; recap genres)
+ua.wiki=Nocturne/{v} (https://nocturne.id; recap genres)
 
 # google.client (the public Google Web client id of the sign-in) is not listed here: the build adds it from the Gradle
-# property auvalysGoogleWebClientId, and leaves it out when that property is empty (no sign-in then).
+# property nocturneGoogleWebClientId, and leaves it out when that property is empty (no sign-in then).

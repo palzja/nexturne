@@ -66,7 +66,7 @@
     <string name="live_add_song">Add a song</string>
     <string name="live_invite">Invite</string>
     <string name="live_invite_title">Invite to the room</string>
-    <string name="live_invite_text">Listen with me on Auvalys: %1$s</string>
+    <string name="live_invite_text">Listen with me on Nocturne: %1$s</string>
     <string name="live_room_chat">Room chat</string>
     <string name="live_leave">Leave</string>
     <string name="live_leave_question">Leave this room?</string>

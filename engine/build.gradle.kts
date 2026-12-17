@@ -39,7 +39,7 @@ dependencies {
 tasks.test {
     useJUnit()
     // live tests talk to YouTube; run them with -Plive=true
-    systemProperty("auvalys.live", (project.findProperty("live") ?: "false").toString())
+    systemProperty("nocturne.live", (project.findProperty("live") ?: "false").toString())
     testLogging {
         events("passed", "failed", "skipped")
         showStandardStreams = true

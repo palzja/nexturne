@@ -32,7 +32,7 @@
     <string name="you_poster_streak_heading">LISTENING STREAK</string>
     <string name="you_poster_longest">LONGEST</string>
     <string name="you_poster_days_listened">DAYS LISTENED</string>
-    <string name="you_poster_recap">AUVALYS RECAP</string>
+    <string name="you_poster_recap">NOCTURNE RECAP</string>
     <string name="you_poster_minutes_line">minutes listened, %1$s</string>
     <plurals name="you_days_in_row">
         <item quantity="one">day in a row</item>
@@ -53,7 +53,7 @@
     <string name="you_tools">Tools</string>
     <string name="you_identify">Identify a song</string>
     <string name="you_equalizer">Equalizer</string>
-    <string name="you_about">About Auvalys</string>
+    <string name="you_about">About Nocturne</string>
     <string name="you_more">More</string>
     <string name="you_search">Search</string>
     <string name="you_search_history">Search history</string>

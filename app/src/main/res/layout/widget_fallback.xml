@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Auvalys player widget while loading, or when drawing failed: never the launcher's grey tile -->
+<!-- Nocturne player widget while loading, or when drawing failed: never the launcher's grey tile -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"

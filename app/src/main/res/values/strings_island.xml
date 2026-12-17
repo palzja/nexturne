@@ -98,7 +98,7 @@
     <string name="island_seconds">%1$d dtk</string>
     <string name="island_tap">Ketuk kapsul</string>
     <string name="island_tap_expand">Perluas</string>
-    <string name="island_tap_open">Buka Auvalys</string>
+    <string name="island_tap_open">Buka Nocturne</string>
     <string name="island_tap_play">Putar atau jeda</string>
     <string name="island_long_press">Tekan lama kapsul</string>
     <string name="island_long_drag">Seret untuk memindahkan</string>
@@ -122,7 +122,7 @@
     <string name="island_reset_position">Atur ulang posisi</string>
     <string name="island_group_gestures">Gestur</string>
     <string name="island_help_swipe">Usap kapsul ke atas untuk menyembunyikannya sampai lagu berikutnya.</string>
-    <string name="island_help_card">Usap kartu ke atas untuk menutupnya. Ketuk sampul untuk membuka Auvalys.</string>
+    <string name="island_help_card">Usap kartu ke atas untuk menutupnya. Ketuk sampul untuk membuka Nocturne.</string>
     <string name="island_reset_all">Atur ulang semua</string>
     <string name="island_place_hint">Seret untuk memindahkan. Kapsul pas ke tengah dan ke kamera.</string>
     <string name="island_ok">Oke</string>

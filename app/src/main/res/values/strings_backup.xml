@@ -18,11 +18,11 @@
     <string name="backup_checking">Memeriksa cadangan…</string>
     <string name="backup_restoring">Memulihkan…</string>
     <string name="backup_restoring_note">Aplikasi akan dimulai ulang</string>
-    <string name="backup_restore_invalid">File ini bukan cadangan Auvalys</string>
+    <string name="backup_restore_invalid">File ini bukan cadangan Nocturne</string>
     <string name="backup_restore_unreadable">Cadangan tidak bisa dibaca. Data sekarang tetap aman.</string>
-    <string name="backup_restore_newer">Perbarui Auvalys untuk memulihkan cadangan ini. Data sekarang tetap aman.</string>
+    <string name="backup_restore_newer">Perbarui Nocturne untuk memulihkan cadangan ini. Data sekarang tetap aman.</string>
     <string name="backup_restore_older">Cadangan ini dari versi lama dan tidak bisa dipakai. Data sekarang tetap aman.</string>
-    <string name="backup_restore_different">Cadangan ini tidak cocok dengan versi Auvalys kamu. Data sekarang tetap aman.</string>
+    <string name="backup_restore_different">Cadangan ini tidak cocok dengan versi Nocturne kamu. Data sekarang tetap aman.</string>
     <string name="backup_restore_failed">Gagal memulihkan cadangan</string>
 
     <!-- imports -->

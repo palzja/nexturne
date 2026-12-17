@@ -30,7 +30,7 @@
     <string name="temu_invite_share">Bagikan tautan</string>
     <string name="temu_invite_copy">Salin kode</string>
     <string name="temu_invite_copied">Kode disalin</string>
-    <string name="temu_invite_text">Gabung ke Titik Temu aku di Auvalys: %1$s</string>
+    <string name="temu_invite_text">Gabung ke Titik Temu aku di Nocturne: %1$s</string>
 
     <string name="temu_names_two">%1$s dan %2$s</string>
     <string name="temu_names_more">%1$s, %2$s, +%3$d</string>

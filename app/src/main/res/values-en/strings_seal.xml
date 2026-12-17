@@ -3,8 +3,8 @@
 <resources>
     <!-- the one alert; its button is look_ok -->
     <string name="seal_title">Unrecognised copy of the app</string>
-    <string name="seal_text">Install Auvalys from auvalys.id so accounts and updates work.</string>
+    <string name="seal_text">Install Nocturne from nocturne.id so accounts and updates work.</string>
 
     <!-- the short line a screen shows when its call is refused for the same reason -->
-    <string name="seal_short">Install Auvalys from auvalys.id.</string>
+    <string name="seal_short">Install Nocturne from nocturne.id.</string>
 </resources>

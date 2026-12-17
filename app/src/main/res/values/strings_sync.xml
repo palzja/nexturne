@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="sync_title">Sinkron dengan Auvalys PC</string>
-    <string name="sync_step_1">Di Auvalys PC, buka Pengaturan &gt; Cadangan &gt; Sinkron dengan HP.</string>
+    <string name="sync_title">Sinkron dengan Nocturne PC</string>
+    <string name="sync_step_1">Di Nocturne PC, buka Pengaturan &gt; Cadangan &gt; Sinkron dengan HP.</string>
     <string name="sync_step_2">Sambungkan ponsel dan PC ke Wi-Fi yang sama, lalu ketuk Pindai QR.</string>
     <string name="sync_step_3">Data digabung tanpa ada yang dihapus. Login YouTube Music tidak dikirim.</string>
     <string name="sync_scan">Pindai QR</string>
@@ -9,11 +9,11 @@
     <string name="sync_scan_prompt">Arahkan kamera ke kode QR di layar PC</string>
     <string name="sync_camera_denied">Izin kamera ditolak. Izinkan di pengaturan ponsel atau pakai Tempel kode.</string>
     <string name="sync_camera_failed">Kamera tidak bisa dibuka. Pakai Tempel kode.</string>
-    <string name="sync_not_a_code">Ini bukan kode sinkron Auvalys PC.</string>
-    <string name="sync_wrong_version">Versi tidak cocok. Perbarui Auvalys di ponsel dan PC.</string>
+    <string name="sync_not_a_code">Ini bukan kode sinkron Nocturne PC.</string>
+    <string name="sync_wrong_version">Versi tidak cocok. Perbarui Nocturne di ponsel dan PC.</string>
 
     <string name="sync_paste_title">Tempel kode sinkron</string>
-    <string name="sync_paste_hint">Kode (auvalys://sync…)</string>
+    <string name="sync_paste_hint">Kode (nocturne://sync…)</string>
     <string name="sync_paste_from_clipboard">Tempel dari papan klip</string>
     <string name="sync_clipboard_empty">Papan klip kosong</string>
     <string name="sync_cancel">Batal</string>
@@ -72,7 +72,7 @@
     <string name="sync_fail_connect">Tidak bisa terhubung ke PC. Pastikan:</string>
     <string name="sync_check_wifi">Ponsel dan PC memakai Wi-Fi yang sama, bukan Wi-Fi tamu atau data seluler</string>
     <string name="sync_check_window">Jendela sinkron di PC masih terbuka</string>
-    <string name="sync_check_firewall">Windows Firewall mengizinkan Auvalys PC</string>
+    <string name="sync_check_firewall">Windows Firewall mengizinkan Nocturne PC</string>
     <string name="sync_check_vpn">VPN di ponsel dimatikan</string>
     <string name="sync_fail_closed">PC menutup sambungan. Kode QR mungkin sudah lewat 3 menit, atau jendela sinkron ditutup.</string>
     <string name="sync_fail_timeout">Waktu habis. PC tidak menjawab.</string>

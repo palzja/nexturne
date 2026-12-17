@@ -8,7 +8,7 @@
     <string name="settings_part_lyrics">Lyrics</string>
     <string name="settings_part_island">Dynamic Island and widget</string>
     <string name="settings_part_data">Data</string>
-    <string name="settings_part_about">About Auvalys</string>
+    <string name="settings_part_about">About Nocturne</string>
     <string name="settings_cap_general">Language, content filters, start tab</string>
     <string name="settings_cap_playback">Audio, equalizer, queue, timer</string>
     <string name="settings_cap_look">Theme, colours, icons, player</string>
@@ -36,7 +36,7 @@
     <string name="settings_sec_widget">Widget</string>
 
     <!-- rows -->
-    <string name="settings_links_row">Open YouTube Music links in Auvalys</string>
+    <string name="settings_links_row">Open YouTube Music links in Nocturne</string>
     <string name="settings_links_failed">Can\'t open app settings</string>
     <string name="settings_equalizer_row">Equalizer</string>
     <string name="settings_widget_add">Add widget</string>

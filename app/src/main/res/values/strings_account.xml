@@ -33,7 +33,7 @@
     <string name="account_episodes_later">Episode untuk nanti</string>
     <string name="account_sign_in_title">Masuk ke YouTube Music</string>
     <string name="account_opening">Membuka halaman masuk…</string>
-    <string name="account_reassure">Masuk di halaman resmi Google. Auvalys tidak melihat kata sandi kamu.</string>
+    <string name="account_reassure">Masuk di halaman resmi Google. Nocturne tidak melihat kata sandi kamu.</string>
     <string name="account_login_failed">%1$s</string>
     <string name="account_read_failed">Sesi tidak bisa dibaca. Coba lagi.</string>
     <string name="account_no_account">Akun tidak ditemukan</string>

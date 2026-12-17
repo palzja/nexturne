@@ -3,8 +3,8 @@
 <resources>
     <!-- the one alert; its button is look_ok -->
     <string name="seal_title">Salinan aplikasi tidak dikenal</string>
-    <string name="seal_text">Pasang Auvalys dari auvalys.id supaya akun dan pembaruan bisa dipakai.</string>
+    <string name="seal_text">Pasang Nocturne dari nocturne.id supaya akun dan pembaruan bisa dipakai.</string>
 
     <!-- the short line a screen shows when its call is refused for the same reason -->
-    <string name="seal_short">Pasang Auvalys dari auvalys.id.</string>
+    <string name="seal_short">Pasang Nocturne dari nocturne.id.</string>
 </resources>

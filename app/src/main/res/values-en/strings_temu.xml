@@ -31,7 +31,7 @@
     <string name="temu_invite_share">Share link</string>
     <string name="temu_invite_copy">Copy code</string>
     <string name="temu_invite_copied">Code copied</string>
-    <string name="temu_invite_text">Join my Titik Temu on Auvalys: %1$s</string>
+    <string name="temu_invite_text">Join my Titik Temu on Nocturne: %1$s</string>
 
     <string name="temu_names_two">%1$s and %2$s</string>
     <string name="temu_names_more">%1$s, %2$s, +%3$d</string>

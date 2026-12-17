@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="sync_title">Sync with Auvalys PC</string>
+    <string name="sync_title">Sync with Nocturne PC</string>
     <string name="sync_step_1">On the PC, open Settings &gt; Backup &gt; Sync with phone.</string>
     <string name="sync_step_2">Connect the phone and the PC to the same Wi-Fi, then tap Scan QR.</string>
     <string name="sync_step_3">Data is merged and nothing is deleted. Your YouTube Music sign-in is never sent.</string>
@@ -9,11 +9,11 @@
     <string name="sync_scan_prompt">Point the camera at the QR code on the PC screen</string>
     <string name="sync_camera_denied">Camera access denied. Allow it in your phone settings or use Paste code.</string>
     <string name="sync_camera_failed">Couldn\'t open the camera. Use Paste code.</string>
-    <string name="sync_not_a_code">This isn\'t an Auvalys PC sync code.</string>
-    <string name="sync_wrong_version">Versions don\'t match. Update Auvalys on the phone and the PC.</string>
+    <string name="sync_not_a_code">This isn\'t an Nocturne PC sync code.</string>
+    <string name="sync_wrong_version">Versions don\'t match. Update Nocturne on the phone and the PC.</string>
 
     <string name="sync_paste_title">Paste sync code</string>
-    <string name="sync_paste_hint">auvalys://sync…</string>
+    <string name="sync_paste_hint">nocturne://sync…</string>
     <string name="sync_paste_from_clipboard">Paste from clipboard</string>
     <string name="sync_clipboard_empty">The clipboard is empty</string>
     <string name="sync_cancel">Cancel</string>
@@ -81,7 +81,7 @@
     <string name="sync_fail_connect">Couldn\'t connect to the PC. Make sure:</string>
     <string name="sync_check_wifi">The phone and the PC use the same Wi-Fi, not a guest Wi-Fi or mobile data</string>
     <string name="sync_check_window">The sync window on the PC is still open</string>
-    <string name="sync_check_firewall">Windows Firewall allows Auvalys PC</string>
+    <string name="sync_check_firewall">Windows Firewall allows Nocturne PC</string>
     <string name="sync_check_vpn">The VPN on the phone is off</string>
     <string name="sync_fail_closed">The PC closed the connection. The QR code may have expired after 3 minutes, or the sync window was closed.</string>
     <string name="sync_fail_timeout">Timed out. The PC didn\'t respond.</string>

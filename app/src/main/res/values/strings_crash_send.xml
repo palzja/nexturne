@@ -3,7 +3,7 @@
 <resources>
     <!-- the alert of the crash screen -->
     <string name="crash_ask_title">Kirim laporan ke pengembang?</string>
-    <string name="crash_ask_message">Yang dikirim: model ponsel, versi Android, versi Auvalys, dan teks error. Tanpa akun, lagu, pesan, atau lokasi.</string>
+    <string name="crash_ask_message">Yang dikirim: model ponsel, versi Android, versi Nocturne, dan teks error. Tanpa akun, lagu, pesan, atau lokasi.</string>
     <string name="crash_ask_send">Kirim</string>
     <string name="crash_ask_always">Selalu kirim</string>
     <string name="crash_ask_no">Jangan</string>
@@ -21,7 +21,7 @@
 
     <!-- the row on the Privacy page -->
     <string name="crash_row_title">Laporan crash</string>
-    <string name="crash_row_summary">Dikirim otomatis: model ponsel, versi Android dan Auvalys, dan teks error. Tanpa akun, lagu, pesan, atau lokasi.</string>
+    <string name="crash_row_summary">Dikirim otomatis: model ponsel, versi Android dan Nocturne, dan teks error. Tanpa akun, lagu, pesan, atau lokasi.</string>
     <string name="crash_mode_ask">Tanya dulu</string>
     <string name="crash_mode_always">Selalu kirim</string>
     <string name="crash_mode_never">Jangan kirim</string>

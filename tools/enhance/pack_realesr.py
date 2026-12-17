@@ -1,7 +1,7 @@
 """
 Packs the Real-ESRGAN "realesr-general-x4v3" super-resolution network (SRVGGNetCompact: 34 convolutions of 3 x 3 with
 PReLU, pixel shuffle x4 and the input added back nearest-upscaled; Xintao Wang et al., BSD-3-Clause,
-https://github.com/xinntao/Real-ESRGAN, weights from its release v0.2.5.0) into Auvalys's compact asset format
+https://github.com/xinntao/Real-ESRGAN, weights from its release v0.2.5.0) into Nocturne's compact asset format
 ".aumn" (the same format as the cut-out network, see tools/modnet/pack_modnet.py), for the poster's HD enhance.
 
 The released .pth (a PyTorch zip) is read WITHOUT PyTorch: a restricted unpickler only accepts an ordered dict of

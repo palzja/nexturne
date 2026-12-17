@@ -1,19 +1,22 @@
-# Auvalys
+# Nocturne
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-Auvalys is an Android music app by DAPZ.DEV: it plays music from YouTube Music, with synced lyrics from several
-sources, music recognition, an equaliser, downloads, a widget, a poster maker, listening stats and the social features
-Dengar Bersama (listen together) and Titik Temu (shared taste mix). The app speaks Indonesian and English.
+Nocturne is an Android music app: it plays music from YouTube Music, with synced lyrics from several sources, music
+recognition, an equaliser, downloads, a widget, a poster maker, listening stats and the social features Dengar Bersama
+(listen together) and Titik Temu (shared taste mix). The app speaks Indonesian and English.
 
-This repository is the complete source code of **Auvalys 5.0.0** (version code 500), the version that was released as an
-APK. Website: https://auvalys.id
+## Where this code comes from
+
+This is a fork of **Auvalys 5.0.0** by **DAPZ.DEV** (https://auvalys.id), released under the GNU General Public License
+version 3. The application id, package names, resources and user-facing text have been renamed from Auvalys to Nocturne.
+The original work remains the copyright of DAPZ.DEV; see [`NOTICE.md`](NOTICE.md) for the full attribution.
 
 ## Licence
 
-Auvalys is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
-version 3, as published by the Free Software Foundation. See [`LICENSE`](LICENSE) for the full text. It comes with
-ABSOLUTELY NO WARRANTY.
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License version 3, as published by the Free Software Foundation. See [`LICENSE`](LICENSE) for the full text. It comes
+with ABSOLUTELY NO WARRANTY.
 
 The third-party libraries, fonts, icons and models inside the app keep their own licences. They are listed in
 [`NOTICE.md`](NOTICE.md) and in `app/licenses/` (the build writes the same list into the APK, shown in the app under
@@ -28,8 +31,8 @@ You need a JDK 17 or newer (5.0.0 was built with JDK 21) and the Android SDK wit
 2. Build a debug APK:
    - Linux / macOS: `./gradlew :app:assembleDebug`
    - Windows: `gradlew.bat :app:assembleDebug`
-3. The APK is in `app/build/outputs/apk/debug/`. A debug build has the application id `com.auvalys.music.preview`, so it
-   installs next to the official app instead of replacing it.
+3. The APK is in `app/build/outputs/apk/debug/`. A debug build has the application id `com.nocturne.music.preview`, so it
+   installs next to the release app instead of replacing it.
 
 Every build checks the licences of all libraries (`app.cash.licensee`) and writes the in-app notices; it fails when a
 component has no licence entry in `app/licenses/components.json`.
@@ -41,37 +44,37 @@ none is needed for a debug build.
 
 | Property | What it does | Without it |
 |---|---|---|
-| `auvalysApiKey` | the key of the Hi-Fi streaming API on the Auvalys server | Hi-Fi is not used, playback falls back to YouTube |
-| `auvalysReleaseStoreFile`, `auvalysReleaseKeyAlias`, `auvalysReleaseStorePassword` | the release signing key (PKCS12) | the release build is not signed |
+| `nocturneApiKey` | the key of the Hi-Fi streaming API | Hi-Fi is not used, playback falls back to YouTube |
+| `nocturneReleaseStoreFile`, `nocturneReleaseKeyAlias`, `nocturneReleaseStorePassword` | the release signing key (PKCS12) | the release build is not signed |
 
-`gradle.properties` holds three public values: the beta number, the public Google sign-in client id
-(`auvalysGoogleWebClientId`; empty it to hide "Masuk dengan Google") and the salt of the sealed strings.
+`gradle.properties` holds three public values: the beta number, the Google sign-in client id
+(`nocturneGoogleWebClientId`; empty it to hide "Masuk dengan Google") and the salt of the sealed strings.
 
 The app's server address, routes and user agents are kept in `app/seal/strings.txt` and encrypted into the APK at build
 time with a key derived from the signing certificate of the build (see `SealTask` in `app/build.gradle.kts`). This only
 keeps them out of a plain-text search of the APK; it is not a secret. Your own builds are sealed with your own key
 automatically.
 
-## The server is separate
+## The upstream server
 
-This repository contains the Android app only. The server at `srv.auvalys.id` (Akun Auvalys, Dengar Bersama, Titik Temu,
-chat, shared playlists, update checks, crash reports and the Hi-Fi streaming API) is a separate, closed service run by
-DAPZ.DEV. Its code is not part of this release and is not covered by this licence. If you publish a modified app, please
-use your own server or turn those features off, and respect the server's rules.
+The upstream app talks to a separate server run by DAPZ.DEV (Akun, Dengar Bersama, Titik Temu, chat, shared playlists,
+update checks, crash reports and the Hi-Fi streaming API). That server is closed, is not part of this release and is not
+covered by this licence.
 
-## About this source release
+This fork keeps the upstream server address so the code stays readable against the original, but **the fork is not an
+official client of that service**. Treat Akun, Dengar Bersama, Titik Temu, update checks and crash reporting as
+unavailable: they need either the upstream operator's permission or your own server. Playback, lyrics, downloads, the
+equaliser, the widget and the local features work without any server.
 
-- Some comments, and the text of the notices file the build writes into the APK, still describe Auvalys as
-  closed-source. That was its status before this release; this source is released under GPL-3.0. They are left as they
-  were so the source matches the released 5.0.0 APK.
-- Not included, because they are not needed to build the app: internal design notes and specifications, the developer's
-  release and server tools, and one test class (`SourcesOfflineTest`) with its saved answers of lyrics services, which
-  contain the full lyrics of copyrighted songs.
-- Small changes to tests only (no app code): placeholder e-mail addresses, names and IP addresses in a few unit tests,
-  session ids removed from saved YouTube answers, and portable temporary folders for the live comparison tests.
+The `nocturneGoogleWebClientId` in `gradle.properties` is the upstream project's public client id. It is bound to the
+upstream application id, so Google sign-in does not work under `com.nocturne.music` until you register your own client
+id and put it there.
 
 ## Credits
 
+Upstream, without which this fork would not exist:
+
+- **Auvalys** by **DAPZ.DEV** (GPL-3.0, https://auvalys.id): the base of this repository.
 - **Metrolist** (GPL-3.0, https://github.com/MetrolistGroup/Metrolist): some translations and constant values that came
   into Auvalys through the old Auralys app.
 - **SongRec** (GPL-3.0, https://github.com/marin-m/SongRec): the audio fingerprint method used by music recognition.
@@ -84,9 +87,9 @@ use your own server or turn those features off, and respect the server's rules.
 
 ## Trademarks
 
-"Auvalys" and the Auvalys logo are the name and marks of DAPZ.DEV. The GPL-3.0 licence covers the code; it does not give
-permission to use the Auvalys name or logo for another app. If you publish a modified version, give it your own name and
-icon.
+"Nocturne" is the name of this fork. "Auvalys", the Auvalys logo and the DAPZ.DEV marks belong to DAPZ.DEV; the GPL-3.0
+licence covers the code, not those marks. This fork is a derivative work, not an official Auvalys release, and it must
+not present itself as one.
 
 YouTube and YouTube Music are trademarks of Google LLC. Spotify is a trademark of Spotify AB. Apple Music and Shazam are
-trademarks of Apple Inc. Auvalys is not affiliated with, sponsored or endorsed by any of them.
+trademarks of Apple Inc. This app is not affiliated with, sponsored or endorsed by any of them.

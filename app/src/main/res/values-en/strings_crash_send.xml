@@ -3,7 +3,7 @@
 <resources>
     <!-- the alert of the crash screen -->
     <string name="crash_ask_title">Send a report to the developer?</string>
-    <string name="crash_ask_message">What is sent: phone model, Android version, Auvalys version and the error text. No account, songs, messages or location.</string>
+    <string name="crash_ask_message">What is sent: phone model, Android version, Nocturne version and the error text. No account, songs, messages or location.</string>
     <string name="crash_ask_send">Send</string>
     <string name="crash_ask_always">Always send</string>
     <string name="crash_ask_no">Don\'t</string>
@@ -21,7 +21,7 @@
 
     <!-- the row on the Privacy page -->
     <string name="crash_row_title">Crash reports</string>
-    <string name="crash_row_summary">Sent automatically: phone model, Android and Auvalys version, and the error text. No account, songs, messages or location.</string>
+    <string name="crash_row_summary">Sent automatically: phone model, Android and Nocturne version, and the error text. No account, songs, messages or location.</string>
     <string name="crash_mode_ask">Ask first</string>
     <string name="crash_mode_always">Always send</string>
     <string name="crash_mode_never">Never send</string>

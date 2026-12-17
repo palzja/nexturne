@@ -1,6 +1,6 @@
 """
 Packs the MODNet portrait-matting network (ONNX conversion "Xenova/modnet" on Hugging Face, onnx/model.onnx,
-Apache-2.0, original by Ke et al., https://github.com/ZHKKKe/MODNet) into Auvalys's compact asset format ".aumn".
+Apache-2.0, original by Ke et al., https://github.com/ZHKKKe/MODNet) into Nocturne's compact asset format ".aumn".
 
 The weights of every Conv/MatMul tensor with 256 or more values are stored as a 6-bit palette per tensor after scaling
 each output channel by its largest absolute value. Everything else (graph, small tensors) is kept byte for byte. The app

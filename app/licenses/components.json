@@ -50,7 +50,7 @@
       "copyright": ["Copyright Google LLC"],
       "maven": ["androidx.compose.material:material-icons-*"],
       "shared": ["apache-2.0.txt"],
-      "code": ["src/main/kotlin/com/auvalys/music/ui/icons/RoundIcons.kt"]
+      "code": ["src/main/kotlin/com/nocturne/music/ui/icons/RoundIcons.kt"]
     },
     {
       "id": "compose-multiplatform",
@@ -368,7 +368,7 @@
       "use": "the cut-out of people in the poster and sticker editor",
       "url": "https://github.com/ZHKKKe/MODNet and https://huggingface.co/Xenova/modnet",
       "licences": ["Apache-2.0"],
-      "version": "Xenova/modnet onnx/model.onnx, packed by Auvalys",
+      "version": "Xenova/modnet onnx/model.onnx, packed by DAPZ.DEV for Auvalys (carried over unchanged)",
       "files": ["src/main/assets/poster/modnet.aumn"],
       "include": ["modnet-NOTICE.txt"],
       "shared": ["apache-2.0.txt"]
@@ -381,7 +381,7 @@
       "url": "https://github.com/xinntao/Real-ESRGAN",
       "licences": ["BSD-3-Clause"],
       "copyright": ["Copyright (c) 2021, Xintao Wang"],
-      "version": "release v0.2.5.0 realesr-general-x4v3.pth, packed by Auvalys",
+      "version": "release v0.2.5.0 realesr-general-x4v3.pth, packed by DAPZ.DEV for Auvalys (carried over unchanged)",
       "files": ["src/main/assets/poster/realesr.aumn"],
       "include": ["realesrgan-LICENSE.txt"]
     },
@@ -395,7 +395,7 @@
       "licenceLabel": "ISC (icons derived from Feather: MIT)",
       "version": "official SVG files",
       "code": [
-        "src/main/kotlin/com/auvalys/music/ui/icons/IconData.kt",
+        "src/main/kotlin/com/nocturne/music/ui/icons/IconData.kt",
         "src/main/res/drawable/look_shortcut_library.xml",
         "src/main/res/drawable/look_shortcut_search.xml",
         "src/main/res/drawable/widget_ic_heart.xml",
@@ -411,7 +411,7 @@
       "url": "https://github.com/ionic-team/ionicons",
       "licences": ["MIT"],
       "version": "official SVG files",
-      "code": ["src/main/kotlin/com/auvalys/music/ui/icons/IconData.kt"],
+      "code": ["src/main/kotlin/com/nocturne/music/ui/icons/IconData.kt"],
       "include": ["ionicons-LICENSE.txt"]
     },
     {"id": "font-plusjakartasans", "name": "Plus Jakarta Sans", "group": "font", "use": "font (the app's default)", "url": "https://github.com/google/fonts/tree/main/ofl/plusjakartasans", "licences": ["OFL-1.1"], "version": "PlusJakartaSans[wght].ttf, unchanged (git blob 0cb13a99)", "files": ["src/main/res/font/plus_jakarta_sans.ttf"], "include": ["ofl-plusjakartasans.txt"]},
@@ -441,5 +441,5 @@
       "src/main/res/drawable-nodpi/qris.png"
     ]
   },
-  "trademarks": "YouTube and YouTube Music are trademarks of Google LLC. Spotify is a trademark of Spotify AB. Apple Music and Shazam are trademarks of Apple Inc. Telegram and TikTok are trademarks of their respective owners. Auvalys is not affiliated with, sponsored or endorsed by any of them; their names and marks are used only to name the services Auvalys connects to."
+  "trademarks": "YouTube and YouTube Music are trademarks of Google LLC. Spotify is a trademark of Spotify AB. Apple Music and Shazam are trademarks of Apple Inc. Telegram and TikTok are trademarks of their respective owners. Nocturne is not affiliated with, sponsored or endorsed by any of them; their names and marks are used only to name the services Nocturne connects to."
 }

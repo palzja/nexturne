@@ -1,4 +1,4 @@
-"""The Auvalys launcher icons (variant A, plain) and the one-colour mark as drawing models (see model.py).
+"""The Nocturne launcher icons (variant A, plain) and the one-colour mark as drawing models (see model.py).
 
 The colours come from look.json. Adaptive icon: the 1024 px tile of the owner's pick = the 72 dp visible area (18 dp
 margin on the 108 dp layer), so a tile pixel is 72/1024 dp. The pick places the mark with translate(512 522)

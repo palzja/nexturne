@@ -4,7 +4,7 @@
     <string name="update_check">Periksa pembaruan</string>
     <string name="update_checking">Memeriksa…</string>
     <string name="update_notify">Beri tahu saat ada pembaruan</string>
-    <string name="update_up_to_date">Auvalys sudah versi terbaru (%1$s).</string>
+    <string name="update_up_to_date">Nocturne sudah versi terbaru (%1$s).</string>
     <string name="update_failed">Gagal memeriksa pembaruan. Periksa koneksi internet kamu.</string>
     <string name="update_installed">Versi %1$s</string>
 
@@ -13,7 +13,7 @@
     <string name="update_offer_line">%1$s · %2$s MB</string>
     <string name="update_now">Perbarui</string>
     <string name="update_later">Nanti</string>
-    <string name="update_permission_title">Izinkan Auvalys memasang pembaruan</string>
+    <string name="update_permission_title">Izinkan Nocturne memasang pembaruan</string>
     <string name="update_permission_text">Nyalakan izinnya di pengaturan, lalu kembali ke sini.</string>
     <string name="update_open_settings">Buka pengaturan</string>
     <string name="update_downloading">Mengunduh pembaruan</string>
@@ -39,8 +39,8 @@
 
     <!-- notifications -->
     <string name="update_channel">Pembaruan</string>
-    <string name="update_notify_text">Auvalys %1$s</string>
+    <string name="update_notify_text">Nocturne %1$s</string>
     <string name="update_ready">Pembaruan siap</string>
     <string name="update_ready_text">Ketuk untuk memasang.</string>
-    <string name="update_done">Auvalys sudah diperbarui</string>
+    <string name="update_done">Nocturne sudah diperbarui</string>
 </resources>

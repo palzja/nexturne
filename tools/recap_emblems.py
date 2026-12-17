@@ -1,9 +1,9 @@
 """The emblems of "Karakter kamu" (recap v6, round b58): the one source of the art in RecapEmblem.kt.
 
-Drawn for Auvalys on a 120 x 120 grid (not traced from anything). Run
+Drawn for Nocturne on a 120 x 120 grid (not traced from anything). Run
     python -I tools/recap_emblems.py <out folder>
 to get emblems.html (a preview sheet, open it in a browser) and emblems.kt.txt (the ART map body to paste into
-app/src/main/kotlin/com/auvalys/music/feature/you/RecapEmblem.kt).
+app/src/main/kotlin/com/nocturne/music/feature/you/RecapEmblem.kt).
 
 
 Each emblem is a list of layers (role, kind, d, width): role ink (the mark) | accent (unused since v3) | light (cut out: drawn in the colour behind the mark), kind fill|stroke (each sub-path of a fill is filled on its own, so overlaps join).

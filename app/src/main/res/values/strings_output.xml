@@ -21,7 +21,7 @@
     <string name="sound_normalization_off_speaker">Matikan di speaker ponsel</string>
 
     <!-- b67: shown once, so nobody pays a seller for the app -->
-    <string name="free_notice_title">Auvalys gratis</string>
-    <string name="free_notice_text">Jangan bayar siapa pun untuk aplikasi ini. Unduh hanya dari auvalys.id.</string>
+    <string name="free_notice_title">Nocturne gratis</string>
+    <string name="free_notice_text">Jangan bayar siapa pun untuk aplikasi ini. Unduh hanya dari nocturne.id.</string>
     <string name="free_notice_ok">Mengerti</string>
 </resources>

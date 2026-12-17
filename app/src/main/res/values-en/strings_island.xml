@@ -98,7 +98,7 @@
     <string name="island_seconds">%1$d s</string>
     <string name="island_tap">Tap the pill</string>
     <string name="island_tap_expand">Expand</string>
-    <string name="island_tap_open">Open Auvalys</string>
+    <string name="island_tap_open">Open Nocturne</string>
     <string name="island_tap_play">Play or pause</string>
     <string name="island_long_press">Long-press the pill</string>
     <string name="island_long_drag">Drag to move</string>
@@ -122,7 +122,7 @@
     <string name="island_reset_position">Reset position</string>
     <string name="island_group_gestures">Gestures</string>
     <string name="island_help_swipe">Swipe the pill up to hide it until the next song.</string>
-    <string name="island_help_card">Swipe the card up to close it. Tap the cover to open Auvalys.</string>
+    <string name="island_help_card">Swipe the card up to close it. Tap the cover to open Nocturne.</string>
     <string name="island_reset_all">Reset all</string>
     <string name="island_place_hint">Drag to move. It snaps to the centre and the camera.</string>
     <string name="island_ok">OK</string>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Auvalys player widget, 1x1 entry: now playing with controls; the look is picked in its settings -->
+<!-- Nocturne player widget, 1x1 entry: now playing with controls; the look is picked in its settings -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:configure="com.auvalys.music.feature.widget.WidgetSettingsActivity"
+    android:configure="com.nocturne.music.feature.widget.WidgetSettingsActivity"
     android:description="@string/widget_description"
     android:initialLayout="@layout/widget_fallback"
     android:minHeight="70dp"

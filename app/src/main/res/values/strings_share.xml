@@ -7,7 +7,7 @@
     <string name="share_days_in_a_row">hari berturut-turut</string>
     <string name="share_longest">TERPANJANG</string>
     <string name="share_days_listened">HARI MENDENGARKAN</string>
-    <string name="share_recap_heading">AUVALYS RECAP</string>
+    <string name="share_recap_heading">NOCTURNE RECAP</string>
     <plurals name="share_minutes_songs">
         <item quantity="other">menit mendengarkan, %d lagu</item>
     </plurals>

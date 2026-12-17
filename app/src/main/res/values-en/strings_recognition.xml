@@ -6,7 +6,7 @@
     <string name="recognition_listening_hint">Hold your phone near the music</string>
     <string name="recognition_processing">Searching…</string>
     <string name="recognition_cancel">Cancel</string>
-    <string name="recognition_play">Play on Auvalys</string>
+    <string name="recognition_play">Play on Nocturne</string>
     <string name="recognition_listen_again">Listen again</string>
     <string name="recognition_close">Close</string>
     <string name="recognition_no_match">No match</string>
@@ -28,7 +28,7 @@
     <string name="recognition_channel">Music recognition</string>
     <string name="recognition_notif_listening">Listening…</string>
     <string name="recognition_notif_identifying">Searching…</string>
-    <string name="recognition_notif_listen">Play on Auvalys</string>
+    <string name="recognition_notif_listen">Play on Nocturne</string>
     <string name="recognition_notif_no_match">No match</string>
     <string name="recognition_notif_failed">Couldn\'t identify the song</string>
     <string name="recognition_not_found">Song not found on YouTube Music</string>

@@ -1,11 +1,11 @@
 name: Android Build
 
-# Builds an installable APK from the Auvalys base.
+# Builds an installable APK from the Nocturne base.
 #
 # `preview` is the build type to use here: it runs with R8 (so it feels like a
 # release build) but is signed with the debug key, which means CI needs no
 # secrets and the APK installs next to anything else. The `release` type is
-# only signed when the four auvalysRelease* Gradle properties point at a
+# only signed when the four nocturneRelease* Gradle properties point at a
 # keystore, so without them it produces an unsigned APK that cannot be
 # installed. Switch the two task names below once a release key is configured.
 on:

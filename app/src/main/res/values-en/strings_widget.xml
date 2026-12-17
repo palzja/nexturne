@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_label">Auvalys player</string>
+    <string name="widget_label">Nocturne player</string>
     <string name="widget_description">Now playing and controls</string>
 
     <string name="widget_idle_title">Nothing playing</string>
-    <string name="widget_idle_subtitle">Tap to open Auvalys</string>
+    <string name="widget_idle_subtitle">Tap to open Nocturne</string>
     <string name="widget_play_pause">Play or pause</string>
     <string name="widget_previous">Previous</string>
     <string name="widget_next">Next</string>
@@ -58,9 +58,9 @@
     <string name="widget_show_like">Show like button</string>
     <string name="widget_show_prev_next">Show previous and next</string>
     <string name="widget_show_streak">Show streak</string>
-    <string name="widget_label_4x2">Auvalys Player 4×2</string>
-    <string name="widget_label_2x2">Auvalys Player 2×2</string>
-    <string name="widget_label_4x1">Auvalys Player 4×1</string>
-    <string name="widget_label_2x4">Auvalys Player 2×4</string>
-    <string name="widget_label_1x1">Auvalys Player 1×1</string>
+    <string name="widget_label_4x2">Nocturne Player 4×2</string>
+    <string name="widget_label_2x2">Nocturne Player 2×2</string>
+    <string name="widget_label_4x1">Nocturne Player 4×1</string>
+    <string name="widget_label_2x4">Nocturne Player 2×4</string>
+    <string name="widget_label_1x1">Nocturne Player 1×1</string>
 </resources>

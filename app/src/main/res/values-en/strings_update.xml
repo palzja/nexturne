@@ -4,7 +4,7 @@
     <string name="update_check">Check for updates</string>
     <string name="update_checking">Checking…</string>
     <string name="update_notify">Notify me of updates</string>
-    <string name="update_up_to_date">Auvalys is up to date (%1$s).</string>
+    <string name="update_up_to_date">Nocturne is up to date (%1$s).</string>
     <string name="update_failed">Couldn\'t check for updates. Check your internet connection.</string>
     <string name="update_installed">Version %1$s</string>
 
@@ -13,7 +13,7 @@
     <string name="update_offer_line">%1$s · %2$s MB</string>
     <string name="update_now">Update</string>
     <string name="update_later">Later</string>
-    <string name="update_permission_title">Allow Auvalys to install updates</string>
+    <string name="update_permission_title">Allow Nocturne to install updates</string>
     <string name="update_permission_text">Turn it on in settings, then come back.</string>
     <string name="update_open_settings">Open settings</string>
     <string name="update_downloading">Downloading update</string>
@@ -39,8 +39,8 @@
 
     <!-- notifications -->
     <string name="update_channel">Updates</string>
-    <string name="update_notify_text">Auvalys %1$s</string>
+    <string name="update_notify_text">Nocturne %1$s</string>
     <string name="update_ready">Update ready</string>
     <string name="update_ready_text">Tap to install.</string>
-    <string name="update_done">Auvalys is updated</string>
+    <string name="update_done">Nocturne is updated</string>
 </resources>

@@ -8,7 +8,7 @@
     <string name="settings_part_lyrics">Lirik</string>
     <string name="settings_part_island">Dynamic Island dan widget</string>
     <string name="settings_part_data">Data</string>
-    <string name="settings_part_about">Tentang Auvalys</string>
+    <string name="settings_part_about">Tentang Nocturne</string>
     <string name="settings_cap_general">Bahasa, filter konten, tab awal</string>
     <string name="settings_cap_playback">Audio, ekualiser, antrean, timer</string>
     <string name="settings_cap_look">Tema, warna, ikon, pemutar</string>
@@ -36,7 +36,7 @@
     <string name="settings_sec_widget">Widget</string>
 
     <!-- rows -->
-    <string name="settings_links_row">Buka tautan YouTube Music di Auvalys</string>
+    <string name="settings_links_row">Buka tautan YouTube Music di Nocturne</string>
     <string name="settings_links_failed">Pengaturan aplikasi tidak bisa dibuka</string>
     <string name="settings_equalizer_row">Ekualiser</string>
     <string name="settings_widget_add">Tambah widget</string>

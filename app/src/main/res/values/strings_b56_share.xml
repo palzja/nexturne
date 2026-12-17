@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Sharing playlists with an Auvalys link (FEATURES.md 44, round b56) -->
+<!-- Sharing playlists with an Nocturne link (FEATURES.md 44, round b56) -->
 <resources>
     <!-- the share pull-down of an own playlist -->
     <string name="share_pl_menu_title">Bagikan playlist</string>
@@ -27,7 +27,7 @@
     </plurals>
     <string name="share_pl_capped">Hanya 500 lagu pertama yang ikut</string>
     <string name="share_pl_none_shareable">Tidak ada lagu yang bisa dibagikan</string>
-    <string name="share_pl_text">Dengar playlist %1$s di Auvalys: %2$s</string>
+    <string name="share_pl_text">Dengar playlist %1$s di Nocturne: %2$s</string>
     <string name="share_pl_shared_badge">Dibagikan</string>
     <string name="share_pl_err_too_old">Fitur ini belum tersedia. Coba lagi nanti.</string>
     <string name="share_pl_err_limit">Batas 50 playlist dibagikan sudah tercapai.</string>

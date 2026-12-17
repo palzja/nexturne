@@ -6,7 +6,7 @@
     <string name="recognition_listening_hint">Dekatkan ponsel ke sumber suara</string>
     <string name="recognition_processing">Mencari…</string>
     <string name="recognition_cancel">Batal</string>
-    <string name="recognition_play">Putar di Auvalys</string>
+    <string name="recognition_play">Putar di Nocturne</string>
     <string name="recognition_listen_again">Dengarkan ulang</string>
     <string name="recognition_close">Tutup</string>
     <string name="recognition_no_match">Tidak ada yang cocok</string>
@@ -28,7 +28,7 @@
     <string name="recognition_channel">Pengenalan musik</string>
     <string name="recognition_notif_listening">Mendengarkan…</string>
     <string name="recognition_notif_identifying">Mencari…</string>
-    <string name="recognition_notif_listen">Putar di Auvalys</string>
+    <string name="recognition_notif_listen">Putar di Nocturne</string>
     <string name="recognition_notif_no_match">Tidak ada yang cocok</string>
     <string name="recognition_notif_failed">Gagal mengenali lagu</string>
     <string name="recognition_not_found">Lagu tidak ditemukan di YouTube Music</string>
