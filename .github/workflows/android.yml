@@ -1,9 +1,13 @@
 name: Android Build
 
-# Builds the APK from the Auvalys base. The release type falls back to the
-# debug signing key when no release keystore is configured, so this produces an
-# installable APK without any secrets; add the four auvalysRelease* properties
-# (see app/build.gradle.kts) to sign properly.
+# Builds an installable APK from the Auvalys base.
+#
+# `preview` is the build type to use here: it runs with R8 (so it feels like a
+# release build) but is signed with the debug key, which means CI needs no
+# secrets and the APK installs next to anything else. The `release` type is
+# only signed when the four auvalysRelease* Gradle properties point at a
+# keystore, so without them it produces an unsigned APK that cannot be
+# installed. Switch the two task names below once a release key is configured.
 on:
   push:
     branches: [main]
@@ -46,17 +50,17 @@ jobs:
         run: chmod +x gradlew
 
       - name: Assemble
-        run: ./gradlew --no-daemon --build-cache :app:assembleRelease
+        run: ./gradlew --no-daemon --build-cache :app:assemblePreview
 
       - name: Collect APKs
         run: |
           set -euo pipefail
           mkdir -p out
-          find app/build/outputs/apk/release -name '*.apk' -exec cp {} out/ \;
+          find app/build/outputs/apk/preview -name '*.apk' -exec cp {} out/ \;
           ls -lh out
 
       - uses: actions/upload-artifact@v4
         with:
-          name: auvalys-apk
+          name: nexturne-apk
           path: out/*.apk
           if-no-files-found: error
