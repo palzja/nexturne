@@ -235,14 +235,16 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
         }
-        // the beta (shown as "5.0.0-beta.<n>"): as fast as release (R8, not debuggable) for real-feel testing, but installs
-        // next to a release build and is signed with the debug key, so it can never replace a release-signed install. The
-        // build type and the id keep the old name "preview" so the installed beta keeps its data.
+        // the beta (shown as "5.0.0-beta.<n>"): as fast as release (R8, not debuggable) for real-feel testing. It keeps
+        // its own id (.preview) so it never collides with a release-signed install, but it must use a *stable* key: the
+        // debug key is generated per machine/CI runner, and a new random key makes the APK impossible to install over the
+        // previous beta. So when the release keystore is configured we sign the beta with it as well, and only fall back
+        // to the debug key for local machines without the keystore.
         create("preview") {
             initWith(getByName("release"))
             applicationIdSuffix = ".preview"
             versionNameSuffix = "-beta.$nocturneBeta"
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
         }
     }

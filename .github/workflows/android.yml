@@ -2,12 +2,18 @@ name: Android Build
 
 # Builds an installable APK from the Nocturne base.
 #
-# `preview` is the build type to use here: it runs with R8 (so it feels like a
-# release build) but is signed with the debug key, which means CI needs no
-# secrets and the APK installs next to anything else. The `release` type is
-# only signed when the four nocturneRelease* Gradle properties point at a
-# keystore, so without them it produces an unsigned APK that cannot be
-# installed. Switch the two task names below once a release key is configured.
+# `preview` is the build type used here: it runs with R8 (so it feels like a
+# release build) and keeps the `.preview` package id, but it is signed with the
+# *stable* release keystore taken from repository secrets. That matters: the
+# debug key is regenerated on every CI runner, so a debug-signed APK could never
+# be installed over the previous beta ("app not installed"). Without the
+# secrets the Gradle script falls back to the debug key and the APK simply will
+# not overwrite an older beta.
+#
+# Required repository secrets:
+#   NOCTURNE_KEYSTORE_B64       base64 of the PKCS12 keystore (D:\Downloads\nocturne-signing)
+#   NOCTURNE_KEYSTORE_PASSWORD  store/key password
+#   NOCTURNE_KEY_ALIAS          key alias (default: nocturne)
 on:
   push:
     branches: [main]
@@ -46,6 +52,27 @@ jobs:
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
 
+      # Restore the stable signing key so every CI APK has the same certificate and
+      # can be installed over the previous build. Kept outside the checkout.
+      - name: Restore signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.NOCTURNE_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.NOCTURNE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.NOCTURNE_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_B64:-}" ]; then
+            echo "::warning::NOCTURNE_KEYSTORE_B64 secret is missing; falling back to the debug key and the APK will not overwrite an older beta."
+            exit 0
+          fi
+          store="$RUNNER_TEMP/nocturne-release.jks"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$store"
+          {
+            echo "nocturneReleaseStoreFile=$store"
+            echo "nocturneReleaseKeyAlias=${KEY_ALIAS:-nocturne}"
+            echo "nocturneReleaseStorePassword=$KEYSTORE_PASSWORD"
+          } >> "$GRADLE_USER_HOME/gradle.properties"
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
@@ -58,6 +85,17 @@ jobs:
           mkdir -p out
           find app/build/outputs/apk/preview -name '*.apk' -exec cp {} out/ \;
           ls -lh out
+
+      # Proves which key signed the APK. Compare it with the previous build:
+      # a different certificate here means the APK cannot be installed as an update.
+      - name: Report signing certificate
+        run: |
+          set -euo pipefail
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
+          for apk in out/*.apk; do
+            echo "== $apk"
+            "$apksigner" verify --print-certs "$apk" | grep -E 'Signer #1 certificate (SHA-256|DN)'
+          done
 
       - uses: actions/upload-artifact@v4
         with:
