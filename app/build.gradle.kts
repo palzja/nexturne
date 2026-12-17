@@ -431,8 +431,10 @@ android {
         minSdk = 26
         targetSdk = 36
         // the old Auralys ended at 463; the rewrite starts above it (it has had its own id since the first rename; com.nocturne.music since the rename to Nocturne)
-        versionCode = 500
-        versionName = "5.0.0"
+        // Continues the Nocturne version line so a release build can update over Nocturne 1.14.0 (48):
+        // this fork starts its own lineage but must stay above the version it replaces.
+        versionCode = 49
+        versionName = "1.15.0"
         // the salt of the sealed strings (not secret); the Google client id is sealed too, no longer a BuildConfig field
         buildConfigField("String", "SEAL_SALT", "\"$sealSalt\"")
     }
