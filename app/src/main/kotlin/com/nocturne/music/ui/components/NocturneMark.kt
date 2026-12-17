@@ -1,43 +1,41 @@
 package com.nocturne.music.ui.components
 
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import kotlin.math.cos
-import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
 
 /**
- * Nocturne's Aperture Ring: two concentric bands closing on a tick at the right, on a 108 x 108 grid.
+ * Nocturne's Aperture Ring: three nested circles on a 108 x 108 grid that an even-odd fill turns into an outer band
+ * (radii 17.231 to 28) and a solid centre dot (radius 9.692), with a horizontal tick from x 68 to x 82 across the band's
+ * waist. The mark's box is 26..82 on both axes.
  *
- * The ring is a band around (54, 54) between radii 23 and 33 (mean 28, stroke 10). The tick runs from x 68 to x 82
- * across the ring's waist, 4.308 tall, and is the one bright spot the eye lands on. The mark's box is 21..87 on both
- * axes, so it is square; white on dark grounds and on its tile (#1C1C1E to #0B0B0C with a light rim), dark ink #1A1A1A
- * on light pages.
- *
- * The launcher drawables in `res/drawable/ic_launcher_*.xml` are generated from the same geometry by
- * `tools/logo/make_icons.py`, and `NocturneMarkTest` holds the two together.
+ * These are the same three circles and the same tick the launcher drawables carry
+ * (`res/drawable/ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`, `ic_notification.xml`), which
+ * `tools/logo/make_icons.py` generates from the gradients mint #CBE4D8 to green #8FE3BC. `NocturneMarkTest` keeps the
+ * two in step.
  */
 object NocturneMark {
     const val CX = 54f
     const val CY = 54f
-    const val RADIUS = 28f
-    const val STROKE = 10f
-    const val OUTER = RADIUS + STROKE / 2f
-    const val INNER = RADIUS - STROKE / 2f
 
-    /** The tick: from [TICK_LEFT] to [TICK_RIGHT], centred on the ring's waist. */
+    /** The three circles of the aperture, outermost first. The even-odd fill leaves a band from [MID] to [OUTER]. */
+    const val OUTER = 28f
+    const val MID = 17.231f
+    const val INNER = 9.692f
+
+    /** The tick across the band's waist, from [TICK_LEFT] out to [TICK_RIGHT]. */
     const val TICK_LEFT = 68f
     const val TICK_RIGHT = 82f
     const val TICK_TOP = 51.846f
@@ -55,16 +53,16 @@ object NocturneMark {
     const val MID_X = (LEFT + RIGHT) / 2f
     const val MID_Y = (TOP + BOTTOM) / 2f
 
-    /** The mark's colours: [color] for the ring, [tick] for the tick (the loader's accent; the same colour otherwise). */
+    /** The mark's colours: [color] for the aperture, [tick] for the tick (the loader's accent; the same colour otherwise). */
     class Look(val color: Color, val tick: Color = color)
 
     /** The mark for a page: white on dark pages, dark ink on light ones. */
     fun forPage(dark: Boolean): Look = Look(if (dark) NocturneMarkLook.OnDark else NocturneMarkLook.OnLight)
 
     /**
-     * The tick's lengths (fractions of the full one) for a loader at [phase] 0..1: it breathes between [low] and 1 on a
-     * slow sine. Three values are returned so the callers that used to animate three bars keep one shared shape; the
-     * first one drives the tick.
+     * The tick's length (fraction of the full one) for a loader at [phase] 0..1, breathing between [low] and 1 on a slow
+     * sine. Three values come back so the callers that used to animate three bars keep one shared shape; the first one
+     * drives the tick.
      */
     fun levels(phase: Float, low: Float, out: FloatArray = FloatArray(3)): FloatArray {
         val w = 0.5f - 0.5f * cos(2f * Math.PI.toFloat() * phase)
@@ -73,6 +71,14 @@ object NocturneMark {
         out[1] = level
         out[2] = level
         return out
+    }
+
+    /** The aperture as one even-odd path: filled where an odd number of the three circles cover the point. */
+    internal val Ring: Path = Path().apply {
+        fillType = PathFillType.EvenOdd
+        addOval(Rect(CX - OUTER, CY - OUTER, CX + OUTER, CY + OUTER))
+        addOval(Rect(CX - MID, CY - MID, CX + MID, CY + MID))
+        addOval(Rect(CX - INNER, CY - INNER, CX + INNER, CY + INNER))
     }
 
     // ---- the app tile (the default launcher icon as one picture) -------------------------------------------------
@@ -151,35 +157,15 @@ object NocturneMark {
         path.close()
         return path
     }
-
-    // ---- the shapes ----------------------------------------------------------------------------------------------
-
-    private val RingRect = Rect(CX - RADIUS, CY - RADIUS, CX + RADIUS, CY + RADIUS)
-
-    /**
-     * The ring as an arc of [sweep] degrees centred on the top of the circle, drawn with a [STROKE] wide pen. A full
-     * sweep is a closed band; anything less leaves the two flat ends the launcher icon has when it is half drawn.
-     */
-    internal fun addRing(path: Path, sweep: Float) {
-        if (sweep >= 360f) {
-            path.addOval(RingRect)
-            return
-        }
-        path.addArc(RingRect, 270f - sweep / 2f, sweep)
-    }
-
-    /** The tick, [length] of the way out from [TICK_LEFT] to [TICK_RIGHT] (1 = the full tick). */
-    internal fun addTick(path: Path, length: Float) {
-        val right = TICK_LEFT + (TICK_RIGHT - TICK_LEFT) * length.coerceIn(0f, 1f)
-        if (right <= TICK_LEFT) return
-        path.addRect(Rect(TICK_LEFT, TICK_TOP, right, TICK_BOTTOM))
-    }
 }
 
 /**
  * Draws the Nocturne mark with the middle of its box at [centre], [scale] px per grid unit (by default the 108 grid fills
- * the smaller side). [arc] 0..1: how much of the ring shows, growing from its top both ways; [bars]: the tick's length as
- * a fraction of the full one (the loaders pass `levels(...)[0]`), null = full; [alpha] the whole mark.
+ * the smaller side).
+ *
+ * [arc] 0..1 is the launch step: at 0 the aperture is 62 % of its size, turned 38 degrees back and invisible; at 1 it is
+ * home and solid. [bars]: the tick's length as a fraction of the full one (the loaders pass `levels(...)[0]`), null =
+ * full; [alpha] the whole mark.
  */
 fun DrawScope.drawNocturneMark(
     look: NocturneMark.Look,
@@ -192,18 +178,30 @@ fun DrawScope.drawNocturneMark(
     if (alpha <= 0f) return
     val m = NocturneMark
     val a = arc.coerceIn(0f, 1f)
+    val grow = 0.62f + 0.38f * a
     withTransform({
         translate(centre.x - m.MID_X * scale, centre.y - m.MID_Y * scale)
         scale(scale, scale, pivot = Offset.Zero)
     }) {
         if (a > 0f) {
-            val ringPath = Path()
-            m.addRing(ringPath, 360f * a)
-            drawPath(ringPath, look.color, alpha = alpha, style = Stroke(m.STROKE))
+            val pivot = Offset(m.CX, m.CY)
+            withTransform({
+                rotate(-38f * (1f - a), pivot = pivot)
+                scale(grow, grow, pivot = pivot)
+            }) {
+                drawPath(m.Ring, look.color, alpha = alpha * a)
+            }
         }
-        val tickPath = Path()
-        m.addTick(tickPath, bars?.getOrNull(0) ?: 1f)
-        drawPath(tickPath, look.tick, alpha = alpha)
+        val length = (bars?.getOrNull(0) ?: 1f).coerceIn(0f, 1f)
+        val right = m.TICK_LEFT + (m.TICK_RIGHT - m.TICK_LEFT) * length
+        if (right > m.TICK_LEFT) {
+            drawRect(
+                color = look.tick,
+                topLeft = Offset(m.TICK_LEFT, m.TICK_TOP),
+                size = Size(right - m.TICK_LEFT, m.TICK_BOTTOM - m.TICK_TOP),
+                alpha = alpha,
+            )
+        }
     }
 }
 
@@ -219,7 +217,7 @@ fun DrawScope.drawNocturneTile(clip: Boolean = true) {
     val k = side / 1024f
     val body: DrawScope.() -> Unit = {
         drawRect(Brush.verticalGradient(0f to NocturneMarkLook.TileTop, 1f to NocturneMarkLook.TileBottom, startY = top, endY = top + side), Offset(left, top), Size(side, side))
-        // the mark: its 66-unit box fills 620 of the 1024 tile px, centred slightly above the middle
+        // the mark: its 56-unit box fills 620 of the 1024 tile px, centred slightly above the middle
         drawNocturneMark(
             NocturneMark.Look(NocturneMarkLook.OnDark),
             scale = 620f * k / NocturneMark.BOX_H,

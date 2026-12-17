@@ -16,19 +16,21 @@ class NocturneMarkTest {
 
     @Test
     fun boxHoldsTheRingAndTheTick() {
-        // the ring band: its outer edge defines the box on both axes
+        // the outermost circle defines the box on both axes
         assertEquals(m.TOP, m.CY - m.OUTER, 0.01f)
         assertEquals(m.BOTTOM, m.CY + m.OUTER, 0.01f)
         assertEquals(m.LEFT, m.CX - m.OUTER, 0.01f)
         assertEquals(m.RIGHT, m.CX + m.OUTER, 0.01f)
-        assertEquals(m.STROKE, m.OUTER - m.INNER, 0.01f)
-        // a square box: the Aperture Ring has no vertical overhang, unlike the old arc-over-bars mark
+        // a square box: the aperture has no vertical overhang
         assertEquals(m.BOX_W, m.BOX_H, 0.01f)
-        // the tick starts inside the ring and pokes out past its outer edge on the right
+        // the three circles nest, outermost first, and the band is the gap between the first two
+        assertTrue(m.OUTER > m.MID)
+        assertTrue(m.MID > m.INNER)
+        // the tick starts inside the band and runs out past its outer edge on the right
         assertTrue(m.TICK_LEFT > m.CX)
         assertTrue(m.TICK_LEFT < m.CX + m.OUTER)
         assertEquals(m.RIGHT, m.TICK_RIGHT, 0.01f)
-        // and it is centred on the ring's waist
+        // and it is centred on the aperture's waist
         assertEquals(m.CY, (m.TICK_TOP + m.TICK_BOTTOM) / 2f, 0.01f)
     }
 
