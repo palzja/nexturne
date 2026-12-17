@@ -11,7 +11,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The JSON of `POST /v1/crash` against the contract (docs/spec/UPDATE-CRASH.md 1.2), and the cut of the trace. */
+/** The local crash report JSON and the bounded trace encoding. */
 class CrashReportTest {
     private val mapId = "r8-map-id-464659489d35b83c0beff59d6423483b73075d6b4c43a7a0f80c8f555c09cdaa"
     private val frames = (1..40).joinToString("\n") { " at a$it.b($mapId:$it)" }
@@ -49,7 +49,7 @@ class CrashReportTest {
     }
 
     @Test
-    fun `every field is inside the limit of the server`() {
+    fun `every field is inside the local report limits`() {
         val long = "x".repeat(500)
         val o = parse(CrashReport.json(CrashFields(0L, long, long, long, 1000, long, -5L, "trace")))
         assertTrue(o["name"]!!.jsonPrimitive.content.length <= 40)
@@ -65,7 +65,7 @@ class CrashReportTest {
     }
 
     @Test
-    fun `empty fields become a value the server accepts`() {
+    fun `empty fields become safe local values`() {
         val o = parse(CrashReport.json(CrashFields(548L, "", "", "", 35, "", 1L, "")))
         assertEquals("unknown", o["name"]!!.jsonPrimitive.content)
         assertEquals("unknown", o["pkg"]!!.jsonPrimitive.content)
@@ -75,7 +75,7 @@ class CrashReportTest {
     }
 
     @Test
-    fun `the thread name of an OkHttp call loses its path and query like the Thread line of the text report`() {
+    fun `the thread name loses its path and query like the Thread line of the text report`() {
         val o = parse(CrashReport.json(fields(thread = "OkHttp https://srv.nocturne.id/v1/live?ticket=Zm9vYmFyYmF6")))
         assertEquals("OkHttp https://srv.nocturne.id", o["thread"]!!.jsonPrimitive.content)
         val o2 = parse(CrashReport.json(fields(thread = "OkHttp https://srv.nocturne.id/...")))
@@ -142,7 +142,7 @@ class CrashReportTest {
         assertTrue(cut.startsWith("java.lang.StackOverflowError: stack size 8MB\n at com.nocturne.music.feature.live.LiveRoom\$start\$1."))
         assertTrue(cut.contains("[cut]"))
         assertTrue(cut.endsWith("Caused by: java.lang.IllegalStateException: root cause\n at z.y(Z.kt:9)"))
-        // the first eight frames (the server's fingerprint) are all there
+        // the first eight frames remain available for local inspection
         for (i in 1..8) assertTrue(cut.contains("LiveRoom\$start\$$i.invokeSuspend"))
     }
 

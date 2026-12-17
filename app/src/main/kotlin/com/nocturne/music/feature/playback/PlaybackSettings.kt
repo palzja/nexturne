@@ -25,7 +25,6 @@ import com.nocturne.music.core.feature.settingsEntries
 import com.nocturne.music.core.settings.Pref
 import com.nocturne.music.core.settings.Prefs
 import com.nocturne.music.feature.appearance.LookPrefs
-import com.nocturne.music.playback.HifiQuality
 import com.nocturne.music.feature.playback.alarm.Alarms
 import com.nocturne.music.feature.playback.sleep.SleepSchedule
 import com.nocturne.music.feature.playback.sleep.SleepScheduleDialog
@@ -56,9 +55,6 @@ internal val PlaybackSettingsPage =
         entries =
             settingsEntries {
                 group(R.string.settings_sec_audio) {
-                    row(R.string.hifi_title, R.string.hifi_subtitle)
-                    row(R.string.hifi_quality_wifi)
-                    row(R.string.hifi_quality_mobile)
                     row(R.string.playback_quality_wifi)
                     row(R.string.playback_quality_mobile)
                     row(R.string.playback_quality_download)
@@ -117,7 +113,6 @@ private fun PlaybackSettingsContent(scope: SettingsScope) {
     val prefs = scope.screen.graph.prefs
     val context = LocalContext.current
     val dataSaver by prefs.state(PlaybackPrefs.DataSaver)
-    val hifiEnabled by prefs.state(PlaybackPrefs.HifiEnabled)
     val crossfade by prefs.state(PlaybackPrefs.Crossfade)
     val normalization by prefs.state(SoundPrefs.Normalization)
     val schedule by prefs.state(PlaybackPrefs.SleepSchedule)
@@ -125,14 +120,8 @@ private fun PlaybackSettingsContent(scope: SettingsScope) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(scope.screen.bottomPadding)) {
         SettingsSection(R.string.settings_sec_audio) {
-            SwitchRow(prefs, PlaybackPrefs.HifiEnabled, R.string.hifi_title, R.string.hifi_subtitle, icon = AuIcons.Volume)
-            if (hifiEnabled) {
-                HifiQualityRow(prefs, PlaybackPrefs.HifiQualityWifi, R.string.playback_quality_wifi, AuIcons.Wifi)
-                HifiQualityRow(prefs, PlaybackPrefs.HifiQualityMobile, R.string.playback_quality_mobile, AuIcons.Bitrate)
-            } else {
-                QualityRow(prefs, PlaybackPrefs.QualityWifi, R.string.playback_quality_wifi, AuIcons.Wifi)
-                QualityRow(prefs, PlaybackPrefs.QualityMobile, R.string.playback_quality_mobile, AuIcons.Bitrate)
-            }
+            QualityRow(prefs, PlaybackPrefs.QualityWifi, R.string.playback_quality_wifi, AuIcons.Wifi)
+            QualityRow(prefs, PlaybackPrefs.QualityMobile, R.string.playback_quality_mobile, AuIcons.Bitrate)
             QualityRow(prefs, PlaybackPrefs.QualityDownload, R.string.playback_quality_download, AuIcons.Download)
             SwitchRow(prefs, PlaybackPrefs.DataSaver, R.string.playback_data_saver, R.string.playback_data_saver_desc, icon = AuIcons.Drive)
             if (dataSaver) SwitchRow(prefs, PlaybackPrefs.DataSaverMobileOnly, R.string.playback_data_saver_mobile, icon = AuIcons.Wifi)
@@ -219,28 +208,6 @@ private fun PlaybackSettingsContent(scope: SettingsScope) {
         Spacer(Modifier.height(16.dp))
     }
     if (scheduleOpen) SleepScheduleDialog(onDismiss = { scheduleOpen = false })
-}
-
-/** One of the HiFi quality rows (b59): choice for Wi-Fi or mobile data. */
-@Composable
-private fun HifiQualityRow(prefs: Prefs, pref: Pref<HifiQuality>, title: Int, icon: ImageVector) {
-    ChoiceRow(
-        prefs,
-        pref,
-        title,
-        HifiQuality.entries,
-        label = {
-            stringResource(
-                when (it) {
-                    HifiQuality.VERY_HIGH -> R.string.hifi_very_high
-                    HifiQuality.LOSSLESS -> R.string.hifi_lossless
-                    HifiQuality.HIRES -> R.string.hifi_hires
-                },
-            )
-        },
-        icon = icon,
-        valueAsSubtitle = true,
-    )
 }
 
 /** One of the three quality rows (FEATURES 14.15): the choice as the subtitle; the list shows kbps and MB per hour. */

@@ -91,15 +91,6 @@ internal object MixBook {
         saveSoon()
     }
 
-    /**
-     * A private copy of the artist map (Titik Temu builds the shared taste from it off the main thread without holding
-     * the lock while it works); null while the map is still empty.
-     */
-    fun graphCopy(): ArtistGraph? {
-        val text = synchronized(lock) { if (graph.size == 0) null else StringBuilder(64 * 1024).also { graph.write(it) }.toString() } ?: return null
-        return ArtistGraph().also { it.read(text.lineSequence()) }
-    }
-
     /** The language most of [artist]'s titles are in, as the map learned it (the recap's genre guess, b58); null when unknown. */
     fun langOf(artist: String): com.nocturne.engine.mix.Lang? = synchronized(lock) { graph.langOf(artist) }
 

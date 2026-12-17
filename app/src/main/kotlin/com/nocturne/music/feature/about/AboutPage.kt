@@ -120,10 +120,6 @@ internal object AboutPage {
                     )
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.padding(horizontal = 16.dp)) {
-                com.nocturne.music.ui.settings.SettingsCard { com.nocturne.music.feature.update.UpdateFeature.CheckRow(scope.highlight) }
-            }
             Spacer(Modifier.height(24.dp))
             DeveloperBanner()
             Spacer(Modifier.height(4.dp))

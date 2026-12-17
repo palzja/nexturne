@@ -251,8 +251,7 @@ class PlaybackService : MediaLibraryService() {
                     guard.onUserAction()
                     crossfader.cancel()
                     queue.setQueue(request)
-                    // the tapped song's title goes to the address cache now, not only at the item transition the
-                    // player reports a moment later (b68: Hi-Fi asks the Nocturne server for it right away)
+                    // Make metadata available to the stream cache before the player reports its transition.
                     describeAround()
                 }
 
@@ -421,22 +420,6 @@ class PlaybackService : MediaLibraryService() {
                     graph.streams.forgetAll()
                     val id = exo.currentMediaItem?.mediaId ?: return@collect
                     if (!exo.currentMediaItem!!.isLocal && SongCache.fullyCached(id) == null && exo.playbackState != Player.STATE_IDLE) guard.reloadFresh(id)
-                }
-        }
-        // HiFi quality changes also flush the cache
-        scope.launch {
-            combine(
-                prefs.flow(PlaybackPrefs.HifiEnabled),
-                prefs.flow(PlaybackPrefs.HifiQualityWifi),
-                prefs.flow(PlaybackPrefs.HifiQualityMobile),
-            ) { a, b, c -> Triple(a, b, c) }
-                .drop(1)
-                .collect {
-                    graph.streams.forgetAll()
-                    val id = exo.currentMediaItem?.mediaId ?: return@collect
-                    // the bytes of the tier now wanted, not the ones of the tier played a moment ago
-                    val wanted = if (prefs.now(PlaybackPrefs.HifiEnabled)) graph.streams.effectiveHifiQuality().cacheVariant else null
-                    if (!exo.currentMediaItem!!.isLocal && SongCache.fullyCached(id, wanted) == null && exo.playbackState != Player.STATE_IDLE) guard.reloadFresh(id)
                 }
         }
         // Wi-Fi <-> mobile data with different choices: the next songs use the other quality; the one playing goes on

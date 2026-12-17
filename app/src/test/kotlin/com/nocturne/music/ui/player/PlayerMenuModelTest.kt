@@ -13,8 +13,8 @@ import org.junit.Test
 import java.util.Locale
 
 /**
- * The full player's menu (visual spec 7B.18): which entries it holds, when each can run (kept identical to the old grid
- * of 16 tiles) and the words it writes from live values.
+ * The full player's menu (visual spec 7B.18): which entries it holds, when each remaining entry can run (following the
+ * old grid's rules) and the words it writes from live values.
  */
 class PlayerMenuModelTest {
     private val id = Locale.forLanguageTag("id-ID")
@@ -22,9 +22,9 @@ class PlayerMenuModelTest {
     // ---------------------------------------------------------------- what is in the menu
 
     @Test
-    fun theMenuHoldsFifteenEntriesOnce() {
+    fun theMenuHoldsFourteenEntriesOnce() {
         val all = PlayerMenuState.ALL
-        assertEquals(15, all.size)
+        assertEquals(14, all.size)
         assertEquals(PlayerMenuEntry.entries.toSet(), all.toSet())
         assertEquals(all.size, all.toSet().size)
     }
@@ -33,7 +33,7 @@ class PlayerMenuModelTest {
     fun theSectionsAreTheRoundButtonsTheSongRowsTheSoundRowsAndTheFullMenu() {
         assertEquals(listOf(PlayerMenuEntry.PLAYLIST, PlayerMenuEntry.SHARE, PlayerMenuEntry.RADIO, PlayerMenuEntry.TIMER), PlayerMenuState.PALETTE)
         assertEquals(
-            listOf(PlayerMenuEntry.ALBUM, PlayerMenuEntry.ARTIST, PlayerMenuEntry.COPY_LINK, PlayerMenuEntry.POSTER, PlayerMenuEntry.LISTEN_TOGETHER),
+            listOf(PlayerMenuEntry.ALBUM, PlayerMenuEntry.ARTIST, PlayerMenuEntry.COPY_LINK, PlayerMenuEntry.POSTER),
             PlayerMenuState.SONG_ROWS,
         )
         assertEquals(
@@ -44,8 +44,8 @@ class PlayerMenuModelTest {
     }
 
     @Test
-    fun everyActionIdTheOldGridPlacedItselfIsStillKnown() {
-        for (id in listOf("sleep_timer", "tempo", "equalizer", "sound_style", "system_equalizer", "ambient", "poster", "share_song_card", "share_video", "listen_together")) {
+    fun everyRemainingActionIdTheMenuPlacesItselfIsKnown() {
+        for (id in listOf("sleep_timer", "tempo", "equalizer", "sound_style", "system_equalizer", "ambient", "poster", "share_song_card", "share_video")) {
             assertTrue(id, id in PlayerMenuKnownActions)
         }
     }
@@ -62,7 +62,7 @@ class PlayerMenuModelTest {
             PlayerMenuEntry.ARTIST -> artist
             PlayerMenuEntry.ALBUM -> album
             PlayerMenuEntry.MORE -> itemMenus
-            // timer, equalizer, style, tempo, ambient, system equalizer, poster and Dengar bersama: always enabled
+            // timer, equalizer, style, tempo, ambient, system equalizer and poster: always enabled
             else -> true
         }
 
@@ -95,7 +95,7 @@ class PlayerMenuModelTest {
         assertFalse(state.enabled(PlayerMenuEntry.RADIO))
         assertTrue(state.enabled(PlayerMenuEntry.SHARE))
         // the rows that cannot run are left out
-        assertEquals(listOf(PlayerMenuEntry.POSTER, PlayerMenuEntry.LISTEN_TOGETHER), state.songRows)
+        assertEquals(listOf(PlayerMenuEntry.POSTER), state.songRows)
         assertEquals(PlayerMenuState.SOUND_ROWS, state.soundRows)
         assertEquals(PlayerMenuState.LAST_ROW, state.lastRow)
     }
@@ -117,11 +117,10 @@ class PlayerMenuModelTest {
     }
 
     @Test
-    fun theSoundRowsAndDengarBersamaAreNeverLeftOut() {
+    fun theSoundRowsPosterAndTimerAreNeverLeftOut() {
         for (local in listOf(false, true)) for (video in listOf(false, true)) for (menus in listOf(false, true)) {
             val state = PlayerMenuState(local, video, menus, hasArtist = false, hasAlbum = false)
             assertEquals(PlayerMenuState.SOUND_ROWS, state.soundRows)
-            assertTrue(PlayerMenuEntry.LISTEN_TOGETHER in state.songRows)
             assertTrue(PlayerMenuEntry.POSTER in state.songRows)
             assertTrue(PlayerMenuEntry.TIMER in state.shown)
         }
@@ -186,7 +185,7 @@ class PlayerMenuModelTest {
 
     @Test
     fun noTwoEntriesLookAlikeInAnyIconFamily() {
-        // a menu of 15 rows whose icons all differ: the same drawing under two names (the equaliser and the tuner, the radio and the speaker) is caught here
+        // a menu of 14 entries whose icons all differ: the same drawing under two names (the equaliser and the tuner, the radio and the speaker) is caught here
         val ios = keys.map { iosShape(it.second) }
         val line = keys.map { lineShape(it.second) }
         val round = keys.map { roundShape(it.second) }
@@ -197,9 +196,9 @@ class PlayerMenuModelTest {
     }
 
     @Test
-    fun theTwoDrawnIconsFollowTheWeightOfTheirFamily() {
-        // iOS: 1.5 of 24 (Ionicons' 32 of 512); Garis and Bulat read the 2.0 pair (Bulat draws it at 2.2)
-        for (key in listOf("people", "phone_eq")) {
+    fun theDrawnMenuIconFollowsTheWeightOfItsFamily() {
+        // iOS: 1.5 of 24 (Ionicons' 32 of 512); Garis and Bulat read the 2.0 icon (Bulat draws it at 2.2)
+        for (key in listOf("phone_eq")) {
             val ios = IosOldData.get(key)!!
             val own = OwnData.get(key)!!
             assertTrue(key, ios.startsWith("24,24,0;S1.5,rr|"))

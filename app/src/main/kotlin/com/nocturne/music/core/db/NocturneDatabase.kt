@@ -64,11 +64,8 @@ abstract class NocturneDatabase : RoomDatabase() {
 
     abstract fun recognitions(): RecognitionDao
 
-    /** Reads and merges of "Pindahkan dari Auralys" over the existing tables (feature/backup; no schema change). */
+    /** Reads, change marks and merges of the "Pindahkan dari Auralys" backup over the existing tables (no schema change). */
     abstract fun migrate(): com.nocturne.music.feature.backup.MigrateDao
-
-    /** Reads, change marks and merges of the Akun Nocturne backup over the existing tables (no schema change). */
-    abstract fun cloud(): com.nocturne.music.feature.account.nocturne.CloudDao
     // YouTube account sync, Home, You tab, album/artist pages, podcasts (DAOs live next to those features)
     abstract fun ytAccount(): com.nocturne.music.feature.account.AccountDao
 

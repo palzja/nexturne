@@ -10,8 +10,6 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.nocturne.music.core.db.NocturneDatabase
 import com.nocturne.music.core.feature.Features
-import com.nocturne.music.core.seal.ApiKeyInterceptor
-import com.nocturne.music.core.seal.Sealed
 import com.nocturne.music.core.settings.Prefs
 import com.nocturne.music.playback.StreamUrlCache
 import kotlinx.coroutines.CoroutineScope
@@ -30,10 +28,6 @@ class NocturneApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
-        // the sealed strings (docs/spec/SEAL.md) open from the signing certificate: first, in every process (the crash
-        // screen's too); the engine reads its browser user agents from them
-        Sealed.init(this)
-        BrowserAgents.source = Sealed::get
         // debug builds report disk and network work on the main thread in logcat (tag StrictMode); never in release
         if (BuildConfig.DEBUG) {
             android.os.StrictMode.setThreadPolicy(
@@ -84,8 +78,8 @@ class AppGraph(context: Context) {
     /** For work that should outlive a screen (syncs, downloads, imports). */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    /** Every call of the app; requests for its own server carry the streaming API's key ([ApiKeyInterceptor]). */
-    val http: OkHttpClient = InnerTube.defaultHttpClient().newBuilder().addNetworkInterceptor(ApiKeyInterceptor).build()
+    /** Every call of the app. */
+    val http: OkHttpClient = InnerTube.defaultHttpClient()
 
     val db: NocturneDatabase by lazy { NocturneDatabase.open(app) }
 

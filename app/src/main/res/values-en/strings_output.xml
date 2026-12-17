@@ -20,8 +20,4 @@
     <string name="output_fallback_device">This phone does not support float</string>
     <string name="sound_normalization_off_speaker">Turn off on the phone speaker</string>
 
-    <!-- b67: shown once, so nobody pays a seller for the app -->
-    <string name="free_notice_title">Nocturne is free</string>
-    <string name="free_notice_text">Don\'t pay anyone for this app. Download it only from nocturne.id.</string>
-    <string name="free_notice_ok">Got it</string>
 </resources>

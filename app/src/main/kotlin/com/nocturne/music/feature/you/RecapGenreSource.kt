@@ -7,7 +7,6 @@ import com.nocturne.engine.mix.Lang
 import com.nocturne.engine.mix.LangGuess
 import com.nocturne.music.AppGraph
 import com.nocturne.music.BuildConfig
-import com.nocturne.music.core.seal.Sealed
 import com.nocturne.music.playback.MixBook
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -32,12 +31,19 @@ import java.util.concurrent.TimeUnit
  * under CC BY-NC-SA, not CC0.
  *
  * What is sent: the names of up to ten top artists, one search each, then one query for the genres of the candidates,
- * with the user agent Wikimedia asks for. Nothing else leaves the phone. The addresses and the agent are sealed
- * (docs/spec/SEAL.md). Without the network, with a closed vault or on any error the local guess is used.
+ * with the user agent Wikimedia asks for. Nothing else leaves the phone. Without the network or on any error the local
+ * guess is used.
  */
 internal object RecapGenreSource {
     private const val TAG = "RecapGenres"
     private const val FILE = "recap_genres.tsv"
+
+    /** Wikidata's API and query service (CC0 data, no key). */
+    private const val WIKI_API = "https://www.wikidata.org/w/api.php"
+    private const val WIKI_QUERY = "https://query.wikidata.org/sparql"
+
+    /** The user agent Wikimedia asks a client to send. */
+    private fun wikiAgent(): String = "Nocturne/${BuildConfig.VERSION_NAME} (https://nocturne.id; recap genres)"
 
     /** Artists asked at most. */
     const val TOP = 10
@@ -138,9 +144,9 @@ internal object RecapGenreSource {
 
     /** Asks Wikidata about [names]: one search per name, then one query for the candidates' kind, country and genres. */
     private fun ask(graph: AppGraph, names: List<String>): Map<String, Entry>? {
-        val api = Sealed.wikiApi() ?: return null
-        val sparql = Sealed.wikiQuery() ?: return null
-        val agent = Sealed.wikiAgent(BuildConfig.VERSION_NAME) ?: return null
+        val api = WIKI_API
+        val sparql = WIKI_QUERY
+        val agent = wikiAgent()
         val client = graph.http.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
         fun get(url: String): String? {
             val req = Request.Builder().url(url).header("User-Agent", agent).header("Accept", "application/json").build()

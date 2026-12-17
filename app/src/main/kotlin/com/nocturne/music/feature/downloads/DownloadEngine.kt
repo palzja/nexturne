@@ -18,7 +18,6 @@ import com.nocturne.music.feature.library.LocalIds
 import com.nocturne.music.feature.library.Msg
 import com.nocturne.music.feature.library.chunked
 import com.nocturne.engine.model.AudioFormat
-import com.nocturne.music.core.seal.Sealed
 import com.nocturne.music.feature.playback.PlaybackPrefs
 import com.nocturne.engine.model.Unplayable
 import com.nocturne.engine.stream.choose
@@ -428,24 +427,10 @@ internal object DownloadEngine {
             awaitNetwork(context)
             try {
                 if (format == null) {
-                    // Hi-Fi on: take the song from the Nocturne API in the Wi-Fi tier, so the file keeps that real
-                    // format (FLAC or MP3). A song that is not on the API falls back to the YouTube stream below.
-                    val hifi =
-                        if (graph.prefs.now(PlaybackPrefs.HifiEnabled)) {
-                            runCatching { graph.streams.hifiFormat(id, graph.prefs.now(PlaybackPrefs.HifiQualityWifi)) }.getOrNull()
-                        } else {
-                            null
-                        }
-                    val f: AudioFormat
-                    if (hifi != null) {
-                        f = hifi
-                        agent = Sealed.plainAgent().orEmpty()
-                    } else {
-                        val s = graph.youtube.stream(id)
-                        // "Kualitas unduhan" (playback_quality_download), Opus first
-                        f = graph.streams.downloadFormat(s) ?: throw Unplayable(id, "no audio")
-                        agent = s.userAgent
-                    }
+                    val s = graph.youtube.stream(id)
+                    // "Kualitas unduhan" (playback_quality_download), Opus first
+                    val f: AudioFormat = graph.streams.downloadFormat(s) ?: throw Unplayable(id, "no audio")
+                    agent = s.userAgent
                     // pin the partial file to one exact format
                     val same = row.itag == f.itag && f.contentLength != null && row.totalBytes == f.contentLength && part.exists()
                     if (!same) part.delete()

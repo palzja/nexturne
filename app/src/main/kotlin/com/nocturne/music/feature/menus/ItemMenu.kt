@@ -747,12 +747,7 @@ private fun StoredPlaylistMenu(p: PlaylistEntity, songs: List<SongEntity>, scope
                 QuickTile(LibIcons.Share, stringResource(R.string.menus_share)) {
                     dismiss()
                     val remote = p.remoteId
-                    // an own playlist: the share menu (Nocturne link, song list, YouTube link) opens from here (FEATURES 44)
-                    if (com.nocturne.music.feature.playlists.PlaylistShare.offered(p)) {
-                        com.nocturne.music.feature.playlists.PlaylistShare.openMenu(p.id)
-                    } else {
-                        ShareLinks.send(context, if (remote != null) ShareLinks.playlist(remote) else MenuActions.titlesText(p.title, songs), p.title)
-                    }
+                    ShareLinks.send(context, if (remote != null) ShareLinks.playlist(remote) else MenuActions.titlesText(p.title, songs), p.title)
                 },
             ),
         )

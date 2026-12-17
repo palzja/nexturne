@@ -147,26 +147,6 @@ object EqStore {
         save(0)
     }
 
-    /**
-     * Akun Nocturne restore: adds the own presets (by name) and profiles (by id) of [other] that are missing here; with
-     * [curve] (the backup's settings are restored) also its 10-band curve and the curve that plays. The on/off switch is
-     * a setting ([SoundPrefs.EqEnabled]) and comes with the settings.
-     */
-    fun mergeFrom(other: EqData, curve: Boolean) {
-        _data.update { d ->
-            val presets = d.userPresets + other.userPresets.filter { p -> p.name.isNotBlank() && d.userPresets.none { it.name == p.name } }
-            val profiles = d.profiles + other.profiles.filter { p -> p.id.isNotBlank() && d.profiles.none { it.id == p.id } }
-            if (!curve) {
-                d.copy(userPresets = presets, profiles = profiles)
-            } else {
-                val gains = other.sliderGains.takeIf { it.size == d.sliderGains.size }?.map { it.coerceIn(-SLIDER_MAX_DB, SLIDER_MAX_DB) } ?: d.sliderGains
-                val active = other.active.takeIf { a -> a !is EqActive.Profile || profiles.any { it.id == a.id } } ?: d.active
-                d.copy(sliderGains = gains, active = active, userPresets = presets, profiles = profiles)
-            }
-        }
-        save(0)
-    }
-
     private fun ensureOn() {
         if (!enabledFlow.value) {
             enabledFlow.value = true

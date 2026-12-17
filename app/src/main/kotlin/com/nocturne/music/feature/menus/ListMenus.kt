@@ -28,7 +28,6 @@ import com.nocturne.music.feature.library.groupState
 import com.nocturne.music.feature.library.rememberDownloadStates
 import com.nocturne.music.feature.library.toTrack
 import com.nocturne.music.feature.playlists.PlaylistRepo
-import com.nocturne.music.feature.playlists.PlaylistShare
 import com.nocturne.music.feature.playlists.ProgressDialog
 import com.nocturne.music.feature.playlists.danger
 import com.nocturne.music.ui.icons.AuIcons
@@ -309,12 +308,7 @@ internal object PageMenusImpl {
                     MenuRow(LibIcons.Share, stringResource(R.string.menus_share), stringResource(R.string.menus_desc_share_local)) {
                         onDismiss()
                         val remote = playlist.remoteId
-                        // an own playlist: the share menu (Nocturne link, song list, YouTube link) opens from here (FEATURES 44)
-                        if (PlaylistShare.offered(playlist)) {
-                            PlaylistShare.openMenu(playlist.id)
-                        } else {
-                            ShareLinks.send(context, if (remote != null) ShareLinks.playlist(remote) else MenuActions.titlesText(playlist.title, songs), playlist.title)
-                        }
+                        ShareLinks.send(context, if (remote != null) ShareLinks.playlist(remote) else MenuActions.titlesText(playlist.title, songs), playlist.title)
                     }
                     if (songs.isNotEmpty()) MenuRow(LibIcons.Export, stringResource(R.string.menus_export)) { show(MenuDialog.Export(playlist.title, songs, online = false)) }
                     MenuRow(LibIcons.Delete, stringResource(R.string.menus_delete_playlist), destructive = true) {

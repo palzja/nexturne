@@ -58,10 +58,6 @@ internal fun YouTab(scope: ScreenScope) {
                 Card(top = 16) {
                     GroupRow(stringResource(R.string.you_history), icon = AuIcons.History) { scope.open(Route.Feature(YtScreens.HISTORY)) }
                     GroupRow(stringResource(R.string.you_stats_recap), icon = AuIcons.Chart) { scope.open(Route.Feature(YtScreens.STATS)) }
-                    // Titik Temu (FEATURES 40), next to Statistik dan recap
-                    com.nocturne.music.feature.temu.TemuYouRow(scope)
-                    // Dengar Bersama (FEATURES 41), next to Titik Temu
-                    com.nocturne.music.feature.live.LiveYouRow(scope)
                 }
             }
             val recognize = YtScreens.exists(YtScreens.RECOGNITION)

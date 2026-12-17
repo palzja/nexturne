@@ -108,7 +108,7 @@ class ArtistGraph {
 
     /**
      * The [n] artists most related to [artist] among its direct links, as (key, relation 0..1 as [rel] gives it),
-     * strongest first, equal ones by key (Titik Temu's taste snapshot shares them). Empty when [artist] has no links.
+     * strongest first, equal ones by key. Empty when [artist] has no links.
      */
     fun neighbours(artist: String, n: Int = 8): List<Pair<String, Float>> {
         val k = key(artist)

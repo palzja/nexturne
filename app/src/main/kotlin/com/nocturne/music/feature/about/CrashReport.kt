@@ -1,9 +1,9 @@
 package com.nocturne.music.feature.about
 
 /**
- * The crash report that may leave the phone (docs/spec/UPDATE-CRASH.md section 1): the scrubber that removes what must
- * never be sent, the cut to the size limit, and the JSON body of `POST /v1/crash`. Pure Kotlin (no Android classes), so
- * it runs in the `:crash` process without anything of the app, and the unit tests run it on the JVM.
+ * The local crash report: the scrubber that removes sensitive data, the cut to a bounded size, and its JSON encoding.
+ * Pure Kotlin (no Android classes), so it runs in the `:crash` process without the rest of the app, and the unit tests
+ * run it on the JVM.
  */
 object CrashScrub {
     /** What stands where a secret was. */
@@ -61,7 +61,7 @@ object CrashScrub {
     private const val MAP_ID_PREFIX = "r8-map-id-"
 
     /**
-     * Removes what must not be sent: query strings and fragments of URLs, Bearer tokens, the values of Authorization,
+     * Removes sensitive data before a report is retained or shared: query strings and fragments of URLs, Bearer tokens, the values of Authorization,
      * Cookie and Set-Cookie, sp_dc and other session or token pairs, JWT-like strings, e-mail addresses, IPv4
      * addresses, long hex or base64 runs (32 characters and more, with slashes too), cookie values by name (SAPISID,
      * SID, HSID, SSID, APISID, __Secure-*, YSC, LOGIN_INFO, VISITOR_INFO1_LIVE and the like), and files: every user path, `file://` URI and bare
@@ -165,24 +165,24 @@ class CrashFields(
     val trace: String,
 )
 
-/** The report of `POST /v1/crash` (contract 1.2): its fields, its size limits and its JSON. */
+/** The local report fields, size limits and JSON encoding. */
 object CrashReport {
-    /** The server takes a `trace` of 1 to this many UTF-8 bytes. */
+    /** A retained trace is limited to this many UTF-8 bytes. */
     const val MAX_TRACE_BYTES = 24_000
 
-    /** The server takes a body up to 32 KB; the JSON stays below this so that escaping never pushes it over. */
+    /** The retained JSON body stays below 32 KB, including escaping. */
     const val MAX_BODY_BYTES = 32_000
 
     /**
      * The JSON body: the trace and the thread are scrubbed here, the free text of the exception messages is removed
      * ([CrashMinimise]: only class names and frames stay, plus the few harmless messages), the trace is cut to
-     * [MAX_TRACE_BYTES] (top frames, a marker, bottom frames), every field is cut to the server's limit, and the whole
+     * [MAX_TRACE_BYTES] (top frames, a marker, bottom frames), every field is cut to its local size limit, and the whole
      * body is kept under [MAX_BODY_BYTES] (a trace full of quotes and backslashes is shortened until it fits).
      */
     fun json(f: CrashFields): String = jsonOf(f, minimise = true)
 
     /**
-     * [json] with a switch for the message minimiser: on for everything that is sent. Only the tests of the JSON writing
+     * [json] with a switch for the message minimiser: on for every retained report. Only the tests of the JSON writing
      * itself (quotes, control characters, a lone surrogate) switch it off, to put odd text in a trace.
      */
     internal fun jsonOf(f: CrashFields, minimise: Boolean): String {
@@ -217,8 +217,8 @@ object CrashReport {
         }
 
     /**
-     * [trace] cut to at most [maxBytes] UTF-8 bytes: the top lines (the exception and its first frames, which the
-     * server's duplicate check reads), then a one-line marker, then the bottom lines (the last "Caused by" frames).
+     * [trace] cut to at most [maxBytes] UTF-8 bytes: the top lines (the exception and its first frames), then a one-line
+     * marker, then the bottom lines (the last "Caused by" frames).
      * A text that fits stays as it is. Cuts fall between lines, or between characters inside a single huge line.
      */
     fun cutTrace(trace: String, maxBytes: Int = MAX_TRACE_BYTES): String {

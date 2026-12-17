@@ -220,8 +220,7 @@ private fun PlayerMenu(
                     }, icon = menuIcon(PlayerMenuEntry.COPY_LINK))
                 PlayerMenuEntry.POSTER ->
                     action("poster")?.let { a -> ActionRow(a, menuIcon(PlayerMenuEntry.POSTER), ctx, onDismiss) }
-                else ->
-                    action("listen_together")?.let { a -> ActionRow(a, menuIcon(PlayerMenuEntry.LISTEN_TOGETHER), ctx, onDismiss) }
+                else -> Unit
             }
         }
 

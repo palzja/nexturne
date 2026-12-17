@@ -997,8 +997,6 @@ private fun TitleBlock(
                 .onPlaced { morph.titleInner = it }
         }
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).then(moving)) {
-        // "Dengar Bersama · N" while in a room (nothing otherwise); a tap opens the room
-        com.nocturne.music.feature.live.LivePill(Modifier.padding(bottom = 6.dp), onOpen = open)
         if (!glass && !meta?.albumTitle.isNullOrBlank()) {
             Text(meta?.albumTitle.toString(), style = Au.type.chip, color = ink.button, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))

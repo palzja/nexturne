@@ -76,11 +76,6 @@ object PlaybackPrefs {
     val OutputPrecision = Pref.enum("output_precision", com.nocturne.music.playback.OutputPrecision.PCM16)
     val PreferUsbDac = Pref.bool("output_prefer_usb_dac", false)
 
-    // Hi-Fi streaming (b59): Nocturne API
-    val HifiEnabled = Pref.bool("hifi_enabled", false)
-    val HifiQualityWifi = Pref.enum("hifi_quality_wifi", com.nocturne.music.playback.HifiQuality.LOSSLESS)
-    val HifiQualityMobile = Pref.enum("hifi_quality_mobile", com.nocturne.music.playback.HifiQuality.VERY_HIGH)
-
     // Internal state
     val QueueLocked = Pref.bool("playback_queue_locked", false)
     val AppVolume = Pref.float("playback_app_volume", 1f)

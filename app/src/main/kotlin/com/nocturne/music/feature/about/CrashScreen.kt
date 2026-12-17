@@ -1,8 +1,6 @@
 package com.nocturne.music.feature.about
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -11,7 +9,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,10 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,7 +67,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -92,9 +85,6 @@ import com.nocturne.music.ui.icons.CustomIcons
 import com.nocturne.music.ui.theme.IosPop
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
-
-/** The three buttons of the crash screen's alert. */
-internal enum class CrashAnswer { SEND, ALWAYS, NO }
 
 /** Sizes and the one layout rule of the crash screen (plain numbers, so the rule is tested on the JVM). */
 internal object CrashLayout {
@@ -132,20 +122,13 @@ private class CrashColors(val dark: Boolean) {
 
 /**
  * The crash screen (FEATURES 34.3): a calm page that follows the phone's light / dark setting. From the top: a close X
- * in the corner, then the page that scrolls (the app tile, "Nocturne berhenti", one line, one quiet line about the send
- * of the report, and a "Lihat detail" row that opens the report wrapped inside the page), then the bar with "Buka
- * lagi" and "Bagikan laporan" that never covers anything. With a report to send it also shows the iOS alert that asks
- * first ([ask], only when the user chose to be asked) and, when the automatic send is the default nobody chose
- * ([autoNote]), one quiet line under the status line that says where to turn it off.
+ * in the corner, then the page that scrolls (the app tile, "Nocturne berhenti", one line, and a "Lihat detail" row that
+ * opens the report wrapped inside the page), then the bar with "Buka lagi" and "Bagikan laporan" that never covers
+ * anything. The report stays on the phone; "Bagikan laporan" sends it wherever the user chooses.
  */
 @Composable
 internal fun CrashScreen(
     report: String,
-    status: CrashUi.Send,
-    autoNote: Boolean,
-    ask: Boolean,
-    onAnswer: (CrashAnswer) -> Unit,
-    onRetry: () -> Unit,
     onClose: () -> Unit,
     onReopen: () -> Unit,
     onShare: () -> Unit,
@@ -191,37 +174,12 @@ internal fun CrashScreen(
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.height(12.dp))
-                    CrashStatusLine(status, c, onRetry)
-                    // the send is automatic because nothing was ever chosen: one quiet line says where to turn it off
-                    if (autoNote && status != CrashUi.Send.NONE) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            stringResource(R.string.crash_status_auto),
-                            style = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center),
-                            color = c.grey,
-                        )
-                    }
                     Spacer(Modifier.height(16.dp))
                     CrashDetails(report, details, { details = !details }, c)
                 }
             }
             CrashActionBar(c, sideBySide, showLine = scroll.canScrollForward, onReopen = onReopen, onShare = onShare)
         }
-    }
-    if (ask) {
-        CrashAlert(
-            stringResource(R.string.crash_ask_title),
-            stringResource(R.string.crash_ask_message),
-            listOf(
-                CrashAlertAction(stringResource(R.string.crash_ask_send), preferred = true) { onAnswer(CrashAnswer.SEND) },
-                CrashAlertAction(stringResource(R.string.crash_ask_always)) { onAnswer(CrashAnswer.ALWAYS) },
-                CrashAlertAction(stringResource(R.string.crash_ask_no), cancel = true) { onAnswer(CrashAnswer.NO) },
-            ),
-            dark = dark,
-            ink = c.ink,
-            onDismiss = { onAnswer(CrashAnswer.NO) },
-        )
     }
 }
 
@@ -308,56 +266,6 @@ private fun DrawScope.drawWarningTile(corner: Float) {
     drawPath(triangle, Color.White, style = Stroke(width = w * 0.06f, join = StrokeJoin.Round))
     drawLine(Color.White, Offset(w * 0.5f, w * 0.42f), Offset(w * 0.5f, w * 0.54f), strokeWidth = w * 0.05f, cap = StrokeCap.Round)
     drawCircle(Color.White, radius = w * 0.03f, center = Offset(w * 0.5f, w * 0.62f))
-}
-
-/**
- * One quiet line about the report's send: a spinner while it goes, a check once it is there, and a tappable "try again"
- * after a failure. The line fades between states (200 ms), keeps a 24 dp slot so the page does not jump, and is a polite
- * live region so a screen reader says the change without taking the focus.
- */
-@Composable
-private fun CrashStatusLine(status: CrashUi.Send, c: CrashColors, onRetry: () -> Unit) {
-    Box(
-        Modifier.fillMaxWidth().heightIn(min = 24.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        contentAlignment = Alignment.Center,
-    ) {
-        AnimatedContent(
-            targetState = status,
-            transitionSpec = { (fadeIn(tween(200)) togetherWith fadeOut(tween(200))).using(SizeTransform(clip = false)) },
-            label = "crash-status",
-        ) { s ->
-            val style = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
-            when (s) {
-                CrashUi.Send.NONE -> Spacer(Modifier.size(0.dp))
-                CrashUi.Send.SENDING ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(14.dp), color = c.grey, strokeWidth = 2.dp, trackColor = Color.Transparent, strokeCap = StrokeCap.Round)
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.crash_status_sending), style = style, color = c.grey)
-                    }
-                CrashUi.Send.SENT ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Check, null, tint = c.good, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.size(6.dp))
-                        Text(stringResource(R.string.crash_status_sent), style = style, color = c.grey)
-                    }
-                CrashUi.Send.FAILED -> {
-                    val interactions = remember { MutableInteractionSource() }
-                    Row(
-                        Modifier
-                            .heightIn(min = 44.dp)
-                            .crashPress(interactions)
-                            .clickable(interactions, null, role = Role.Button, onClick = onRetry),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Rounded.Refresh, null, tint = c.ink, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.size(6.dp))
-                        Text(stringResource(R.string.crash_status_failed), style = style.copy(fontWeight = FontWeight.Medium), color = c.ink)
-                    }
-                }
-            }
-        }
-    }
 }
 
 /**

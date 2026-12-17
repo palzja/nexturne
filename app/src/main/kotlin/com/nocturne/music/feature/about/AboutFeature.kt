@@ -29,7 +29,7 @@ object AboutFeature : Feature {
                 title = R.string.settings_part_about,
                 icon = AuIcons.Info,
                 order = 1000,
-                rows = listOf(R.string.update_check, R.string.update_notify, R.string.look_support),
+                rows = listOf(R.string.look_support),
             ) { AboutPage.Content(it) },
             // "Lisensi sumber terbuka", opened from the last row of "Tentang" (not on the hub)
             SettingsPage(

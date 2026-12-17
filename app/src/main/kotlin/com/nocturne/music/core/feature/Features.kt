@@ -30,15 +30,10 @@ object Features {
             com.nocturne.music.feature.share.ShareFeature,
             com.nocturne.music.feature.widget.WidgetFeature,
             com.nocturne.music.feature.recognition.RecognitionFeature,
-            com.nocturne.music.feature.update.UpdateFeature,
             com.nocturne.music.feature.lyrics.LyricsFeature,
             com.nocturne.music.feature.chord.ChordFeature,
             com.nocturne.music.feature.island.IslandFeature,
             com.nocturne.music.feature.lockscreen.LockScreenFeature,
-            com.nocturne.music.feature.temu.TemuFeature,
-            com.nocturne.music.feature.live.LiveFeature,
-            com.nocturne.music.feature.account.nocturne.NocturneAccountFeature,
-            com.nocturne.music.feature.seal.SealFeature,
         )
     }
 

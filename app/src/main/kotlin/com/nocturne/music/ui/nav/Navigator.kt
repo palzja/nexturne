@@ -177,12 +177,11 @@ class Navigator(startTab: Int = TAB_HOME) {
         const val TAB_LIBRARY = 2
         const val TAB_YOU = 3
 
-        /** Feature screens that exist once in the app (the Dengar Bersama room); features add theirs at start. */
+        /** Feature screens that exist once in the app; features add theirs at start. */
         val singleScreens: MutableSet<String> = java.util.concurrent.CopyOnWriteArraySet()
 
         /**
-         * Feature screens that always sit on a parent page (screen id -> the parent's screen id): the Dengar Bersama room
-         * on the Dengar Bersama page, wherever it is opened from (the Kamu row, the pill, the Panel kontrol).
+         * Feature screens that always sit on a parent page (screen id -> the parent's screen id), wherever opened from.
          */
         val parentScreens: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
     }

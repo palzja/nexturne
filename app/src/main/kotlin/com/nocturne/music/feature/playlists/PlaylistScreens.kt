@@ -17,11 +17,6 @@ object PlaylistScreens {
     /** A YouTube playlist page (9.3); args: id (YouTube playlist id). */
     const val ONLINE = "online_playlist"
 
-    /** A playlist someone shared with an Nocturne link (FEATURES 44); args: code. Opens without Akun Nocturne. */
-    const val SHARED = "shared_playlist"
-
-    fun sharedRoute(code: String): com.nocturne.music.ui.nav.Route = com.nocturne.music.ui.nav.Route.Feature(SHARED, mapOf("code" to code))
-
     /** Opens a stored playlist the way the library does: the online page for a saved, empty, non-editable list. */
     fun routeFor(p: com.nocturne.music.core.db.PlaylistEntity, storedCount: Int): com.nocturne.music.ui.nav.Route {
         val remote = p.remoteId
@@ -39,6 +34,5 @@ object PlaylistScreens {
             CACHED to FeatureScreen { CachedScreen(it) },
             TOP to FeatureScreen { TopScreen(it) },
             ONLINE to FeatureScreen { OnlinePlaylistScreen(it) },
-            SHARED to FeatureScreen { SharedPlaylistScreen(it) },
         )
 }

@@ -105,23 +105,17 @@ internal class QualityWatch(context: Context, private val graph: AppGraph, priva
     private suspend fun build(p: Probe): NowQuality? {
         val id = p.mediaId
         val phone = id.startsWith(LOCAL_PREFIX)
-        val info = PlaybackHub.streamInfo(id)
         val decoderCodec = QualityText.codecName(p.mime, p.codecs)
-        // only call it an Nocturne stream when the codec that really plays is the one that address serves: an address
-        // can be recorded while older cached bytes of another format still play, and the sheet must not claim FLAC then
-        val isNocturne = info?.client == "nocturne-api" && QualityText.sameCodec(decoderCodec, info.mimeType)
         val source =
             when {
                 phone -> QualitySource.PHONE
-                isNocturne -> QualitySource.NOCTURNE
                 !phone && downloaded(id) -> QualitySource.DOWNLOAD
                 else -> QualitySource.YOUTUBE
             }
         return when (source) {
             QualitySource.PHONE -> phoneFile(p, decoderCodec)
             QualitySource.DOWNLOAD -> download(p, decoderCodec)
-            QualitySource.YOUTUBE -> stream(p, decoderCodec)
-            QualitySource.NOCTURNE -> nocturneStream(p, decoderCodec)
+            else -> stream(p, decoderCodec)
         }
     }
 
@@ -175,22 +169,10 @@ internal class QualityWatch(context: Context, private val graph: AppGraph, priva
         val row = runCatching { graph.db.downloads().get(p.mediaId) }.getOrNull()?.takeIf { it.mimeType == null || QualityText.sameCodec(codec, it.mimeType) }
         val size = row?.totalBytes?.takeIf { it > 0 } ?: DownloadEngine.doneFile(p.mediaId)?.size
         val declared = runCatching { graph.db.formats().get(p.mediaId) }.getOrNull()?.takeIf { row?.itag != null && it.itag == row.itag }?.bitrate
-        // a download keeps the format it was fetched in: a Hi-Fi one is really FLAC or MP3, so its sound is judged by
-        // the codec, not assumed lossy the way a YouTube copy always is
-        val tier = row?.itag?.let { HifiQuality.fromItag(it) }
-        val compression = if (tier != null) QualityText.compression(codec) else Compression.LOSSY
-        val lossless = compression != Compression.LOSSY
-        val bitrate = QualityText.pickBitrate(QualityText.averageBitrate(size, p.durationMs), p.headerBitrate, declared, lossless = lossless)
-        // a Hi-Fi download is a real file already on disk: read its own FLAC header (b63) instead of trusting the
-        // tier's nominal numbers, same as a phone file (phoneFile())
-        var rate = p.sampleRate
-        var depth = p.bitDepth
-        if (tier != null && lossless) {
-            val path = row?.filePath ?: DownloadEngine.doneFile(p.mediaId)?.path
-            val header = path?.let { runCatching { AudioFileInfoReader.read(app, it, size, p.durationMs?.div(1000L)?.toInt()) }.getOrNull() }
-            rate = rate ?: header?.sampleRate
-            depth = depth ?: header?.bitDepth
-        }
+        // Downloads are copies of YouTube streams. Their decoder codec can be lossless-looking only if a legacy server
+        // download is still present, so keep the source classification lossy after the server integration was removed.
+        val compression = Compression.LOSSY
+        val bitrate = QualityText.pickBitrate(QualityText.averageBitrate(size, p.durationMs), p.headerBitrate, declared, lossless = false)
         return NowQuality(
             mediaId = p.mediaId,
             source = QualitySource.DOWNLOAD,
@@ -198,38 +180,11 @@ internal class QualityWatch(context: Context, private val graph: AppGraph, priva
             container = QualityText.containerName(row?.mimeType),
             bitrate = bitrate?.first,
             bitrateKind = bitrate?.second,
-            sampleRate = rate ?: tier?.sampleRate,
+            sampleRate = p.sampleRate,
             channels = p.channels,
-            bitDepth = if (lossless) depth ?: tier?.bitDepth else null,
+            bitDepth = null,
             compression = compression,
             itag = row?.itag,
-            hifi = tier,
-        )
-    }
-
-    private fun nocturneStream(p: Probe, decoderCodec: String?): NowQuality? {
-        val codec = decoderCodec ?: return null
-        val info = PlaybackHub.streamInfo(p.mediaId)
-        val tier = info?.itag?.let { HifiQuality.fromItag(it) }
-        val compression = QualityText.compression(codec)
-        val lossless = compression != Compression.LOSSY
-        val bitrate = QualityText.pickBitrate(null, p.headerBitrate, info?.bitrate, lossless = lossless)
-        // the stream's own FLAC header, fetched in the background right when it resolved (b63): the real numbers,
-        // never just the tier's nominal 16/24-bit when the server actually sent something else
-        val header = graph.streams.hifiHeader(p.mediaId)
-        return NowQuality(
-            mediaId = p.mediaId,
-            source = QualitySource.NOCTURNE,
-            codec = codec,
-            bitrate = bitrate?.first,
-            bitrateKind = bitrate?.second,
-            // the file's own header wins, then what really plays, then the tier's nominal numbers
-            sampleRate = header?.sampleRate ?: p.sampleRate ?: tier?.sampleRate,
-            channels = p.channels,
-            compression = compression,
-            bitDepth = if (lossless) header?.bitDepth ?: p.bitDepth ?: tier?.bitDepth else null,
-            best = true,
-            hifi = tier,
         )
     }
 

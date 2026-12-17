@@ -171,7 +171,7 @@ internal class QueueController(
     }
 
     /**
-     * A feature's own change of the queue (Dengar Bersama's songs added in a room, the room's queue on this phone): it
+     * A feature's own change of the queue: it
      * counts as the user's arrangement, so shuffle's mix order leaves it alone until the next pass; then it is saved.
      */
     fun arrange(edit: (ExoPlayer) -> Unit) {

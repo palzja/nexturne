@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.nocturne.music.R
 import com.nocturne.music.core.feature.ScreenScope
-import com.nocturne.music.core.seal.Sealed
 import com.nocturne.music.ui.icons.AuIcons
 import com.nocturne.music.ui.theme.Au
 import kotlinx.coroutines.launch
@@ -67,8 +66,7 @@ private fun allowed(url: android.net.Uri): Boolean {
 
 /** The device's own web-view user agent without the web-view markers, so the page sees mobile Chrome. */
 private fun mobileChromeUa(context: android.content.Context): String {
-    // a sealed string (docs/spec/SEAL.md); a closed vault falls back to the plain browser prefix
-    val fallback = Sealed.mobileChromeAgent() ?: "Mozilla/5.0 (Linux; Android)"
+    val fallback = "Mozilla/5.0 (Linux; Android)"
     val ua = runCatching { WebSettings.getDefaultUserAgent(context) }.getOrNull() ?: return fallback
     if (!ua.contains("Chrome/")) return fallback
     return ua.replace("; wv)", ")")

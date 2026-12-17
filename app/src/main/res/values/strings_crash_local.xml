@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Local crash details and retention. Sharing is initiated explicitly by the user. -->
+<resources>
+    <string name="crash_reopen">Buka lagi</string>
+    <string name="crash_details_show">Lihat detail</string>
+    <string name="crash_details_hide">Sembunyikan detail</string>
+    <string name="crash_details_expanded">Terbuka</string>
+    <string name="crash_details_collapsed">Tertutup</string>
+    <string name="crash_row_title">Laporan crash</string>
+    <string name="crash_row_summary">Disimpan hanya di perangkat. Tidak diunggah otomatis; bagikan laporan secara manual jika diperlukan.</string>
+    <string name="crash_mode_always">Selalu simpan</string>
+    <string name="crash_mode_never">Jangan simpan</string>
+</resources>

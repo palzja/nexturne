@@ -138,7 +138,7 @@ object PlaybackHub {
 
     /**
      * Commands a person gave the player through any controller (the app, the notification, a headset), not the
-     * service's own changes. Dengar Bersama: a listener who pauses or seeks on their own leaves the room's sync.
+     * service's own changes.
      */
     val userCommands: SharedFlow<UserCommand> = userCommandFlow.asSharedFlow()
 
@@ -153,7 +153,7 @@ object PlaybackHub {
 /** Kinds of [PlaybackHub.userCommands]. */
 enum class UserCommand { PLAY, PAUSE, SEEK, SKIP, NEW_QUEUE }
 
-/** For features that steer playback from inside the service (Dengar Bersama follows the host with the screen off). */
+/** For local features that steer playback from inside the service. */
 internal interface ServiceAccess {
     /** The main player; it can be rebuilt, so read it each time. */
     val player: androidx.media3.exoplayer.ExoPlayer
@@ -163,7 +163,7 @@ internal interface ServiceAccess {
 
     /**
      * Changes the queue in [edit] (main thread) as the user's own arrangement, like "Putar berikutnya" does: shuffle's
-     * mix order leaves it alone until the next pass, and the queue is saved. Dengar Bersama's songs added in a room.
+     * mix order leaves it alone until the next pass, and the queue is saved.
      */
     fun arrange(edit: (androidx.media3.exoplayer.ExoPlayer) -> Unit)
 }

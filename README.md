@@ -3,8 +3,7 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
 Nocturne is an Android music app: it plays music from YouTube Music, with synced lyrics from several sources, music
-recognition, an equaliser, downloads, a widget, a poster maker, listening stats and the social features Dengar Bersama
-(listen together) and Titik Temu (shared taste mix). The app speaks Indonesian and English.
+recognition, an equaliser, downloads, a widget, a poster maker and listening stats. The app speaks Indonesian and English.
 
 ## Where this code comes from
 
@@ -44,16 +43,10 @@ none is needed for a debug build.
 
 | Property | What it does | Without it |
 |---|---|---|
-| `nocturneApiKey` | the key of the Hi-Fi streaming API | Hi-Fi is not used, playback falls back to YouTube |
 | `nocturneReleaseStoreFile`, `nocturneReleaseKeyAlias`, `nocturneReleaseStorePassword` | the release signing key (PKCS12) | the release build is not signed |
 
-`gradle.properties` holds three public values: the beta number, the Google sign-in client id
-(`nocturneGoogleWebClientId`; empty it to hide "Masuk dengan Google") and the salt of the sealed strings.
-
-The app's server address, routes and user agents are kept in `app/seal/strings.txt` and encrypted into the APK at build
-time with a key derived from the signing certificate of the build (see `SealTask` in `app/build.gradle.kts`). This only
-keeps them out of a plain-text search of the APK; it is not a secret. Your own builds are sealed with your own key
-automatically.
+`gradle.properties` holds the public preview build counter. No upstream API key, OAuth client id or sealed-string
+configuration is needed.
 
 ## The upstream server
 
@@ -61,14 +54,14 @@ The upstream app talks to a separate server run by DAPZ.DEV (Akun, Dengar Bersam
 update checks, crash reports and the Hi-Fi streaming API). That server is closed, is not part of this release and is not
 covered by this licence.
 
-This fork keeps the upstream server address so the code stays readable against the original, but **the fork is not an
-official client of that service**. Treat Akun, Dengar Bersama, Titik Temu, update checks and crash reporting as
-unavailable: they need either the upstream operator's permission or your own server. Playback, lyrics, downloads, the
-equaliser, the widget and the local features work without any server.
+This fork removes the features that depend on that service: upstream accounts/cloud backup, public profiles,
+Dengar Bersama/chat, Titik Temu, hosted playlist sharing, the Hi-Fi API, automatic updates and crash uploads.
+Their routes, background jobs, deep links and the sealed-string gate have also been removed. Crash details can still
+be shared manually through Android's share sheet. APK updates are installed manually from GitHub Actions artifacts.
 
-The `nocturneGoogleWebClientId` in `gradle.properties` is the upstream project's public client id. It is bound to the
-upstream application id, so Google sign-in does not work under `com.nocturne.music` until you register your own client
-id and put it there.
+YouTube Music account login, local backups, PC sync, ordinary playlist sharing, Spotify integration and local audio
+features remain. The app still contacts independent services such as YouTube, Spotify, Wikidata and lyrics providers;
+removing the upstream backend does not make streaming an offline feature.
 
 ## Credits
 

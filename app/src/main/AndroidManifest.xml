@@ -13,10 +13,6 @@
     <!-- music alarms -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- in-app updates: install the downloaded APK over the app (the user allows it once in the system settings); the
-         second lets a later update install without the system's own confirm screen when Android permits -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <queries>
         <!-- the system equalizer panel of the player's audio session -->
@@ -27,10 +23,6 @@
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
         <package android:name="com.instagram.android" />
-        <!-- Akun Nocturne: the browser's Custom Tabs service, so the sign-in sheet is started and connected ahead -->
-        <intent>
-            <action android:name="android.support.customtabs.action.CustomTabsService" />
-        </intent>
     </queries>
     <!-- PC sync: scanning the QR code the Windows app shows; asked only when the user taps Scan -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -106,45 +98,6 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
-            </intent-filter>
-            <!-- Titik Temu invites (FEATURES 40): the https link is an App Link (srv.nocturne.id serves assetlinks.json) -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" />
-                <data android:host="srv.nocturne.id" />
-                <data android:pathPrefix="/t/" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="nocturne" android:host="temu" />
-            </intent-filter>
-            <!-- Dengar Bersama room invites (FEATURES 41): an App Link like the Titik Temu one, and nocturne://room -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" />
-                <data android:host="srv.nocturne.id" />
-                <data android:pathPrefix="/r/" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="nocturne" android:host="room" />
-            </intent-filter>
-            <!-- shared playlists (FEATURES 44): an App Link like the room and Titik Temu ones; the page needs no account -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" />
-                <data android:host="srv.nocturne.id" />
-                <data android:pathPrefix="/p/" />
             </intent-filter>
         </activity>
 
@@ -468,23 +421,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Akun Nocturne: the end of the Google sign-in in the browser (nocturne://auth/done?code=..&state=..). It shows
-             nothing: it hands the code over (checked against the state the app sent) and brings the app back, which
-             closes the Custom Tab. -->
-        <activity
-            android:name=".feature.account.nocturne.AuthDoneActivity"
-            android:excludeFromRecents="true"
-            android:exported="true"
-            android:noHistory="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="nocturne" android:host="auth" android:path="/done" />
-            </intent-filter>
-        </activity>
-
         <!-- lyrics over the lock screen: own task, hidden from recents -->
         <activity
             android:name=".feature.lockscreen.LockScreenActivity"
@@ -700,29 +636,6 @@
             </intent-filter>
         </service>
         <!-- end music recognition -->
-        <!-- in-app updates (feature/update): the foreground service that shows the download, the periodic check, the answer of
-             the system installer and the message after an update. The install answer arrives through a pending intent of this
-             app's own session, so that receiver is not exported. MY_PACKAGE_REPLACED is a protected broadcast only the system
-             can send, and the system also delivers it to a receiver that is not exported, so that one is not exported either
-             (security audit SEC-10). The job service needs the system-only bind permission. -->
-        <service
-            android:name=".feature.update.UpdateService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
-        <service
-            android:name=".feature.update.UpdateCheckJob"
-            android:exported="true"
-            android:permission="android.permission.BIND_JOB_SERVICE" />
-        <receiver
-            android:name=".feature.update.UpdateInstallReceiver"
-            android:exported="false" />
-        <receiver
-            android:name=".feature.update.UpdateReplacedReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
         <!-- EmojiCompat is switched off: Compose pulls it in on its own, the app never uses it, and a phone whose emoji font
              data is damaged crashed while drawing any text (IndexOutOfBounds in the emoji metadata, beta 48, ITEL). Without it
              the system draws emoji itself. -->

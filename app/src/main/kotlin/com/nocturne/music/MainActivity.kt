@@ -30,9 +30,6 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) com.nocturne.music.ui.screens.start.IncomingLinks.offer(intent)
         // fetch Home's first page while the splash plays, so the page is ready the moment the splash ends
         com.nocturne.music.ui.screens.home.HomeData.start(graph)
-        // create the account gate's Compose state here, in the global snapshot: first touched inside a composition it
-        // threw "Reading a state that was created after the snapshot was taken" (after "Nanti" on the update alert)
-        com.nocturne.music.feature.account.nocturne.AccountGate.warm()
         setContent {
             NocturneTheme {
                 // the splash plays to the end first; only then is the app's page built

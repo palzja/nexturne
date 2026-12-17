@@ -13,7 +13,6 @@ import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.nocturne.music.AppGraph
 import com.nocturne.music.feature.downloads.SongCache
-import com.nocturne.music.feature.playback.PlaybackPrefs
 import com.nocturne.music.feature.sound.SoundEngine
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
@@ -49,13 +48,10 @@ object SongSources {
             runCatching { runBlocking { graph.db.formats().get(id) } }.getOrNull()?.let { SoundEngine.rememberLoudness(id, it.loudnessDb) }
         }
         graph.streams.peek(id)?.let { return withEntry(app, spec, id, it) }
-        // the format family the settings ask for now: a Hi-Fi tier has its own cached bytes, so a song that was played
-        // before as a YouTube stream never serves those bytes while Hi-Fi is on
-        val wanted = if (graph.prefs.now(PlaybackPrefs.HifiEnabled)) graph.streams.effectiveHifiQuality().cacheVariant else null
-        val wantedKey = SongCache.keyOf(id, wanted)
+        val wantedKey = SongCache.keyOf(id)
         if (SongCache.active) {
             // a completely cached song needs no address at all (also offline)
-            if (SongCache.fullyCached(id, wanted) != null) return spec.buildUpon().setUri(cachedUri(id)).setKey(wantedKey).build()
+            if (SongCache.fullyCached(id) != null) return spec.buildUpon().setUri(cachedUri(id)).setKey(wantedKey).build()
             // offline: play what is cached; the gap after it fails like any network error and is retried
             if (!NetworkWatch.online && hasCachedStart(app, wantedKey)) return spec.buildUpon().setUri(cachedUri(id)).setKey(wantedKey).build()
         }
@@ -63,11 +59,8 @@ object SongSources {
         return withEntry(app, spec, id, entry)
     }
 
-    /** The format family of an address: a Hi-Fi tier when the address came from the Nocturne API, else the plain one. */
-    private fun variantOf(entry: StreamUrlCache.Entry): String? = HifiQuality.fromItag(entry.format.itag)?.cacheVariant
-
     private fun withEntry(app: Context, spec: DataSpec, id: String, entry: StreamUrlCache.Entry): DataSpec {
-        val key = SongCache.keyOf(id, variantOf(entry))
+        val key = SongCache.keyOf(id)
         if (SongCache.active) keepFormat(app, key, entry.format.itag)
         return spec.buildUpon()
             .setUri(entry.format.url.toUri())

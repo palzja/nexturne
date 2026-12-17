@@ -66,7 +66,7 @@ import com.nocturne.music.ui.theme.Au
 import com.nocturne.music.ui.theme.AuShape
 
 /**
- * The settings hub: the search, "Akun & sinkron" (the YouTube Music and Spotify tiles, the Akun Nocturne group, the
+ * The settings hub: the search, "Akun & sinkron" (the YouTube Music and Spotify tiles, the
  * Nocturne PC sync row and, while signed in, the YouTube Music group), then two cards with the other seven parts. Every part opens one page; a
  * hub row shows the part's name (also the page title), its icon and a grey line saying what is inside.
  */
@@ -115,8 +115,6 @@ object HubRules {
             "lyrics_romanization" to "lyrics",
             PC_SYNC to ACCOUNT,
             "spotify" to ACCOUNT,
-            com.nocturne.music.feature.account.nocturne.NocturneAccountFeature.PAGE to ACCOUNT,
-            com.nocturne.music.feature.account.nocturne.NocturneAccountFeature.PROFILE_PAGE to ACCOUNT,
             "about_licences" to "about",
         )
 
@@ -250,8 +248,6 @@ fun SettingsHub(scope: ScreenScope, route: Route.Settings) {
                         com.nocturne.music.feature.account.AccountBlock(
                             scope,
                             underTiles = {
-                                // Akun Nocturne: Google sign-in and the automatic backup (FEATURES 42)
-                                com.nocturne.music.feature.account.nocturne.NocturneAccountBlock(scope)
                                 if (pages.any { it.id == HubRules.PC_SYNC }) {
                                     Column(Modifier.padding(horizontal = 16.dp)) {
                                         Spacer(Modifier.height(16.dp))

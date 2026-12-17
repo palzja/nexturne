@@ -43,9 +43,8 @@ object SongCache {
     fun keyOf(songId: String): String = SongUris.song(songId)
 
     /**
-     * The key of one song in one format family. [variant] null is the ordinary (YouTube) key and stays exactly what
-     * [keyOf] always was, so caches and downloads written before keep working; a Hi-Fi tier adds its own suffix, so
-     * FLAC bytes and YouTube bytes of the same song never share an entry.
+     * The old key shape used one format suffix. The current player uses [keyOf] for every source; this remains for
+     * reading and removing entries written by the retired server integration.
      */
     fun keyOf(songId: String, variant: String?): String = if (variant == null) keyOf(songId) else keyOf(songId) + "#" + variant
 
@@ -135,8 +134,9 @@ object SongCache {
     /** Removes one song's bytes (worker thread). */
     fun removeSong(context: Context, songId: String) {
         val c = cache ?: if (File(context.cacheDir, "audio").exists()) get(context) else return
-        // every format family of the song: the plain key and each Hi-Fi tier's own entry
-        val keys = listOf(keyOf(songId)) + com.nocturne.music.playback.HifiQuality.entries.map { keyOf(songId, it.cacheVariant) }
+        // Remove the current key and exact keys written by the retired Hi-Fi integration. Do not scan by prefix: song ids
+        // and cache keys are user or provider data, so a broad match could remove another song's bytes.
+        val keys = listOf(keyOf(songId)) + LEGACY_VARIANTS.map { keyOf(songId, it) }
         for (key in keys) runCatching { c.removeResource(key) }.onFailure { Log.w(TAG, "removing $songId from cache failed", it) }
     }
 
@@ -211,4 +211,6 @@ object SongCache {
             }
         }
     }
+
+    private val LEGACY_VARIANTS = listOf("very_high", "lossless", "hires")
 }

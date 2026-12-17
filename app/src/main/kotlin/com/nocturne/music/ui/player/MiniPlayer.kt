@@ -322,8 +322,6 @@ private fun androidx.compose.foundation.layout.RowScope.MiniTexts(item: androidx
             modifier = marqueeMod,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // "Dengar Bersama · N" while in a room (nothing otherwise); a tap opens the room
-            com.nocturne.music.feature.live.LivePill(Modifier.padding(end = 6.dp))
             if (item.mediaMetadata.extras?.getBoolean("explicit") == true) {
                 Box(Modifier.size(18.dp).padding(end = 2.dp), contentAlignment = Alignment.Center) {
                     Icon(AuIcons.Explicit, null, tint = c.muted, modifier = Modifier.size(16.dp))

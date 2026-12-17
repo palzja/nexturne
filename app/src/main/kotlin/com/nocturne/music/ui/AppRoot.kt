@@ -441,11 +441,6 @@ fun AppRoot(graph: AppGraph, player: PlayerConnection, onExit: () -> Unit) {
         // the item menu (long press / "more") that a feature registered, above everything else
         ItemMenus.openItem?.let { item -> ItemMenus.sheet?.invoke(item, scopeOf(nav.current)) { ItemMenus.close() } }
         ToastHost(bottomInset = if (hasPlayer) 80.dp else 16.dp)
-        // Dengar Bersama: a new suggestion is told wherever the host is (draws nothing itself; the banner is the toast's)
-        com.nocturne.music.feature.live.LiveNoticeHost(playerOpen = { sheet.progress.value > 0.5f }) { route ->
-            if (sheet.progress.value > 0.001f) sheet.collapse()
-            nav.open(route)
-        }
 
         // splash, first-launch welcome and incoming links (section 2), above everything
         com.nocturne.music.ui.screens.start.StartHost(scopeOf(nav.current))

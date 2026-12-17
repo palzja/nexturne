@@ -1,15 +1,12 @@
 package com.nocturne.music.playback
 
 import com.nocturne.music.core.db.FormatEntity
-import com.nocturne.music.core.seal.Sealed
 import com.nocturne.music.core.settings.Prefs
 import com.nocturne.music.feature.playback.PlaybackPrefs
 import com.nocturne.music.feature.playback.QualityPick
 import com.nocturne.music.feature.playback.StreamQuality
 import com.nocturne.music.feature.sound.SoundEngine
 import com.nocturne.engine.YouTubeMusic
-import com.nocturne.engine.api.NocturneApi
-import com.nocturne.engine.api.NocturneTrack
 import com.nocturne.engine.model.AudioFormat
 import com.nocturne.engine.model.SearchFilter
 import com.nocturne.engine.model.StreamSet
@@ -78,37 +75,6 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
     private val excluded = ConcurrentHashMap<String, Long>()
     private val meta = ConcurrentHashMap<String, SongMeta>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val hifiCache = ConcurrentHashMap<String, NocturneTrack>(256)
-    private val nocturneApi = NocturneApi(http)
-
-    /**
-     * The real sample rate and bit depth of a Hi-Fi stream, read from its own FLAC header (b63): the owner asked more
-     * than once that the label never just repeat the tier's nominal numbers ("kalo 16 bit ya 16 bit... pastikan data
-     * nya sesuai sama audio aslinya"). [probeHifiHeader] fetches a few KB in the background right when [tryHifi]
-     * resolves (never blocks playback start); [QualityWatch] reads whatever is here by the time it builds the label,
-     * and falls back to the decoder's own numbers, then the tier's, when this isn't ready yet or the server sent a
-     * stream ID3-tagged too big to read in one range.
-     */
-    private val hifiHeaderCache = ConcurrentHashMap<String, com.nocturne.music.feature.local.AudioFileInfo?>()
-
-    fun hifiHeader(videoId: String): com.nocturne.music.feature.local.AudioFileInfo? = hifiHeaderCache[videoId]
-
-    private fun probeHifiHeader(videoId: String, format: AudioFormat, userAgent: String) {
-        // MP3 (very_high) has no fixed bit depth to verify; only the two FLAC tiers do
-        if (!format.mimeType.equals("audio/flac", ignoreCase = true)) return
-        if (hifiHeaderCache.containsKey(videoId)) return
-        scope.launch {
-            val info =
-                runCatching {
-                    val req = Request.Builder().url(format.url).header("User-Agent", userAgent).header("Range", "bytes=0-4095").get().build()
-                    probeClient.newCall(req).execute().use { resp ->
-                        if (resp.code != 200 && resp.code != 206) return@use null
-                        resp.body?.byteStream()?.let { com.nocturne.music.feature.local.AudioFileInfoReader.readHeader(it) }
-                    }
-                }.getOrNull()
-            if (info != null) hifiHeaderCache[videoId] = info
-        }
-    }
 
     private val probeClient: OkHttpClient by lazy {
         http.newBuilder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(3, TimeUnit.SECONDS).callTimeout(4, TimeUnit.SECONDS).build()
@@ -117,23 +83,12 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
     fun describe(videoId: String, title: String, artists: List<String>, durationSec: Int?) {
         if (meta.size > 2000) meta.clear()
         meta[videoId] = SongMeta(title, artists, durationSec)
-        // Hi-Fi: ask the Nocturne server right away for the current and the next song (b68), so the answer is ready
-        // when the player wants the address and the next song starts at once; a search already running is shared
-        if (title.isNotBlank() && hifiCache[videoId] == null && !hifiSearches.containsKey(videoId) &&
-            !hifiRefusedNow(videoId) && prefs.now(PlaybackPrefs.HifiEnabled)
-        ) {
-            val url = Sealed.apiSearch() ?: return
-            scope.launch { runCatching { hifiTrack(videoId, url) } }
-        }
     }
 
     /** A still valid address, without asking YouTube. */
     fun peek(videoId: String): Entry? {
         val now = System.currentTimeMillis()
-        val cached = synchronized(entries) { entries[videoId] }?.takeIf { it.expiresAtMs - now > 60_000 } ?: return null
-        // Hi-Fi is on but this entry is from YouTube — don't serve it, let lookup() call tryHifi()
-        if (prefs.now(PlaybackPrefs.HifiEnabled) && cached.client != "nocturne-api") return null
-        return cached
+        return synchronized(entries) { entries[videoId] }?.takeIf { it.expiresAtMs - now > 60_000 }
     }
 
     fun isResolving(videoId: String): Boolean = lookups[videoId]?.let { it.job.isActive } == true
@@ -182,26 +137,17 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
         val e = synchronized(entries) { entries.remove(videoId) }
         lookups[videoId]?.let { if (!it.job.isActive) lookups.remove(videoId) }
         if (excludeClient && e != null) {
-            if (e.client == "nocturne-api") {
-                // an Nocturne stream that was refused: Nocturne is asked again until it was refused a few times
-                val now = System.currentTimeMillis()
-                hifiRefused.compute(videoId) { _, old -> ((old?.first ?: 0) + 1) to now }
-            } else {
-                excluded[e.client] = System.currentTimeMillis() + 5 * 60_000
-            }
+            excluded[e.client] = System.currentTimeMillis() + 5 * 60_000
         }
     }
 
     /**
      * Quality or data saver changed: every stored address is for the old choice. [keep] (the song playing) keeps its
      * address, so its next byte ranges stay in the same format; it changes with the next song.
-     * Also clears the Nocturne track-match cache so quality changes re-resolve the right tier.
      */
     fun forgetAll(keep: String? = null) {
         synchronized(entries) { entries.keys.removeIf { it != keep } }
         lookups.entries.removeIf { it.key != keep && !it.value.job.isActive }
-        hifiCache.clear()
-        hifiHeaderCache.keys.removeIf { it != keep }
     }
 
     /** Cancels lookups for songs that are neither current nor next. */
@@ -211,170 +157,7 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
             lookups.remove(id, l)
         }
     }
-
-    /** The HiFi quality in force on the current network. */
-    fun effectiveHifiQuality(): HifiQuality =
-        if (NetworkWatch.metered) prefs.now(PlaybackPrefs.HifiQualityMobile)
-        else prefs.now(PlaybackPrefs.HifiQualityWifi)
-
-    /**
-     * The Nocturne address of a song in one tier, or null when the API is unreachable, the song is not known there or
-     * nothing matches it closely enough. Pure lookup: it stores nothing, so a download can ask for its own tier
-     * without disturbing what the player shows.
-     */
-    suspend fun hifiFormat(videoId: String, quality: HifiQuality): AudioFormat? {
-        val searchUrl = Sealed.apiSearch() ?: return null
-        val streamBase = Sealed.apiStream() ?: return null
-        val track = hifiTrack(videoId, searchUrl) ?: return null
-        return AudioFormat(
-            itag = quality.itag,
-            mimeType = quality.mimeType,
-            bitrate = quality.bitrate,
-            url = "$streamBase${track.id}?quality=${quality.queryParam()}",
-            contentLength = null,
-            sampleRate = quality.sampleRate,
-            channels = 2,
-            quality = quality.queryParam(),
-        )
-    }
-
-    /** The Nocturne track that is this song, matched by title, artist and length; remembered for the session. */
-    /**
-     * The Nocturne track that is this song (remembered for the session). One search per song at a time: the player's
-     * lookup and the early search started by [describe] share it, so the server is asked once and the answer is used
-     * by both.
-     */
-    private suspend fun hifiTrack(videoId: String, searchUrl: String): NocturneTrack? {
-        hifiCache[videoId]?.let { return it }
-        val job = hifiSearches.computeIfAbsent(videoId) { scope.async { findHifiTrack(videoId, searchUrl) } }
-        try {
-            return job.await()
-        } finally {
-            if (!job.isActive) hifiSearches.remove(videoId, job)
-        }
-    }
-
-    private val hifiSearches = ConcurrentHashMap<String, Deferred<NocturneTrack?>>()
-
-    /** Matched by title, artist and length; null when the song is not on the server or the server could not answer. */
-    private suspend fun findHifiTrack(videoId: String, searchUrl: String): NocturneTrack? {
-        hifiCache[videoId]?.let { return it }
-        // in-memory meta first; fall back to the DB for songs played without an explicit describe() call
-        var m = meta[videoId]
-        if (m == null) {
-            val dbSong = runCatching { db().songs().get(videoId) }.getOrNull()
-            if (dbSong != null) {
-                val artists = dbSong.artistNames.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                m = SongMeta(dbSong.title, artists, dbSong.durationSec)
-                meta[videoId] = m
-            }
-        }
-        if (m == null) {
-            // a song tapped just now (from Cari or Beranda, not in the library yet): its title and artist reach this
-            // cache from the main thread a moment after the player asked for the address. Before b68 this gave up at
-            // once and played YouTube without asking the server at all (owner: "ga ada hit masuk" in the server log).
-            m = withTimeoutOrNull(META_WAIT_MS) {
-                while (meta[videoId] == null) kotlinx.coroutines.delay(40)
-                meta[videoId]
-            }
-        }
-        val song = m ?: return null.also { android.util.Log.w(TAG, "Hi-Fi: no title for $videoId, YouTube plays it") }
-        val query = "${song.title} ${song.artists.firstOrNull() ?: ""}".trim()
-        val results = patientSearch(searchUrl, query) ?: return null
-        return pickMatch(results, song)
-            ?.also { hifiCache[videoId] = it }
-            .also { if (it == null) android.util.Log.i(TAG, "Hi-Fi: the server has no match for $videoId, YouTube plays it") }
-    }
-
-    /**
-     * The server's track that is this song. With a known length: the closest length within 5 s (as before). Without
-     * one (b68: a search's top result card carries no length, and those songs used to skip the server entirely): only
-     * the very same title, bracket parts aside, by the same artist; nothing looser, so a wrong song never plays.
-     */
-    private fun pickMatch(results: List<NocturneTrack>, song: SongMeta): NocturneTrack? {
-        val duration = song.durationSec?.takeIf { it > 0 }
-        if (duration != null) return results.minByOrNull { abs(it.durationSec - duration) }?.takeIf { abs(it.durationSec - duration) <= 5 }
-        val title = words(cleanTitle(song.title)).joinToString(" ")
-        if (title.isEmpty()) return null
-        val artist = song.artists.firstOrNull()?.let { words(it).joinToString(" ") }.orEmpty()
-        return results.firstOrNull { r ->
-            val rt = words(cleanTitle(r.title)).joinToString(" ")
-            val ra = words(r.artist).joinToString(" ")
-            rt == title && (artist.isEmpty() || ra.contains(artist) || (ra.isNotEmpty() && artist.contains(ra)))
-        }
-    }
-
-    /**
-     * Asks the Nocturne server, patiently (owner, b68: with Hi-Fi on, really wait for srv.nocturne.id and do not hurry to
-     * YouTube): up to [HIFI_TRIES] tries, each up to [HIFI_TRY_MS], [HIFI_BACKOFF_MS] apart, while the server times out,
-     * is busy (408/429/5xx), sends something unreadable or the connection drops. Only a real answer ends it: the list
-     * (possibly empty = the server has no such song), or a refusal that will not change (401/403/404...). Null = the
-     * server could not be reached in all that time: then, and only then, the song falls back to YouTube.
-     */
-    private suspend fun patientSearch(searchUrl: String, query: String): List<NocturneTrack>? {
-        for (attempt in 0 until HIFI_TRIES) {
-            if (attempt > 0) kotlinx.coroutines.delay(HIFI_BACKOFF_MS[attempt - 1])
-            try {
-                return withTimeout(HIFI_TRY_MS) { nocturneApi.search(searchUrl, query, 5) }
-            } catch (e: TimeoutCancellationException) {
-                android.util.Log.w(TAG, "Nocturne search timed out (try ${attempt + 1}/$HIFI_TRIES)")
-            } catch (e: com.nocturne.engine.api.NocturneHttpException) {
-                android.util.Log.w(TAG, "Nocturne search answered HTTP ${e.code} (try ${attempt + 1}/$HIFI_TRIES)")
-                if (!e.retryable) return null
-            } catch (e: IOException) {
-                android.util.Log.w(TAG, "Nocturne search failed (try ${attempt + 1}/$HIFI_TRIES): ${e.message}")
-            }
-        }
-        return null
-    }
-
-    /**
-     * Songs whose Nocturne stream was refused while playing (the guard's retries): after [HIFI_REFUSALS_MAX] refusals the
-     * song plays from YouTube for [HIFI_REFUSED_FOR_MS] instead of being skipped. Every earlier retry asks Nocturne again.
-     */
-    private val hifiRefused = ConcurrentHashMap<String, Pair<Int, Long>>()
-
-    private fun hifiRefusedNow(videoId: String): Boolean {
-        val (count, at) = hifiRefused[videoId] ?: return false
-        if (System.currentTimeMillis() - at > HIFI_REFUSED_FOR_MS) {
-            hifiRefused.remove(videoId)
-            return false
-        }
-        return count >= HIFI_REFUSALS_MAX
-    }
-
-    /** Try to resolve a stream from the Nocturne API; returns null if disabled, not found, or the API is unavailable. */
-    private suspend fun tryHifi(videoId: String): Entry? {
-        if (!prefs.now(PlaybackPrefs.HifiEnabled)) return null
-        if (hifiRefusedNow(videoId)) return null
-        val searchUrl = Sealed.apiSearch() ?: return null
-        val streamBase = Sealed.apiStream() ?: return null
-        val track = hifiTrack(videoId, searchUrl) ?: return null
-        val quality = effectiveHifiQuality()
-        val format =
-            AudioFormat(
-                itag = quality.itag,
-                mimeType = quality.mimeType,
-                bitrate = quality.bitrate,
-                url = "$streamBase${track.id}?quality=${quality.queryParam()}",
-                contentLength = null,
-                sampleRate = quality.sampleRate,
-                channels = 2,
-                quality = quality.queryParam(),
-            )
-        val expiresAt = System.currentTimeMillis() + 60 * 60_000L
-        val agent = Sealed.plainAgent().orEmpty()
-        val entry = Entry(format, agent, expiresAt, null, "nocturne-api")
-        synchronized(entries) { entries[videoId] = entry }
-        probeHifiHeader(videoId, format, agent)
-        PlaybackHub.streamInfoMap[videoId] =
-            StreamInfo(format.itag, format.mimeType, format.bitrate, format.sampleRate, format.contentLength, "nocturne-api", null, null, setting = null, best = true)
-        PlaybackHub.streamInfoVersion.value++
-        return entry
-    }
-
     private suspend fun lookup(videoId: String): Entry {
-        tryHifi(videoId)?.let { return it }
         val all = Clients.PLAYBACK_ORDER
         val tried = HashSet<String>()
         var lastReason = "no client gave audio"
@@ -561,17 +344,5 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
         }
 
         const val TAG = "NocturneStreams"
-
-        /** Hi-Fi patience (b68): tries per search, the time each may take, and the waits between them. */
-        const val HIFI_TRIES = 3
-        const val HIFI_TRY_MS = 7_000L
-        val HIFI_BACKOFF_MS = longArrayOf(800L, 2_000L)
-
-        /** A playing Nocturne stream refused this many times plays from YouTube for a while instead of being skipped. */
-        const val HIFI_REFUSALS_MAX = 2
-        const val HIFI_REFUSED_FOR_MS = 10 * 60_000L
-
-        /** How long a just-tapped song waits for its title to arrive before Hi-Fi gives up on it. */
-        const val META_WAIT_MS = 2_500L
     }
 }

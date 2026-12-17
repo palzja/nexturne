@@ -7,10 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.nocturne.music.feature.account.YtSession
-import com.nocturne.music.feature.account.nocturne.AccountStore
 import com.nocturne.music.feature.profile.AvatarLetters
-import com.nocturne.music.feature.social.Avatars
-import com.nocturne.music.feature.social.SocialIdentity
 
 /**
  * Whose recap it is (b57, owner: "show the user's profile: name and photo, like 'Recap kamu (name)'"): the [name] and a
@@ -25,15 +22,11 @@ internal class RecapIdentity(val name: String?, val photo: String?) {
         val NONE = RecapIdentity(null, null)
 
         /**
-         * The identity from the app's accounts: the Akun Nocturne user as the server knows them (name, profile photo; the
-         * same as the "Profil" page shows), else the signed-in account's name, else the YouTube Music account's name and
-         * picture; [NONE] when nobody is signed in anywhere.
+         * The identity from the signed-in YouTube Music account: its name and picture; [NONE] when nobody is signed in.
          */
-        fun of(social: com.nocturne.music.feature.social.SocialUser?, account: com.nocturne.music.feature.account.nocturne.AccountState?, yt: YtSession.Data?): RecapIdentity {
-            val own = social?.name?.trim()?.ifEmpty { null } ?: account?.name?.trim()?.ifEmpty { null }
-            if (own != null || social != null) return RecapIdentity(own, Avatars.clean(social?.avatar))
+        fun of(yt: YtSession.Data?): RecapIdentity {
             val ytName = yt?.name?.trim()?.ifEmpty { null } ?: return NONE
-            return RecapIdentity(ytName, yt.avatarUrl?.takeIf { it.startsWith("https://") })
+            return RecapIdentity(ytName, yt?.avatarUrl?.takeIf { it.startsWith("https://") })
         }
     }
 }
@@ -41,14 +34,12 @@ internal class RecapIdentity(val name: String?, val photo: String?) {
 /** Developer samples only: the identity to show instead of the accounts' (null everywhere else). */
 internal val LocalRecapIdentity: ProvidableCompositionLocal<RecapIdentity?> = staticCompositionLocalOf { null }
 
-/** The recap's identity, kept up to date with the accounts. */
+/** The recap's identity, kept up to date with the account. */
 @Composable
 internal fun rememberRecapIdentity(): RecapIdentity {
     LocalRecapIdentity.current?.let { return it }
-    val social by SocialIdentity.state.collectAsState()
-    val account by AccountStore.state.collectAsState()
     val yt by YtSession.state.collectAsState()
-    return remember(social, account, yt) { RecapIdentity.of(social, account, yt) }
+    return remember(yt) { RecapIdentity.of(yt) }
 }
 
 /** Developer samples only: the recap to show for a period (rankings, figures, genres) instead of the history's (null everywhere else). */

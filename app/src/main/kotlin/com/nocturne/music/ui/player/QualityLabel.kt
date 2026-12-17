@@ -49,7 +49,6 @@ import com.nocturne.music.playback.Compression
 import com.nocturne.music.playback.NowQuality
 import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.playback.QualityHint
-import com.nocturne.music.playback.HifiQuality
 import com.nocturne.music.playback.QualitySource
 import com.nocturne.music.playback.QualityText
 import com.nocturne.music.ui.theme.Au
@@ -263,7 +262,6 @@ private fun qualityRows(q: NowQuality, sep: Char): List<Info> {
                 QualitySource.YOUTUBE -> stringResource(if (q.otherUpload) R.string.quality_source_other_upload else R.string.quality_source_youtube)
                 QualitySource.DOWNLOAD -> stringResource(R.string.quality_source_download)
                 QualitySource.PHONE -> stringResource(R.string.quality_source_phone)
-                QualitySource.NOCTURNE -> stringResource(R.string.quality_source_nocturne)
             },
             if (q.source == QualitySource.YOUTUBE && q.fromCache) stringResource(R.string.quality_source_cache) else null,
         )
@@ -282,20 +280,6 @@ private fun qualityRows(q: NowQuality, sep: Char): List<Info> {
                     if (s.saver) stringResource(R.string.quality_saver_on) else null,
                 )
         }
-    }
-    // a Hi-Fi stream or download: the tier that chose it
-    q.hifi?.let { tier ->
-        rows +=
-            Info(
-                stringResource(R.string.hifi_tier_row),
-                stringResource(
-                    when (tier) {
-                        HifiQuality.VERY_HIGH -> R.string.hifi_very_high
-                        HifiQuality.LOSSLESS -> R.string.hifi_lossless
-                        HifiQuality.HIRES -> R.string.hifi_hires
-                    },
-                ),
-            )
     }
     // what really leaves the app (b67): the AudioTrack's own format and where it goes, never the file's
     val output by com.nocturne.music.playback.PlaybackHub.outputState.collectAsState()

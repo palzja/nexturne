@@ -1,12 +1,3 @@
-import java.security.GeneralSecurityException
-import java.security.KeyStore
-import java.security.MessageDigest
-import java.util.Base64
-import javax.crypto.Cipher
-import javax.crypto.Mac
-import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.SecretKeySpec
-
 plugins {
     id("com.android.application")
     kotlin("plugin.compose")
@@ -23,26 +14,6 @@ room {
 // the beta number (gradle.properties): every beta APK gets its own version, so the phone (and its install scanner)
 // sees each one as a new version
 val nocturneBeta: Int = (findProperty("nocturneBeta") as String).trim().toInt()
-
-// Akun Nocturne (docs/spec/AKUN-NOCTURNE.md): the public Web client ID of the Google sign-in, from the Gradle property
-// nocturneGoogleWebClientId (e.g. -PnocturneGoogleWebClientId=... or ~/.gradle/gradle.properties). Empty (the default) =
-// every "Masuk dengan Google" is hidden. Only the characters of a client ID are kept, so the value cannot break the
-// generated Java string.
-val googleWebClientId: String =
-    (findProperty("nocturneGoogleWebClientId") as String?).orEmpty().trim().filter { it.isLetterOrDigit() || it == '-' || it == '.' || it == '_' }
-
-// The streaming API's key (X-API-Key, b65): from the Gradle property nocturneApiKey, kept OUT of the repo
-// (~/.gradle/gradle.properties or -PnocturneApiKey=...), sealed into the APK as "api.key". Empty = no key is sent and the
-// API answers 401, so Hi-Fi quietly falls back to YouTube. Only letters and digits are kept.
-val nocturneApiKey: String =
-    (findProperty("nocturneApiKey") as String?).orEmpty().trim().filter { it.isLetterOrDigit() }
-
-// Sealed strings (docs/spec/SEAL.md): the salt of the key (gradle.properties, not secret: it is BuildConfig.SEAL_SALT in the
-// APK) that app/seal/strings.txt is encrypted with. The key itself comes from the signing certificate of the variant.
-val sealSalt: String =
-    (findProperty("nocturneSealSalt") as String?).orEmpty().trim().also {
-        require(Regex("[0-9a-f]{32}").matches(it)) { "gradle.properties needs nocturneSealSalt=<32 lower-case hex characters> (docs/spec/SEAL.md)" }
-    }
 
 @Suppress("UNCHECKED_CAST")
 licensee {
@@ -194,169 +165,6 @@ abstract class NoticesTask : DefaultTask() {
     }
 }
 
-/**
- * Seals the app's strings (docs/spec/SEAL.md): reads `seal/strings.txt` (name=value lines), encrypts every value with
- * AES-GCM under a key that comes from the signing certificate of the variant, and writes `SealedBlobs.kt`, which the app
- * opens at run time (core/seal/Sealed.kt). The key is `SHA-256(salt || SHA-256(certificate DER))`; the IV of a value is
- * the first 12 bytes of `HMAC-SHA256(key, name || 0 || value)` (so the build is reproducible, and an edited value never
- * reuses the IV of the old one); the name is the associated data. A copy of the APK that is signed with another key finds
- * a key that opens nothing: the sealed strings fail closed. This hides the strings from `strings` and jadx; it is not
- * secrecy (the key comes from public data) and not protection against a hook on the running app.
- *
- * A variant with no signing configuration (the release type until a release key is set up) is sealed with a fixed test
- * key: such an APK cannot be installed unsigned, and an APK that somebody signs afterwards finds the vault closed.
- * The derivation is the same code as the app's `SealCodec` written twice (Gradle cannot see the app's sources); both are
- * pinned to the same golden vector, checked here at the start of every run and in `SealCodecTest`.
- */
-abstract class SealTask : DefaultTask() {
-    @get:InputFile @get:PathSensitive(PathSensitivity.NONE)
-    abstract val plain: RegularFileProperty
-
-    /** Values that come from build properties, not from the file (the Google client id); an empty value is left out. */
-    @get:Input
-    abstract val extra: MapProperty<String, String>
-
-    @get:Input
-    abstract val salt: Property<String>
-
-    /** The signing keystore of the variant; not set for a variant with no signing configuration. */
-    @get:InputFile @get:Optional @get:PathSensitive(PathSensitivity.NONE)
-    abstract val keystore: RegularFileProperty
-
-    @get:Input @get:Optional
-    abstract val alias: Property<String>
-
-    @get:Input @get:Optional
-    abstract val storeType: Property<String>
-
-    /** Not an input, so it is never recorded; a wrong one fails the run. */
-    @get:Internal
-    abstract val storePassword: Property<String>
-
-    @get:Input
-    abstract val variantName: Property<String>
-
-    @get:OutputDirectory
-    abstract val outputDir: DirectoryProperty
-
-    private fun sha256(vararg parts: ByteArray): ByteArray =
-        MessageDigest.getInstance("SHA-256").also { md -> parts.forEach { md.update(it) } }.digest()
-
-    private fun deriveKey(salt: String, certSha256: ByteArray): ByteArray = sha256(salt.toByteArray(Charsets.UTF_8), certSha256)
-
-    private fun seal(key: ByteArray, name: String, value: String): String {
-        val n = name.toByteArray(Charsets.UTF_8)
-        val v = value.toByteArray(Charsets.UTF_8)
-        val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }
-        val iv = mac.doFinal(n + byteArrayOf(0) + v).copyOf(12)
-        val c = Cipher.getInstance("AES/GCM/NoPadding")
-        c.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
-        c.updateAAD(n)
-        return Base64.getEncoder().encodeToString(iv + c.doFinal(v))
-    }
-
-    private fun open(key: ByteArray, name: String, blob: String): String? =
-        try {
-            val all = Base64.getDecoder().decode(blob)
-            val c = Cipher.getInstance("AES/GCM/NoPadding")
-            c.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, all, 0, 12))
-            c.updateAAD(name.toByteArray(Charsets.UTF_8))
-            String(c.doFinal(all, 12, all.size - 12), Charsets.UTF_8)
-        } catch (e: GeneralSecurityException) {
-            null
-        }
-
-    private fun hex(b: ByteArray): String = b.joinToString("") { "%02x".format(it) }
-
-    /** The derivation against the golden vector of SealCodecTest (made once with an independent Python implementation). */
-    private fun selfCheck() {
-        val cert = ByteArray(64) { it.toByte() }
-        val key = deriveKey("00112233445566778899aabbccddeeff", sha256(cert))
-        if (hex(key) != "5563e19358e9ac3c76132fbb853955bc7d17d70087c3f1929ccc94abdc9e6350") throw GradleException("SealTask: the key derivation no longer matches the golden vector")
-        val value = "golden value \u2713 https://example.invalid/a?b=c&d=e"
-        val blob = seal(key, "golden.name", value)
-        if (blob != "sHKx0AyPpsLmCebqYHfHtsXysnx0b5qk1XNrUDdHiraMJf8MlbV7u/vMp91zG6qkjgMtF84Sv0HgKqDGCqacD+/6z0az2pQ/Z8Bikgrv") throw GradleException("SealTask: the encryption no longer matches the golden vector")
-        if (open(key, "golden.name", blob) != value) throw GradleException("SealTask: the golden blob does not open")
-    }
-
-    /** The lines of the file as name -> value; every malformed line and every repeated name is reported (with its line number). */
-    private fun parse(file: File): LinkedHashMap<String, String> {
-        val out = LinkedHashMap<String, String>()
-        val lineOf = HashMap<String, Int>()
-        val problems = ArrayList<String>()
-        val nameRule = Regex("[A-Za-z][A-Za-z0-9_.]*")
-        file.readText(Charsets.UTF_8).removePrefix("\uFEFF").lines().forEachIndexed { i, raw ->
-            val line = raw.trim()
-            if (line.isEmpty() || line.startsWith("#")) return@forEachIndexed
-            val at = i + 1
-            val eq = line.indexOf('=')
-            val name = if (eq > 0) line.substring(0, eq).trim() else ""
-            val value = if (eq > 0) line.substring(eq + 1).trim() else ""
-            when {
-                eq <= 0 || name.isEmpty() -> problems += "line $at: expected name=value"
-                !nameRule.matches(name) -> problems += "line $at: the name \"$name\" may only have letters, digits, \".\" and \"_\", and starts with a letter"
-                value.isEmpty() -> problems += "line $at: \"$name\" has no value"
-                value.any { it.isISOControl() } -> problems += "line $at: the value of \"$name\" has a control character"
-                name in out -> problems += "line $at: the name \"$name\" is already defined on line ${lineOf[name]}"
-                else -> {
-                    out[name] = value
-                    lineOf[name] = at
-                }
-            }
-        }
-        if (problems.isNotEmpty()) throw GradleException("app/seal/strings.txt is not valid:\n - " + problems.joinToString("\n - "))
-        return out
-    }
-
-    /** SHA-256 of the signing certificate (DER) of the keystore, or of a fixed text when the variant has no keystore. */
-    private fun certificateDigest(): ByteArray {
-        val file = keystore.orNull?.asFile ?: return sha256("nocturne-seal-test-key: a variant with no signing configuration".toByteArray(Charsets.UTF_8))
-        val pass = (storePassword.orNull ?: throw GradleException("SealTask: the signing configuration of ${variantName.get()} has no store password")).toCharArray()
-        val store =
-            try {
-                val type = storeType.orNull
-                if (type.isNullOrBlank()) {
-                    KeyStore.getInstance(file, pass)
-                } else {
-                    KeyStore.getInstance(type).also { ks -> file.inputStream().use { ks.load(it, pass) } }
-                }
-            } catch (e: Exception) {
-                throw GradleException("SealTask: cannot open the signing keystore ${file.name} of ${variantName.get()} (${e.javaClass.simpleName}): check its password and type", e)
-            }
-        val certificate = store.getCertificate(alias.get()) ?: throw GradleException("SealTask: the keystore ${file.name} has no certificate under the alias \"${alias.get()}\"")
-        return sha256(certificate.encoded)
-    }
-
-    @TaskAction
-    fun generate() {
-        selfCheck()
-        val values = parse(plain.get().asFile)
-        for ((name, value) in extra.get()) {
-            if (name in values) throw GradleException("SealTask: \"$name\" comes from a build property and is also in app/seal/strings.txt")
-            if (value.isNotEmpty()) values[name] = value
-        }
-        val key = deriveKey(salt.get(), certificateDigest())
-        val blobs = values.toSortedMap().mapValues { (name, value) -> seal(key, name, value) }
-        // what was made is opened again before it is written
-        for ((name, blob) in blobs) if (open(key, name, blob) != values[name]) throw GradleException("SealTask: \"$name\" does not open after it was sealed")
-        val fixed = keystore.orNull == null
-        val src =
-            buildString {
-                append("// Generated by SealTask (app/build.gradle.kts) from app/seal/strings.txt for the ${variantName.get()} variant. Do not edit.\n")
-                append("package com.nocturne.music.core.seal\n\n")
-                append("internal object SealedBlobs {\n")
-                append("    /** True for a variant with no signing configuration: it is sealed with the fixed test key. */\n")
-                append("    const val FIXED_TEST_KEY: Boolean = $fixed\n\n")
-                append("    val data: Map<String, String> =\n        mapOf(\n")
-                for ((name, blob) in blobs) append("            \"$name\" to \"$blob\",\n")
-                append("        )\n}\n")
-            }
-        val dir = outputDir.get().asFile.apply { deleteRecursively() }.resolve("com/nocturne/music/core/seal").apply { mkdirs() }
-        dir.resolve("SealedBlobs.kt").writeText(src, Charsets.UTF_8)
-        logger.lifecycle("Sealed strings: ${blobs.size} for the ${variantName.get()} variant" + if (fixed) " (fixed test key: no signing configuration)" else " (key from ${keystore.get().asFile.name}, alias ${alias.get()})")
-    }
-}
-
 androidComponents {
     onVariants { variant ->
         // each beta gets its own version code above the release's
@@ -378,34 +186,12 @@ androidComponents {
                 outputDir.set(layout.buildDirectory.dir("generated/notices/${variant.name}"))
             }
         variant.sources.assets?.addGeneratedSourceDirectory(notices, NoticesTask::outputDir)
-        // the sealed strings of the variant, keyed by the variant's own signing certificate (docs/spec/SEAL.md)
-        val seal =
-            tasks.register<SealTask>("generate${cap}Seal") {
-                plain.set(layout.projectDirectory.file("seal/strings.txt"))
-                salt.set(sealSalt)
-                extra.put("google.client", googleWebClientId)
-                extra.put("api.key", nocturneApiKey)
-                if (nocturneApiKey.isEmpty()) logger.warn("nocturneApiKey is empty: this build sends no X-API-Key, Hi-Fi will get 401")
-                variantName.set(variant.name)
-                val signing = variant.buildType?.let { android.buildTypes.findByName(it)?.signingConfig }
-                val store = signing?.storeFile
-                if (signing != null && store != null) {
-                    keystore.set(store)
-                    alias.set(signing.keyAlias.orEmpty())
-                    storePassword.set(signing.storePassword.orEmpty())
-                    signing.storeType?.let { storeType.set(it) }
-                    // the debug keystore is created by the build's own task when it is missing
-                    dependsOn(tasks.matching { it.name == "validateSigning$cap" })
-                }
-                outputDir.set(layout.buildDirectory.dir("generated/seal/${variant.name}"))
-            }
-        variant.sources.kotlin?.addGeneratedSourceDirectory(seal, SealTask::outputDir)
     }
 }
 
 // The release key (2 Dec 2026, owner's choice): a PKCS12 keystore OUTSIDE the repo, its path, alias and password from
 // ~/.gradle/gradle.properties (nocturneReleaseStoreFile / nocturneReleaseKeyAlias / nocturneReleaseStorePassword). Never in
-// git. Without them the release build is not signed (and its sealed strings use the fixed test key, docs/spec/SEAL.md).
+// git. Without them the release build is not signed.
 // Losing this key means the released app can never be updated again: keep its backup.
 val releaseStoreFile: File? =
     (findProperty("nocturneReleaseStoreFile") as String?)?.trim()?.takeIf { it.isNotEmpty() }?.let { file(it) }?.takeIf { it.isFile }
@@ -433,10 +219,8 @@ android {
         // the old Auralys ended at 463; the rewrite starts above it (it has had its own id since the first rename; com.nocturne.music since the rename to Nocturne)
         // Continues the Nocturne version line so a release build can update over Nocturne 1.14.0 (48):
         // this fork starts its own lineage but must stay above the version it replaces.
-        versionCode = 49
-        versionName = "1.15.0"
-        // the salt of the sealed strings (not secret); the Google client id is sealed too, no longer a BuildConfig field
-        buildConfigField("String", "SEAL_SALT", "\"$sealSalt\"")
+        versionCode = 50
+        versionName = "1.16.0"
     }
 
     buildTypes {
@@ -487,15 +271,6 @@ android {
         }
     }
 
-    // a developer preview of the chat look with sample messages (round b56), only in a build made with
-    // -PauDevChat=true (`adb shell am start -n com.nocturne.music.preview/com.nocturne.music.feature.live.DevChatActivity`);
-    // a beta or a release never has it
-    if ((project.findProperty("auDevChat") as String?) == "true") {
-        sourceSets.getByName("preview") {
-            kotlin.srcDir("src/devchat/kotlin")
-            manifest.srcFile("src/devchat/AndroidManifest.xml")
-        }
-    }
     // developer samples of the recap (round b57: the story, the share picture and the Rekap page with sample listening),
     // only in a build made with -PauDevRecap=true
     // (`adb shell am start -n com.nocturne.music.preview/com.nocturne.music.feature.you.RecapSamplesActivity`); a beta or a
@@ -562,9 +337,8 @@ dependencies {
     testImplementation("org.xerial:sqlite-jdbc:3.41.2.2")
     // PC sync QR scanner: ZXing core (Apache 2.0) on CameraX (Apache 2.0); nothing from Google Play services
     implementation("com.google.zxing:core:3.5.3")
-    // Akun Nocturne: the Google sign-in opens the server's page in a Custom Tab (Apache-2.0, AndroidX). Credential
-    // Manager is not used: its Google ID option (com.google.android.libraries.identity.googleid) is under the "Android
-    // Software Development Kit License", which the licence check refuses, and nothing from Google Play services is added.
+    // Retained dependency pin from the upstream base; runtime account login uses the YouTube WebView.
+    // Dependency pruning is separate from removing the upstream service integration.
     implementation("androidx.browser:browser:1.10.0")
     implementation("androidx.camera:camera-camera2:1.7.0")
     implementation("androidx.camera:camera-lifecycle:1.7.0")

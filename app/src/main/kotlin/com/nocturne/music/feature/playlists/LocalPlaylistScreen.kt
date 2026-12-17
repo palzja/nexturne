@@ -131,8 +131,6 @@ fun LocalPlaylistScreen(scope: ScreenScope) {
         val f = PlaylistRepo.customCoverFile(p.thumbnailUrl)
         if (f != null && withContext(Dispatchers.IO) { !f.exists() }) graph.db.playlists().setThumbnail(id, null, System.currentTimeMillis())
     }
-    // shared with an Nocturne link: "Dibagikan" in the meta line (FEATURES 44)
-    val shared = rememberShared(id).takeIf { p.editable }
     val linked = p.remoteId
     val remotePage by produceState<com.nocturne.engine.model.PlaylistPage?>(null, linked) {
         if (linked != null) value = runCatching { withContext(Dispatchers.IO) { graph.youtube.playlist(linked) } }.getOrNull()
@@ -202,8 +200,7 @@ fun LocalPlaylistScreen(scope: ScreenScope) {
                     },
                 title = p.title,
                 line =
-                    pluralStringResource(R.plurals.library_n_songs, count, count) + (if (totalSec > 0) " • " + totalLength(totalSec) else "") +
-                        if (shared != null) " • " + stringResource(R.string.share_pl_shared_badge) else "",
+                    pluralStringResource(R.plurals.library_n_songs, count, count) + (if (totalSec > 0) " • " + totalLength(totalSec) else ""),
                 playing = fromHere && scope.player.isPlaying,
                 enabled = songs.isNotEmpty(),
                 onPlay = { if (fromHere) scope.player.toggle() else PlayerOps.play(context, ui, scope.player, songs.map { it.toTrack() }, 0, false, p.title) },

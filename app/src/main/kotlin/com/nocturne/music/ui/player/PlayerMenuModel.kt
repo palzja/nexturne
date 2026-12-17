@@ -8,7 +8,7 @@ import java.util.Locale
  * pull-down menu: the song, four round buttons, the "Lagu" rows, the "Suara" rows and "Tindakan lain".
  */
 
-/** The 15 entries of the menu (the 16th thing of the old grid, the volume tile, is the player's own volume row now). */
+/** The 14 entries of the menu; the old grid's volume tile is the player's own volume row now. */
 internal enum class PlayerMenuEntry {
     PLAYLIST,
     SHARE,
@@ -18,7 +18,6 @@ internal enum class PlayerMenuEntry {
     ARTIST,
     COPY_LINK,
     POSTER,
-    LISTEN_TOGETHER,
     EQUALIZER,
     STYLE,
     TEMPO,
@@ -30,8 +29,7 @@ internal enum class PlayerMenuEntry {
 /**
  * What decides whether an entry can run, exactly as the old grid had it: a phone song has no radio, no link to copy and
  * no song card (the share button still runs while the share-as-video action exists); the artist and the album need
- * their ids; "Tambah ke playlist" and "Tindakan lain" need the item menus. Everything else always runs (Dengar bersama
- * asks for the account when it is tapped).
+ * their ids; "Tambah ke playlist" and "Tindakan lain" need the item menus. Everything else always runs.
  *
  * Where the old grid dimmed a tile that could not run, the round buttons of the menu are dimmed the same way and a row
  * that could not run is left out (like the song menus of the app do).
@@ -71,7 +69,7 @@ internal data class PlayerMenuState(
 
     companion object {
         val PALETTE = listOf(PlayerMenuEntry.PLAYLIST, PlayerMenuEntry.SHARE, PlayerMenuEntry.RADIO, PlayerMenuEntry.TIMER)
-        val SONG_ROWS = listOf(PlayerMenuEntry.ALBUM, PlayerMenuEntry.ARTIST, PlayerMenuEntry.COPY_LINK, PlayerMenuEntry.POSTER, PlayerMenuEntry.LISTEN_TOGETHER)
+        val SONG_ROWS = listOf(PlayerMenuEntry.ALBUM, PlayerMenuEntry.ARTIST, PlayerMenuEntry.COPY_LINK, PlayerMenuEntry.POSTER)
         val SOUND_ROWS = listOf(PlayerMenuEntry.EQUALIZER, PlayerMenuEntry.STYLE, PlayerMenuEntry.TEMPO, PlayerMenuEntry.AMBIENT, PlayerMenuEntry.SYSTEM_EQ)
         val LAST_ROW = listOf(PlayerMenuEntry.MORE)
 
@@ -82,8 +80,8 @@ internal data class PlayerMenuState(
 
 /**
  * The icon of every entry, as a key of the app's icon families (Bulat, Garis, iOS). Each entry has a shape of its own in
- * every family (PlayerMenuModelTest checks it): no two entries look alike, nothing falls back to a blank. The two keys
- * "people" and "phone_eq" are drawn for this menu (OwnIcons.kt, IosOldIcons.kt).
+ * every family (PlayerMenuModelTest checks it): no two entries look alike, nothing falls back to a blank. The key
+ * "phone_eq" is drawn for this menu (OwnIcons.kt, IosOldIcons.kt).
  */
 internal object PlayerMenuIcons {
     fun key(entry: PlayerMenuEntry): String =
@@ -96,7 +94,6 @@ internal object PlayerMenuIcons {
             PlayerMenuEntry.ARTIST -> "artist"
             PlayerMenuEntry.COPY_LINK -> "link"
             PlayerMenuEntry.POSTER -> "image"
-            PlayerMenuEntry.LISTEN_TOGETHER -> "people"
             PlayerMenuEntry.EQUALIZER -> "equalizer"
             PlayerMenuEntry.STYLE -> "sparkles"
             PlayerMenuEntry.TEMPO -> "speed"
@@ -108,7 +105,7 @@ internal object PlayerMenuIcons {
 
 /** The ids of the feature actions the menu places itself; any other player action of a feature gets a row of its own. */
 internal val PlayerMenuKnownActions: Set<String> =
-    setOf("sleep_timer", "tempo", "equalizer", "sound_style", "system_equalizer", "ambient", "poster", "share_song_card", "share_video", "listen_together")
+    setOf("sleep_timer", "tempo", "equalizer", "sound_style", "system_equalizer", "ambient", "poster", "share_song_card", "share_video")
 
 /** The words the menu writes from live values. */
 internal object PlayerMenuText {
