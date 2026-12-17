@@ -36,13 +36,20 @@ class NocturneMarkTest {
 
     @Test
     fun drawablesUseTheSameGeometry() {
-        // the ring as a filled donut, exactly as the launcher drawables carry it
-        val ring = "M54,26C69.464,26 82,38.536 82,54"
-        val tick = "M68,51.846L82,51.846L82,56.154L68,56.154Z"
+        // One even-odd path, exactly as the launcher drawables carry it: the three circles and the tick that is
+        // subtracted from the band to make the notch.
+        val d = "M54,26C69.464,26 82,38.536 82,54C82,69.464 69.464,82 54,82C38.536,82 26,69.464 26,54" +
+            "C26,38.536 38.536,26 54,26ZM54,36.769C44.483,36.769 36.769,44.483 36.769,54" +
+            "C36.769,63.517 44.483,71.231 54,71.231C63.517,71.231 71.231,63.517 71.231,54" +
+            "C71.231,44.483 63.517,36.769 54,36.769ZM54,44.308C59.353,44.308 63.692,48.647 63.692,54" +
+            "C63.692,59.353 59.353,63.692 54,63.692C48.647,63.692 44.308,59.353 44.308,54" +
+            "C44.308,48.647 48.647,44.308 54,44.308ZM68,51.846L82,51.846L82,56.154L68,56.154Z"
         for (name in listOf("ic_notification", "ic_launcher_monochrome", "ic_launcher_foreground")) {
             val xml = File("src/main/res/drawable/$name.xml").readText()
-            assertTrue("$name holds the ring", xml.contains("android:pathData=\"$ring"))
-            assertTrue("$name holds the tick", xml.contains("android:pathData=\"$tick\""))
+            assertTrue("$name holds the mark's path", xml.contains("android:pathData=\"$d\""))
+            assertTrue("$name fills it even-odd", xml.contains("android:fillType=\"evenOdd\""))
+            // the tick must not be a second shape laid over the band
+            assertTrue("$name has one shape", Regex("android:pathData=\"").findAll(xml).count() == 1)
         }
     }
 

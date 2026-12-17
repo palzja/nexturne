@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nocturne's Aperture Ring in one colour: the themed launcher icon. -->
+<!--
+  Nocturne's Aperture Ring in one colour: the themed launcher icon. One even-odd path, so the tick is a notch cut into
+  the band rather than a shape laid on top of it.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -7,13 +10,8 @@
     android:viewportHeight="108">
     <group android:name="ring" android:pivotX="54" android:pivotY="54">
         <path
-            android:pathData="M54,26C69.464,26 82,38.536 82,54C82,69.464 69.464,82 54,82C38.536,82 26,69.464 26,54C26,38.536 38.536,26 54,26ZM54,36.769C44.483,36.769 36.769,44.483 36.769,54C36.769,63.517 44.483,71.231 54,71.231C63.517,71.231 71.231,63.517 71.231,54C71.231,44.483 63.517,36.769 54,36.769ZM54,44.308C59.353,44.308 63.692,48.647 63.692,54C63.692,59.353 59.353,63.692 54,63.692C48.647,63.692 44.308,59.353 44.308,54C44.308,48.647 48.647,44.308 54,44.308Z"
+            android:pathData="M54,26C69.464,26 82,38.536 82,54C82,69.464 69.464,82 54,82C38.536,82 26,69.464 26,54C26,38.536 38.536,26 54,26ZM54,36.769C44.483,36.769 36.769,44.483 36.769,54C36.769,63.517 44.483,71.231 54,71.231C63.517,71.231 71.231,63.517 71.231,54C71.231,44.483 63.517,36.769 54,36.769ZM54,44.308C59.353,44.308 63.692,48.647 63.692,54C63.692,59.353 59.353,63.692 54,63.692C48.647,63.692 44.308,59.353 44.308,54C44.308,48.647 48.647,44.308 54,44.308ZM68,51.846L82,51.846L82,56.154L68,56.154Z"
             android:fillType="evenOdd"
-            android:fillColor="#FF000000" />
-    </group>
-    <group android:name="tick" android:pivotX="54" android:pivotY="54">
-        <path
-            android:pathData="M68,51.846L82,51.846L82,56.154L68,56.154Z"
             android:fillColor="#FF000000" />
     </group>
 </vector>

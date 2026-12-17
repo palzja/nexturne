@@ -53,8 +53,15 @@ object NocturneMark {
     const val MID_X = (LEFT + RIGHT) / 2f
     const val MID_Y = (TOP + BOTTOM) / 2f
 
-    /** The mark's colours: [color] for the aperture, [tick] for the tick (the loader's accent; the same colour otherwise). */
-    class Look(val color: Color, val tick: Color = color)
+    /**
+     * The mark's colour. The mark is one flat colour: the tick is a notch cut into the band, not a second shape, so it
+     * cannot take a colour of its own.
+     */
+    class Look(val color: Color) {
+        /** Kept so callers that used to pass a separate accent still compile; it is ignored. */
+        @Suppress("UNUSED_PARAMETER")
+        constructor(color: Color, accent: Color) : this(color)
+    }
 
     /** The mark for a page: white on dark pages, dark ink on light ones. */
     fun forPage(dark: Boolean): Look = Look(if (dark) NocturneMarkLook.OnDark else NocturneMarkLook.OnLight)
@@ -73,12 +80,23 @@ object NocturneMark {
         return out
     }
 
-    /** The aperture as one even-odd path: filled where an odd number of the three circles cover the point. */
-    internal val Ring: Path = Path().apply {
-        fillType = PathFillType.EvenOdd
-        addOval(Rect(CX - OUTER, CY - OUTER, CX + OUTER, CY + OUTER))
-        addOval(Rect(CX - MID, CY - MID, CX + MID, CY + MID))
-        addOval(Rect(CX - INNER, CY - INNER, CX + INNER, CY + INNER))
+    /**
+     * The whole mark as one even-odd path: the three nested circles leave a band plus a centre dot, and the tick
+     * rectangle is subtracted where it crosses the band. That notch is what separates the tick from the ring.
+     *
+     * [tickLength] is how far the tick reaches, 0..1 of the way from [TICK_LEFT] to [TICK_RIGHT]; the loaders animate
+     * it, which makes the notch grow across the band.
+     */
+    internal fun aperturePath(tickLength: Float = 1f): Path {
+        val length = tickLength.coerceIn(0f, 1f)
+        val right = TICK_LEFT + (TICK_RIGHT - TICK_LEFT) * length
+        val path = Path()
+        path.fillType = PathFillType.EvenOdd
+        path.addOval(Rect(CX - OUTER, CY - OUTER, CX + OUTER, CY + OUTER))
+        path.addOval(Rect(CX - MID, CY - MID, CX + MID, CY + MID))
+        path.addOval(Rect(CX - INNER, CY - INNER, CX + INNER, CY + INNER))
+        if (right > TICK_LEFT) path.addRect(Rect(TICK_LEFT, TICK_TOP, right, TICK_BOTTOM))
+        return path
     }
 
     // ---- the app tile (the default launcher icon as one picture) -------------------------------------------------
@@ -185,22 +203,13 @@ fun DrawScope.drawNocturneMark(
     }) {
         if (a > 0f) {
             val pivot = Offset(m.CX, m.CY)
+            val length = (bars?.getOrNull(0) ?: 1f).coerceIn(0f, 1f)
             withTransform({
                 rotate(-38f * (1f - a), pivot = pivot)
                 scale(grow, grow, pivot = pivot)
             }) {
-                drawPath(m.Ring, look.color, alpha = alpha * a)
+                drawPath(m.aperturePath(length), look.color, alpha = alpha * a)
             }
-        }
-        val length = (bars?.getOrNull(0) ?: 1f).coerceIn(0f, 1f)
-        val right = m.TICK_LEFT + (m.TICK_RIGHT - m.TICK_LEFT) * length
-        if (right > m.TICK_LEFT) {
-            drawRect(
-                color = look.tick,
-                topLeft = Offset(m.TICK_LEFT, m.TICK_TOP),
-                size = Size(right - m.TICK_LEFT, m.TICK_BOTTOM - m.TICK_TOP),
-                alpha = alpha,
-            )
         }
     }
 }

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The launch animation: the ring grows out of the dark field while the right
-  tick slides in behind it. Wired to the splash theme on API 31+ and used by
-  the in-app reveal on every other version.
+  The launch animation: the aperture grows out of the dark field, turned back,
+  and settles. The mark is a single path now (the tick is a notch cut into the
+  band), so there is one target: the whole group.
 -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
@@ -35,29 +35,6 @@
                 <objectAnimator
                     android:propertyName="alpha"
                     android:duration="380"
-                    android:valueFrom="0.0"
-                    android:valueTo="1.0"
-                    android:valueType="floatType"
-                    android:interpolator="@android:interpolator/linear" />
-            </set>
-        </aapt:attr>
-    </target>
-
-    <target android:name="tick">
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:propertyName="translateX"
-                    android:startOffset="140"
-                    android:duration="520"
-                    android:valueFrom="-16"
-                    android:valueTo="0"
-                    android:valueType="floatType"
-                    android:interpolator="@android:interpolator/fast_out_slow_in" />
-                <objectAnimator
-                    android:propertyName="alpha"
-                    android:startOffset="120"
-                    android:duration="360"
                     android:valueFrom="0.0"
                     android:valueTo="1.0"
                     android:valueType="floatType"

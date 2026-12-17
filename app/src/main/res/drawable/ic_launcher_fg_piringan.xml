@@ -12,7 +12,6 @@
     <path android:pathData="M4,54.7 A50,50 0 1 0 104,54.7 A50,50 0 1 0 4,54.7 Z" android:strokeWidth="0.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeColor="#29FFFFFF"/>
     <path android:pathData="M22.52,43.25 A33.5,33.5 0 0 1 42.54,23.22" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeColor="#38FFFFFF"/>
     <group android:name="ring" android:pivotX="54" android:pivotY="54">
-        <path android:pathData="M54,26C69.464,26 82,38.536 82,54C82,69.464 69.464,82 54,82C38.536,82 26,69.464 26,54C26,38.536 38.536,26 54,26ZM54,36.769C44.483,36.769 36.769,44.483 36.769,54C36.769,63.517 44.483,71.231 54,71.231C63.517,71.231 71.231,63.517 71.231,54C71.231,44.483 63.517,36.769 54,36.769ZM54,44.308C59.353,44.308 63.692,48.647 63.692,54C63.692,59.353 59.353,63.692 54,63.692C48.647,63.692 44.308,59.353 44.308,54C44.308,48.647 48.647,44.308 54,44.308Z" android:fillType="evenOdd" android:fillColor="#FFE0B84A"/>
-        <path android:pathData="M68,51.846L82,51.846L82,56.154L68,56.154Z" android:fillColor="#FFF4E7BD"/>
+        <path android:pathData="M54,26C69.464,26 82,38.536 82,54C82,69.464 69.464,82 54,82C38.536,82 26,69.464 26,54C26,38.536 38.536,26 54,26ZM54,36.769C44.483,36.769 36.769,44.483 36.769,54C36.769,63.517 44.483,71.231 54,71.231C63.517,71.231 71.231,63.517 71.231,54C71.231,44.483 63.517,36.769 54,36.769ZM54,44.308C59.353,44.308 63.692,48.647 63.692,54C63.692,59.353 59.353,63.692 54,63.692C48.647,63.692 44.308,59.353 44.308,54C44.308,48.647 48.647,44.308 54,44.308ZM68,51.846L82,51.846L82,56.154L68,56.154Z" android:fillType="evenOdd" android:fillColor="#FFE0B84A"/>
     </group>
 </vector>
