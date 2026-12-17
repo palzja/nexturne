@@ -1,0 +1,62 @@
+name: Android Build
+
+# Builds the APK from the Auvalys base. The release type falls back to the
+# debug signing key when no release keystore is configured, so this produces an
+# installable APK without any secrets; add the four auvalysRelease* properties
+# (see app/build.gradle.kts) to sign properly.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # compileSdk 37 is newer than the image's default platform set.
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.0" "cmake;3.22.1" > /dev/null
+
+      - name: Write local.properties
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Assemble
+        run: ./gradlew --no-daemon --build-cache :app:assembleRelease
+
+      - name: Collect APKs
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          find app/build/outputs/apk/release -name '*.apk' -exec cp {} out/ \;
+          ls -lh out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: auvalys-apk
+          path: out/*.apk
+          if-no-files-found: error
