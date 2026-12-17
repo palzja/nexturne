@@ -22,10 +22,10 @@ import androidx.compose.ui.unit.dp
 import com.nocturne.music.ui.theme.Au
 
 /**
- * The Nocturne loader that replaces every indeterminate spinner (spec 1.10.2): the mark with its arc still while the three
- * bars move like a level meter, each between 55 % and 100 % of its height on a sine, a third of a period after the one
- * on its left (one period 1300 ms). The arc is ink, the bars the theme's primary colour ([accent]: ink in Netral, the
- * user's colour in Kustom). Default 40 dp, "large" 48 dp, 12-16 dp in download badges.
+ * The Nocturne loader that replaces every indeterminate spinner (spec 1.10.2): the Aperture Ring, its ring still while
+ * the tick breathes between 55 % and 100 % of its length on a sine (one period 1300 ms). The ring is ink, the tick the
+ * theme's primary colour ([accent]: ink in Netral, the user's colour in Kustom). Default 40 dp, "large" 48 dp, 12-16 dp
+ * in download badges.
  */
 @Composable
 fun BrandLoader(modifier: Modifier = Modifier, size: Dp = 40.dp, accent: Color = Color.Unspecified) {

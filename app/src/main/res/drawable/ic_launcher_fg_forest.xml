@@ -3,8 +3,8 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <group android:scaleX="0.108" android:scaleY="0.108" android:translateX="26.352" android:translateY="27.9191">
-        <path android:pathData="M80.2,345.45 A201,201 0 1 1 431.8,345.45 L391.57,323.15 A155,155 0 1 0 120.43,323.15 Z" android:fillColor="#FF52703F"/>
-        <path android:pathData="M161,262 L193,262 A7,7 0 0 1 200,269 L200,413 A7,7 0 0 1 193,420 L161,420 A7,7 0 0 1 154,413 L154,269 A7,7 0 0 1 161,262 Z M240,180 L272,180 A7,7 0 0 1 279,187 L279,413 A7,7 0 0 1 272,420 L240,420 A7,7 0 0 1 233,413 L233,187 A7,7 0 0 1 240,180 Z M319,236 L351,236 A7,7 0 0 1 358,243 L358,413 A7,7 0 0 1 351,420 L319,420 A7,7 0 0 1 312,413 L312,243 A7,7 0 0 1 319,236 Z" android:fillColor="#FF1E2A18"/>
+    <group android:name="ring" android:pivotX="54" android:pivotY="54">
+        <path android:pathData="M54,26C69.464,26 82,38.536 82,54C82,69.464 69.464,82 54,82C38.536,82 26,69.464 26,54C26,38.536 38.536,26 54,26ZM54,36.769C44.483,36.769 36.769,44.483 36.769,54C36.769,63.517 44.483,71.231 54,71.231C63.517,71.231 71.231,63.517 71.231,54C71.231,44.483 63.517,36.769 54,36.769ZM54,44.308C59.353,44.308 63.692,48.647 63.692,54C63.692,59.353 59.353,63.692 54,63.692C48.647,63.692 44.308,59.353 44.308,54C44.308,48.647 48.647,44.308 54,44.308Z" android:fillType="evenOdd" android:fillColor="#FF52703F"/>
+        <path android:pathData="M68,51.846L82,51.846L82,56.154L68,56.154Z" android:fillColor="#FF1E2A18"/>
     </group>
 </vector>

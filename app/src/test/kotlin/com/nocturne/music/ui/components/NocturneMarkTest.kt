@@ -15,48 +15,32 @@ class NocturneMarkTest {
         (m.CX + r * cos(Math.toRadians(deg.toDouble())).toFloat()) to (m.CY + r * sin(Math.toRadians(deg.toDouble())).toFloat())
 
     @Test
-    fun boxHoldsTheArcAndTheBars() {
-        // arc band: the top of its outer edge and its widest points; bars: their bottoms
+    fun boxHoldsTheRingAndTheTick() {
+        // the ring band: its outer edge defines the box on both axes
         assertEquals(m.TOP, m.CY - m.OUTER, 0.01f)
+        assertEquals(m.BOTTOM, m.CY + m.OUTER, 0.01f)
         assertEquals(m.LEFT, m.CX - m.OUTER, 0.01f)
         assertEquals(m.RIGHT, m.CX + m.OUTER, 0.01f)
-        assertEquals(m.BOTTOM, m.BAR_BOTTOM, 0.01f)
         assertEquals(m.STROKE, m.OUTER - m.INNER, 0.01f)
-        // the arc's flat ends stay above the bars' bottoms
-        val (_, endY) = at(180f - m.OPEN, m.OUTER)
-        assertTrue(endY < m.BAR_BOTTOM)
-        // bars 46 wide, 33 apart, centred on the arc
-        assertEquals(m.BAR_W + 33f, m.BarLeft[1] - m.BarLeft[0], 0.01f)
-        assertEquals(m.BAR_W + 33f, m.BarLeft[2] - m.BarLeft[1], 0.01f)
-        assertEquals(m.CX, m.BarLeft[1] + m.BAR_W / 2f, 0.01f)
+        // a square box: the Aperture Ring has no vertical overhang, unlike the old arc-over-bars mark
+        assertEquals(m.BOX_W, m.BOX_H, 0.01f)
+        // the tick starts inside the ring and pokes out past its outer edge on the right
+        assertTrue(m.TICK_LEFT > m.CX)
+        assertTrue(m.TICK_LEFT < m.CX + m.OUTER)
+        assertEquals(m.RIGHT, m.TICK_RIGHT, 0.01f)
+        // and it is centred on the ring's waist
+        assertEquals(m.CY, (m.TICK_TOP + m.TICK_BOTTOM) / 2f, 0.01f)
     }
 
     @Test
     fun drawablesUseTheSameGeometry() {
-        fun f(v: Float) = "%.2f".format(java.util.Locale.ROOT, v).trimEnd('0').trimEnd('.')
-        val (xo0, yo0) = at(180f - m.OPEN, m.OUTER)
-        val (xo1, yo1) = at(m.OPEN, m.OUTER)
-        val (xi1, yi1) = at(m.OPEN, m.INNER)
-        val (xi0, yi0) = at(180f - m.OPEN, m.INNER)
-        val o = f(m.OUTER)
-        val n = f(m.INNER)
-        val arc = "M${f(xo0)},${f(yo0)} A$o,$o 0 1 1 ${f(xo1)},${f(yo1)} L${f(xi1)},${f(yi1)} A$n,$n 0 1 0 ${f(xi0)},${f(yi0)} Z"
-        val r = m.BAR_CORNER
-        val rs = f(r)
-        val bars = (0..2).joinToString(" ") { i ->
-            val x = m.BarLeft[i]
-            val y = m.BAR_BOTTOM - m.BarHeight[i]
-            val w = m.BAR_W
-            val h = m.BarHeight[i]
-            "M${f(x + r)},${f(y)} L${f(x + w - r)},${f(y)} A$rs,$rs 0 0 1 ${f(x + w)},${f(y + r)} " +
-                "L${f(x + w)},${f(y + h - r)} A$rs,$rs 0 0 1 ${f(x + w - r)},${f(y + h)} " +
-                "L${f(x + r)},${f(y + h)} A$rs,$rs 0 0 1 ${f(x)},${f(y + h - r)} " +
-                "L${f(x)},${f(y + r)} A$rs,$rs 0 0 1 ${f(x + r)},${f(y)} Z"
-        }
-        val path = "$arc $bars"
+        // the ring as a filled donut, exactly as the launcher drawables carry it
+        val ring = "M54,26C69.464,26 82,38.536 82,54"
+        val tick = "M68,51.846L82,51.846L82,56.154L68,56.154Z"
         for (name in listOf("ic_notification", "ic_launcher_monochrome", "ic_launcher_foreground")) {
             val xml = File("src/main/res/drawable/$name.xml").readText()
-            assertTrue("$name holds the mark's path", xml.contains("android:pathData=\"$path\""))
+            assertTrue("$name holds the ring", xml.contains("android:pathData=\"$ring"))
+            assertTrue("$name holds the tick", xml.contains("android:pathData=\"$tick\""))
         }
     }
 
@@ -106,8 +90,10 @@ class NocturneMarkTest {
             m.levels(k / 100f, 0.55f, out)
             for (v in out) assertTrue(v in 0.55f..1f)
         }
-        // a third of a period apart: the left bar leads
-        m.levels(0.5f, 0f, out)
+        // the tick is at its shortest at phase 0 and its full length half a period in
+        m.levels(0f, 0.55f, out)
+        assertEquals(0.55f, out[0], 1e-4f)
+        m.levels(0.5f, 0.55f, out)
         assertEquals(1f, out[0], 1e-4f)
     }
 }

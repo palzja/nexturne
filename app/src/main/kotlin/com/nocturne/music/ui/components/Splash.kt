@@ -48,8 +48,8 @@ import kotlinx.coroutines.delay
  * The brand splash (FEATURES 2.1), once per app process: the logo builds itself and "Nocturne Music" settles under it,
  * about 1.4 s in all, then the page shows. Not replayed when the screen is recreated.
  *
- * Timeline (ms, from the first frame that comes in time): the mark's arc draws in from its top to both ends (0-520),
- * the three bars rise from the bottom with a small level-meter bounce (left 140, middle 210, right 280, 520 each),
+ * Timeline (ms, from the first frame that comes in time): the ring draws in from its top to both ends (0-520), the
+ * tick grows out to the right (140-660),
  * "Nocturne" rises in letter by letter (440-1045, its 7 letters 37.5 ms apart), "MUSIC" settles while its wide spacing
  * closes in (700-1060); a still hold while the first page is built underneath (to 1180), then the mark and the words
  * fade out with a slight
@@ -203,8 +203,8 @@ object Splash {
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    // the mark's own box (112 x 104 dp)
-                    Box(Modifier.size(112.dp, 104.dp).mark(time, if (warm) hidden else look))
+                    // the mark's square box
+                    Box(Modifier.size(104.dp, 104.dp).mark(time, if (warm) hidden else look))
                     Spacer(Modifier.height(18.dp))
                     Letters("Nocturne", wordStyle, markInk, time, start = 440f, stagger = 37.5f, duration = 380f, rise = 16f, spread = 0f)
                     Spacer(Modifier.height(4.dp))
@@ -218,18 +218,17 @@ object Splash {
     private fun step(t: Float, start: Float, duration: Float): Float = ((t - start) / duration).coerceIn(0f, 1f)
 
     /**
-     * The mark ([NocturneMark]) filling the box, at the splash time [time]: the arc draws in from its top to both ends
-     * (its flat ends follow), the bars rise one after the other with a small bounce.
+     * The mark ([NocturneMark]) filling the box, at the splash time [time]: the ring draws in from its top to both ends,
+     * then the tick grows out to the right with a small overshoot.
      */
     private fun Modifier.mark(time: () -> Float, look: NocturneMark.Look): Modifier =
         drawBehind {
             val t = time()
-            val bars = FloatArray(3) { i -> Rise.transform(step(t, 140f + 70f * i, 520f)) }
             drawNocturneMark(
                 look,
                 scale = size.height / NocturneMark.BOX_H,
                 arc = Decelerate.transform(step(t, 0f, 520f)),
-                bars = bars,
+                bars = floatArrayOf(Rise.transform(step(t, 140f, 520f))),
             )
         }
 

@@ -6,8 +6,9 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/window</item>
-        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@android:color/transparent</item>
-        <item name="android:windowSplashScreenAnimationDuration" tools:targetApi="31">200</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/avd_nocturne_splash</item>
+        <item name="android:windowSplashScreenIconBackgroundColor" tools:targetApi="31">@color/ic_launcher_background</item>
+        <item name="android:windowSplashScreenAnimationDuration" tools:targetApi="31">700</item>
         <item name="android:enforceNavigationBarContrast" tools:targetApi="29">false</item>
     </style>
     <color name="window">#FF0B0C0F</color>

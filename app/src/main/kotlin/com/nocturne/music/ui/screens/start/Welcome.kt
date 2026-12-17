@@ -258,11 +258,11 @@ private fun Intro(signedIn: Boolean, busy: Boolean, onContinue: () -> Unit, onSk
         val look = remember(c.dark) { NocturneMark.forPage(c.dark) }
         val levels = remember { FloatArray(3) }
         androidx.compose.foundation.Canvas(Modifier.size(112.dp)) {
-            // the arc draws in over the first 60 %, the bars rise over the last 70 %, then they move gently (80-100 %)
+            // the ring draws in over the first 60 %, the tick grows over the last 70 %, then it breathes (80-100 %)
             val r = rise.value
             val grown = ((r - 0.3f) / 0.7f).coerceIn(0f, 1f)
             NocturneMark.levels(wave.value, 0.8f, levels)
-            for (i in 0..2) levels[i] = grown * (1f - grown + grown * levels[i])
+            levels[0] = grown * (1f - grown + grown * levels[0])
             drawNocturneMark(look, arc = (r / 0.6f).coerceIn(0f, 1f), bars = levels)
         }
         Spacer(Modifier.height(36.dp))

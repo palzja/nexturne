@@ -269,9 +269,9 @@ object Gfx {
     // ---- the Nocturne logo and mark --------------------------------------------------------------------------------
 
     /**
-     * The Nocturne mark (an open arc over three sound bars, see [NocturneMark]) in [ink], scaled into [box]: its box
-     * (402 x 373 grid units) fills about 96 % of the box's smaller side, centred. [sunTop] and [sunBottom] are no longer
-     * used (the mark is one flat colour); the parameters stay for the poster engine's calls.
+     * The Nocturne mark (the Aperture Ring, see [NocturneMark]) in [ink], scaled into [box]: its square box fills about
+     * 92 % of the box's smaller side, centred. [sunTop] and [sunBottom] are no longer used (the mark is one flat colour);
+     * the parameters stay for the poster engine's calls.
      */
     @Suppress("UNUSED_PARAMETER")
     fun drawLogo(c: Canvas, box: RectF, sunTop: Int, sunBottom: Int, ink: Int) {
@@ -279,7 +279,7 @@ object Gfx {
         c.save()
         c.translate(box.left, box.top)
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(c), Size(box.width(), box.height())) {
-            drawNocturneMark(look, scale = min(box.width(), box.height()) / 420f)
+            drawNocturneMark(look, scale = min(box.width(), box.height()) * 0.92f / NocturneMark.BOX_H)
         }
         c.restore()
     }
