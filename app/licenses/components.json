@@ -3,7 +3,8 @@
   "sharedTexts": {
     "apache-2.0.txt": "Apache License 2.0",
     "mpl-2.0.txt": "Mozilla Public License 2.0",
-    "gpl-3.0.txt": "GNU General Public License 3.0"
+    "gpl-3.0.txt": "GNU General Public License 3.0",
+    "mit.txt": "MIT License"
   },
   "components": [
     {
@@ -149,7 +150,7 @@
       "use": "YouTube stream resolution: the client catalogue, the player-cipher tiers and the PoToken contracts that mint playable and downloadable addresses (the same mint ReChord uses)",
       "url": "https://github.com/MetrolistGroup/innertubex",
       "licences": ["GPL-3.0", "GPL-3.0-only"],
-      "pomLicences": ["GNU General Public License, version 3"],
+      "pomLicences": ["GNU General Public License, version 3", "https://www.gnu.org/licenses/gpl-3.0.html"],
       "version": "v0.13.2",
       "maven": ["com.github.MetrolistGroup.innertubex:*"],
       "shared": ["gpl-3.0.txt"],
@@ -162,11 +163,24 @@
       "use": "the Kotlin-only YouTube player signature deciphering and n transforms that InnerTubeX runs",
       "url": "https://github.com/MetrolistGroup/quackjs",
       "licences": ["GPL-3.0", "GPL-3.0-only"],
-      "pomLicences": ["GNU General Public License, version 3 only"],
+      "pomLicences": ["GNU General Public License, version 3 only", "https://www.gnu.org/licenses/gpl-3.0.html"],
       "version": "0.1.4",
       "maven": ["com.github.MetrolistGroup.quackjs:*"],
       "shared": ["gpl-3.0.txt"],
       "note": "GPL-3.0, brought along by InnerTubeX. Pinned exactly at 0.1.4."
+    },
+    {
+      "id": "slf4j",
+      "name": "SLF4J",
+      "group": "library",
+      "use": "the logging facade Ktor's OkHttp engine brings",
+      "url": "https://github.com/qos-ch/slf4j",
+      "licences": ["MIT"],
+      "pomLicences": ["MIT License", "https://opensource.org/license/mit"],
+      "copyright": ["Copyright (c) 2004-2023 QOS.ch"],
+      "version": "2.0.19",
+      "maven": ["org.slf4j:*"],
+      "shared": ["mit.txt"]
     },
     {
       "id": "ktor",
