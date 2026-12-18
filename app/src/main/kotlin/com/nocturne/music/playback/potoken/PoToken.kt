@@ -23,7 +23,7 @@ class PoTokenException(message: String) : Exception(message)
 /** Thrown when the system WebView is unusable; turns PoTokens off for the session. */
 class BadWebViewException(message: String) : Exception(message)
 
-private fun buildExceptionForJsError(error: String): Exception =
+internal fun buildExceptionForJsError(error: String): Exception =
     if (error.contains("SyntaxError")) BadWebViewException(error) else PoTokenException(error)
 
 /**
