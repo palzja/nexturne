@@ -50,10 +50,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
@@ -266,7 +264,6 @@ fun VinylStage(
                     .then(
                         if (durationMs > 0L) Modifier.semantics {
                             contentDescription = "Vinyl playback position"
-                            role = Role.ProgressBar
                             progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f)
                             if (onSeek != null) setProgress { value ->
                                 onSeek((value.coerceIn(0f, 1f) * durationMs).toLong())

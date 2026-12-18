@@ -180,20 +180,17 @@ private fun PlayerMenu(
     }, onDismiss = { offsetOpen = false })
     val layout by graph.prefs.state(NowPlayingPrefs.Layout)
     var layoutOpen by remember(item.mediaId) { mutableStateOf(false) }
+    val layoutLabels = mapOf(
+        NowPlayingLayout.DEFAULT to stringResource(R.string.look_icon_default),
+        NowPlayingLayout.VINYL to stringResource(R.string.look_icon_piringan),
+        NowPlayingLayout.POSTER to stringResource(R.string.poster_title),
+    )
     if (layoutOpen) NowPlayingLayoutDialog(
         current = layout,
         onPick = { graph.prefs.put(NowPlayingPrefs.Layout, it) },
         onDismiss = { layoutOpen = false },
         title = stringResource(R.string.menus_now_playing_layout),
-        labels = {
-            stringResource(
-                when (it) {
-                    NowPlayingLayout.DEFAULT -> R.string.look_icon_default
-                    NowPlayingLayout.VINYL -> R.string.look_icon_piringan
-                    NowPlayingLayout.POSTER -> R.string.poster_title
-                },
-            )
-        },
+        labels = { layoutLabels[it] ?: it.name },
     )
     val pins by graph.prefs.state(QualityUpgrade.PinnedOriginal)
 
