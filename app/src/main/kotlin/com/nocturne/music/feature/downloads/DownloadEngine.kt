@@ -49,7 +49,10 @@ import kotlin.coroutines.coroutineContext
 internal object DownloadEngine {
     private const val TAG = "NocturneDownloads"
     private const val PARALLEL = 3
-    private const val CHUNK = 8L * 1024 * 1024
+    // googlevideo throttles large contiguous range requests: the player reads in bounded 1 MiB ranges for the same
+    // reason (see RangedDataSource), and an 8 MiB download chunk came back HTTP 403 every time (refreshing the address
+    // never helped because the address was fine). Keep downloads in the same small ranges the working player uses.
+    private const val CHUNK = 1L * 1024 * 1024
     private const val MAX_ATTEMPTS = 6
     private const val MAX_REFRESHES = 4
 
