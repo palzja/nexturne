@@ -30,9 +30,10 @@ licensee {
     allowDependency("io.github.jaredmdobson", "concentus", "1.0.2") { because("BSD-3-Clause, LICENSE of lostromb/concentus (Opus codec licence)") }
     // InnerTubeX and QuackJS: both GPL-3.0 (the whole app is a GPL-3.0 fork — NOTICE.md and licenses/components.json credit
     // them with the full text). Their POMs carry the licence as a URL only (no SPDX id), so they would fail the permissive
-    // allow-list without this. quackjs resolves as the common artefact that innertubex-android pulls in.
+    // allow-list without this. innertubex-android pulls in both the common `quackjs` and the `quackjs-android` variant.
     allowDependency("com.github.MetrolistGroup.innertubex", "innertubex-android", "v0.13.2") { because("GPL-3.0, LICENSE of MetrolistGroup/innertubex at v0.13.2") }
     allowDependency("com.github.MetrolistGroup.quackjs", "quackjs", "0.1.4") { because("GPL-3.0, LICENSE of MetrolistGroup/quackjs at 0.1.4") }
+    allowDependency("com.github.MetrolistGroup.quackjs", "quackjs-android", "0.1.4") { because("GPL-3.0, LICENSE of MetrolistGroup/quackjs at 0.1.4") }
     // SLF4J (brought along by Ktor's OkHttp engine): MIT, but its POM names the licence by URL only.
     allowDependency("org.slf4j", "slf4j-api", "2.0.19") { because("MIT, LICENSE.md of qos.ch/slf4j at v2.0.19") }
     listOf("material-color-utilities", "material-color-utilities-android").forEach {
