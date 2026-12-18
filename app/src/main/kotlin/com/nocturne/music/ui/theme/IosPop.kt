@@ -74,12 +74,12 @@ object IosPop {
     val AlertBodyWidth = 320.dp
     val AlertRadius = 14.dp
     val AlertButton = 44.dp
-    val MenuWidth = 250.dp
-    val MenuRadius = 13.dp
+    val MenuWidth = 256.dp
+    val MenuRadius = 30.dp
     val MenuRow = 44.dp
 
     /** The thick separator between the sections of a menu. */
-    val SectionGap = 8.dp
+    val SectionGap = 17.dp
     val SheetRadius = 38.dp
     val ActionRadius = 13.dp
     val ActionRow = 57.dp

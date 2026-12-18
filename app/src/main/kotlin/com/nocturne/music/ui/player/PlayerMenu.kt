@@ -3,9 +3,7 @@ package com.nocturne.music.ui.player
 import android.content.Intent
 import android.media.audiofx.AudioEffect
 import android.os.SystemClock
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -49,7 +47,6 @@ import com.nocturne.music.ui.nav.Route
 import com.nocturne.music.ui.theme.Au
 import com.nocturne.music.ui.theme.AuActionSheet
 import com.nocturne.music.ui.theme.AuMenuItem
-import com.nocturne.music.ui.theme.AuMenuLabel
 import com.nocturne.music.ui.theme.AuMenuPalette
 import com.nocturne.music.ui.theme.AuPopupMenu
 import com.nocturne.music.ui.theme.MenuAnchor
@@ -200,7 +197,7 @@ private fun PlayerMenu(
 
         // Lagu
         MenuSectionBreak()
-        SectionRows(stringResource(R.string.pm_section_song), state.songRows) { entry ->
+        SectionRows(state.songRows) { entry ->
             when (entry) {
                 PlayerMenuEntry.ALBUM ->
                     AuMenuItem(stringResource(R.string.go_to_album), onClick = {
@@ -226,7 +223,7 @@ private fun PlayerMenu(
 
         // Suara
         MenuSectionBreak()
-        SectionRows(stringResource(R.string.pm_section_sound), state.soundRows) { entry ->
+        SectionRows(state.soundRows) { entry ->
             when (entry) {
                 PlayerMenuEntry.EQUALIZER ->
                     action("equalizer")?.let { a ->
@@ -278,17 +275,13 @@ private fun PlayerMenu(
 private fun menuIcon(entry: PlayerMenuEntry): ImageVector = IconFamily.get(PlayerMenuIcons.key(entry)) { CustomIcons.Blank }
 
 /**
- * A section: its grey title and its rows. The title and the first row are one child of the menu's stack, so no hairline
- * runs between a title and the row under it (as in an iOS menu); hairlines still run between the rows.
+ * A section's rows. No grey title is drawn: the sections are told apart by the menu's separators, as in the ReChord-style
+ * iOS panel this menu copies.
  */
 @Composable
-private fun SectionRows(title: String, entries: List<PlayerMenuEntry>, row: @Composable (PlayerMenuEntry) -> Unit) {
+private fun SectionRows(entries: List<PlayerMenuEntry>, row: @Composable (PlayerMenuEntry) -> Unit) {
     if (entries.isEmpty()) return
-    Column(Modifier.fillMaxWidth()) {
-        AuMenuLabel(title)
-        row(entries.first())
-    }
-    entries.drop(1).forEach { row(it) }
+    entries.forEach { row(it) }
 }
 
 /** A feature's action as a row: it closes the menu, then does what the action does (an own dialog, page or screen). */

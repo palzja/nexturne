@@ -3,7 +3,6 @@ package com.nocturne.music.ui.theme
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -345,7 +343,8 @@ private class StackLines {
 fun MenuStack(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val dark = Au.colors.dark
     val hairColor = IosPop.hairline(dark)
-    val thickColor = IosPop.thick(dark)
+    // A section break is the same hairline, inset from the panel's edges, with air either side (ReChord's iOS panel).
+    val thickColor = hairColor
     val lines = remember { StackLines() }
     Layout(
         content = content,
@@ -354,7 +353,8 @@ fun MenuStack(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
                 val hp = 1f
                 for (y in lines.hair) drawRect(hairColor, topLeft = Offset(0f, y.toFloat()), size = Size(size.width, hp))
                 val tp = IosPop.SectionGap.toPx()
-                for (y in lines.thick) drawRect(thickColor, topLeft = Offset(0f, y.toFloat()), size = Size(size.width, tp))
+                val inset = 18.dp.toPx()
+                for (y in lines.thick) drawRect(thickColor, topLeft = Offset(inset, y + tp / 2f), size = Size((size.width - inset * 2).coerceAtLeast(0f), hp))
                 drawContent()
             },
     ) { measurables, cons ->
@@ -453,17 +453,17 @@ fun AuMenuItem(
                 if (checked) Icon(AuIcons.Check, null, tint = ink, modifier = Modifier.size(18.dp))
             }
         }
+        if (icon != null || iconContent != null) {
+            Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
+                if (iconContent != null) iconContent() else Icon(icon!!, null, tint = ink, modifier = Modifier.size(21.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+        }
         Column(Modifier.weight(1f)) {
             Text(text, style = PopType.item().let { if (fontFamily != null) it.copy(fontFamily = fontFamily) else it }, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrEmpty()) Text(subtitle, style = PopType.itemSub(), color = c.muted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp))
         }
         trailing?.invoke(this)
-        if (icon != null || iconContent != null) {
-            Spacer(Modifier.width(12.dp))
-            Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-                if (iconContent != null) iconContent() else Icon(icon!!, null, tint = ink, modifier = Modifier.size(21.dp))
-            }
-        }
     }
 }
 
@@ -519,21 +519,11 @@ fun MenuDockRow(items: List<PaletteItem>, modifier: Modifier = Modifier) {
             ) {
                 Box(
                     Modifier
-                        .size(46.dp)
+                        .size(32.dp)
                         .pressScale(interactions, 0.9f, 0.84f)
-                        .then(
-                            if (t.active) {
-                                // on: a solid accent circle
-                                Modifier.background(c.accent, androidx.compose.foundation.shape.CircleShape)
-                            } else {
-                                // on the white card of light mode the glass alone would vanish: a faint ink base under it
-                                (if (c.dark) Modifier else Modifier.background(c.text.copy(alpha = 0.07f), androidx.compose.foundation.shape.CircleShape))
-                                    .controlGlass(androidx.compose.foundation.shape.CircleShape, c, glass = true, strong = true)
-                            },
-                        )
                         .popPress(interactions),
                     contentAlignment = Alignment.Center,
-                ) { Icon(t.icon, null, tint = if (t.active) c.onAccent else c.text, modifier = Modifier.size(21.dp)) }
+                ) { Icon(t.icon, null, tint = if (t.active) c.accent else c.text, modifier = Modifier.size(23.dp)) }
                 Spacer(Modifier.height(6.dp))
                 Text(t.label, style = PopType.tile().copy(fontSize = 11.sp, lineHeight = 13.sp), color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             }
