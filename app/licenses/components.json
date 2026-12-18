@@ -193,6 +193,58 @@
       "shared": ["apache-2.0.txt"]
     },
     {
+      "id": "kaml",
+      "name": "kaml",
+      "group": "library",
+      "use": "YAML parsing brought along by InnerTubeX",
+      "url": "https://github.com/charleskorn/kaml",
+      "licences": ["Apache-2.0"],
+      "maven": ["com.charleskorn.kaml:*"],
+      "shared": ["apache-2.0.txt"]
+    },
+    {
+      "id": "snakeyaml-engine-kmp",
+      "name": "SnakeYAML Engine (KMP)",
+      "group": "library",
+      "use": "YAML engine behind kaml, brought along by InnerTubeX",
+      "url": "https://github.com/krzemin/snakeyaml-engine-kmp",
+      "licences": ["Apache-2.0"],
+      "maven": ["it.krzeminski:*"],
+      "shared": ["apache-2.0.txt"]
+    },
+    {
+      "id": "urlencoder",
+      "name": "urlencoder",
+      "group": "library",
+      "use": "URL helpers brought along by InnerTubeX",
+      "url": "https://github.com/jgonzal/urlencoder",
+      "licences": ["Apache-2.0"],
+      "maven": ["net.thauvin.erik.urlencoder:*"],
+      "shared": ["apache-2.0.txt"]
+    },
+    {
+      "id": "kotlinx-datetime",
+      "name": "kotlinx-datetime",
+      "group": "library",
+      "use": "date and time handling brought along by InnerTubeX",
+      "url": "https://github.com/Kotlin/kotlinx-datetime",
+      "licences": ["Apache-2.0"],
+      "copyright": ["Copyright 2018-2024 JetBrains s.r.o."],
+      "maven": ["org.jetbrains.kotlinx:kotlinx-datetime*"],
+      "shared": ["apache-2.0.txt"]
+    },
+    {
+      "id": "kotlinx-io",
+      "name": "kotlinx-io",
+      "group": "library",
+      "use": "low-level byte handles brought along by Ktor and InnerTubeX",
+      "url": "https://github.com/Kotlin/kotlinx-io",
+      "licences": ["Apache-2.0"],
+      "copyright": ["Copyright 2013-2023 JetBrains s.r.o. and Kotlin Programming Language contributors"],
+      "maven": ["org.jetbrains.kotlinx:kotlinx-io-*"],
+      "shared": ["apache-2.0.txt"]
+    },
+    {
       "id": "coil",
       "name": "Coil",
       "group": "library",
