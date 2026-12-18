@@ -20,6 +20,7 @@ import com.nocturne.music.feature.library.chunked
 import com.nocturne.engine.model.AudioFormat
 import com.nocturne.music.feature.playback.PlaybackPrefs
 import com.nocturne.engine.model.Unplayable
+import com.nocturne.engine.net.BrowserAgents
 import com.nocturne.engine.stream.choose
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -421,7 +422,6 @@ internal object DownloadEngine {
         val dir = downloadsDir(context).apply { mkdirs() }
         val part = File(dir, "$id.part")
         var format: AudioFormat? = null
-        var agent = ""
         var attempts = 0
         var refreshes = 0
         var validationRetried = false
@@ -433,7 +433,6 @@ internal object DownloadEngine {
                     val s = graph.youtube.stream(id)
                     // "Kualitas unduhan" (playback_quality_download), Opus first
                     val f: AudioFormat = graph.streams.downloadFormat(s) ?: throw Unplayable(id, "no audio")
-                    agent = s.userAgent
                     // pin the partial file to one exact format
                     val same = row.itag == f.itag && f.contentLength != null && row.totalBytes == f.contentLength && part.exists()
                     if (!same) part.delete()
@@ -441,7 +440,7 @@ internal object DownloadEngine {
                     dao.upsert(row)
                     format = f
                 }
-                val total = transfer(graph, id, title, agent, format, part, row.totalBytes)
+                val total = transfer(graph, id, title, format, part, row.totalBytes)
                 if (total != row.totalBytes) {
                     row = row.copy(totalBytes = total)
                     dao.upsert(row)
@@ -488,8 +487,15 @@ internal object DownloadEngine {
         }
     }
 
-    /** Fetches the rest of the file into [part] in 8 MiB ranges. Returns the total length. */
-    private suspend fun transfer(graph: AppGraph, id: String, title: String, userAgent: String, format: AudioFormat, part: File, knownTotal: Long): Long {
+    /**
+     * Fetches the rest of the file into [part] in 1 MiB ranges. Returns the total length.
+     *
+     * The bytes are asked for under a real browser agent and with `Accept-Encoding: identity`, the same recipe ReChord's
+     * downloads use ([DesktopDownloadHttp]): some networks and Google edges refuse the Apple-client agents that minted
+     * the stream URL with HTTP 403 while a Chrome agent passes, and a raw (non-gzip) body keeps Content-Range and the
+     * byte offsets the file's own.
+     */
+    private suspend fun transfer(graph: AppGraph, id: String, title: String, format: AudioFormat, part: File, knownTotal: Long): Long {
         var total = knownTotal
         var offset = if (part.exists()) part.length() else 0L
         if (total > 0 && offset > total) {
@@ -502,7 +508,8 @@ internal object DownloadEngine {
             val end = if (total > 0) minOf(offset + CHUNK, total) - 1 else offset + CHUNK - 1
             val request =
                 Request.Builder().url(format.url)
-                    .apply { if (userAgent.isNotEmpty()) header("User-Agent", userAgent) }
+                    .header("User-Agent", BrowserAgents.chrome140)
+                    .header("Accept-Encoding", "identity")
                     .header("Range", "bytes=$offset-$end").get().build()
             var got = 0L
             http(graph).newCall(request).execute().use { response ->

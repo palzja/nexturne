@@ -8,6 +8,7 @@ import com.nocturne.engine.model.AudioFormat
 import com.nocturne.engine.model.StreamSet
 import com.nocturne.engine.model.Unplayable
 import com.nocturne.engine.model.VideoFormat
+import com.nocturne.engine.net.BrowserAgents
 import com.nocturne.engine.net.ClientProfile
 import com.nocturne.engine.net.Clients
 import com.nocturne.engine.net.InnerTube
@@ -49,7 +50,7 @@ class StreamResolver(
                 continue
             }
             if (!verify) return set
-            val ok = set.formats.filter { answers(it.url, profile.userAgent) }
+            val ok = set.formats.filter { answers(it.url) }
             if (ok.isNotEmpty()) return set.copy(formats = ok)
             reasons += "${profile.clientName}: URLs refused"
         }
@@ -69,9 +70,19 @@ class StreamResolver(
         return parsePlayer(root, videoId, profile.clientName, profile.userAgent)
     }
 
-    private suspend fun answers(url: String, userAgent: String): Boolean =
+    /**
+     * Asks a stream address for bytes under the desktop Chrome agent, like a real browser (ReChord's downloads dress
+     * the same way): some networks and Google edges refuse the Apple-client agents' byte requests while any browser
+     * agent sails through. The identity making the byte request never needs to be the one that minted the URL.
+     */
+    private suspend fun answers(url: String): Boolean =
         withContext(Dispatchers.IO) {
-            val req = Request.Builder().url("$url&range=0-1023").header("User-Agent", userAgent).get().build()
+            val req =
+                Request.Builder().url("$url&range=0-1023")
+                    .header("User-Agent", BrowserAgents.chrome140)
+                    .header("Accept-Encoding", "identity")
+                    .get()
+                    .build()
             runCatching { innerTube.http.newCall(req).execute().use { it.code == 200 || it.code == 206 } }.getOrDefault(false)
         }
 }

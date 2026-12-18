@@ -14,6 +14,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.nocturne.music.AppGraph
 import com.nocturne.music.feature.downloads.SongCache
 import com.nocturne.music.feature.sound.SoundEngine
+import com.nocturne.engine.net.BrowserAgents
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
 
@@ -62,10 +63,17 @@ object SongSources {
     private fun withEntry(app: Context, spec: DataSpec, id: String, entry: StreamUrlCache.Entry): DataSpec {
         val key = SongCache.keyOf(id)
         if (SongCache.active) keepFormat(app, key, entry.format.itag)
+        // the bytes are fetched under a real browser agent (ReChord's recipe): some networks refuse the Apple-client
+        // agents that minted the URL while a Chrome agent passes
         return spec.buildUpon()
             .setUri(entry.format.url.toUri())
             .setKey(key)
-            .setHttpRequestHeaders(spec.httpRequestHeaders + if (entry.userAgent.isEmpty()) emptyMap() else mapOf("User-Agent" to entry.userAgent))
+            .setHttpRequestHeaders(
+                spec.httpRequestHeaders + mapOf(
+                    "User-Agent" to BrowserAgents.chrome140,
+                    "Accept-Encoding" to "identity",
+                ),
+            )
             .build()
     }
 

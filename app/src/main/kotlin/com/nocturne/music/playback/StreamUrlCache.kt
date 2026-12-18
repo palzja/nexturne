@@ -12,6 +12,7 @@ import com.nocturne.engine.model.SearchFilter
 import com.nocturne.engine.model.StreamSet
 import com.nocturne.engine.model.Track
 import com.nocturne.engine.model.Unplayable
+import com.nocturne.engine.net.BrowserAgents
 import com.nocturne.engine.net.Clients
 import com.nocturne.engine.stream.StreamResolver
 import kotlinx.coroutines.CoroutineScope
@@ -184,7 +185,7 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
                 tried += set.clientName
                 null
             } ?: continue
-            if (!endByteAnswers(format, set.userAgent)) {
+            if (!endByteAnswers(format)) {
                 excluded[set.clientName] = System.currentTimeMillis() + 5 * 60_000
                 tried += set.clientName
                 lastReason = "${set.clientName}: last byte refused"
@@ -246,11 +247,17 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
     fun downloadFormat(set: StreamSet): AudioFormat? = QualityPick.pick(set.formats, prefs.now(PlaybackPrefs.QualityDownload))
 
     /** Asks for the last byte of a file over about 1.1 MB (3 s connect/read, 4 s total). */
-    private suspend fun endByteAnswers(format: AudioFormat, userAgent: String): Boolean {
+    private suspend fun endByteAnswers(format: AudioFormat): Boolean {
         val len = format.contentLength ?: return true
         if (len < 1_100_000) return true
         return withContext(Dispatchers.IO) {
-            val req = Request.Builder().url(format.url).header("User-Agent", userAgent).header("Range", "bytes=${len - 1}-${len - 1}").get().build()
+            // a real browser agent, as the byte fetch also wears (ReChord's download recipe): the Apple clients'
+            // agents are refused on some networks while a Chrome agent passes
+            val req =
+                Request.Builder().url(format.url)
+                    .header("User-Agent", BrowserAgents.chrome140)
+                    .header("Accept-Encoding", "identity")
+                    .header("Range", "bytes=${len - 1}-${len - 1}").get().build()
             try {
                 probeClient.newCall(req).execute().use { it.code == 206 || it.code == 200 }
             } catch (e: IOException) {
@@ -294,7 +301,7 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
         for (c in candidates.take(3)) {
             val set = withTimeoutOrNull(25_000) { runCatching { StreamResolver(youtube.innerTube).resolve(c.videoId) }.getOrNull() } ?: continue
             val format = choose(set) ?: continue
-            if (!endByteAnswers(format, set.userAgent)) continue
+            if (!endByteAnswers(format)) continue
             return store(videoId, set, format, c.videoId)
         }
         return null
