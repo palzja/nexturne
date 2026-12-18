@@ -2,7 +2,8 @@
   "about": "Every third-party component in the APK and what its licence asks for. The build (task generate<Variant>Notices in app/build.gradle.kts) turns this file and the texts in licenses/texts into the APK's one notices file, assets/licenses/NOTICES.txt, and fails when a library, font, image, raw file or asset of the APK has no entry here. Background and sources: docs/LICENCES-AUDIT.md.",
   "sharedTexts": {
     "apache-2.0.txt": "Apache License 2.0",
-    "mpl-2.0.txt": "Mozilla Public License 2.0"
+    "mpl-2.0.txt": "Mozilla Public License 2.0",
+    "gpl-3.0.txt": "GNU General Public License 3.0"
   },
   "components": [
     {
@@ -139,6 +140,42 @@
       "url": "https://github.com/square/okio",
       "licences": ["Apache-2.0"],
       "maven": ["com.squareup.okio:*"],
+      "shared": ["apache-2.0.txt"]
+    },
+    {
+      "id": "innertubex",
+      "name": "InnerTubeX",
+      "group": "library",
+      "use": "YouTube stream resolution: the client catalogue, the player-cipher tiers and the PoToken contracts that mint playable and downloadable addresses (the same mint ReChord uses)",
+      "url": "https://github.com/MetrolistGroup/innertubex",
+      "licences": ["GPL-3.0", "GPL-3.0-only"],
+      "pomLicences": ["GNU General Public License, version 3"],
+      "version": "v0.13.2",
+      "maven": ["com.github.MetrolistGroup.innertubex:*"],
+      "shared": ["gpl-3.0.txt"],
+      "note": "GPL-3.0, as the whole app is a GPL-3.0 fork. Pinned exactly at v0.13.2; see the NOTICE under \"Tentang > Lisensi sumber terbuka\"."
+    },
+    {
+      "id": "quackjs",
+      "name": "QuackJS",
+      "group": "library",
+      "use": "the Kotlin-only YouTube player signature deciphering and n transforms that InnerTubeX runs",
+      "url": "https://github.com/MetrolistGroup/quackjs",
+      "licences": ["GPL-3.0", "GPL-3.0-only"],
+      "pomLicences": ["GNU General Public License, version 3 only"],
+      "version": "0.1.4",
+      "maven": ["com.github.MetrolistGroup.quackjs:*"],
+      "shared": ["gpl-3.0.txt"],
+      "note": "GPL-3.0, brought along by InnerTubeX. Pinned exactly at 0.1.4."
+    },
+    {
+      "id": "ktor",
+      "name": "Ktor client",
+      "group": "library",
+      "use": "InnerTubeX's HTTP layer, running on the app's OkHttpClient",
+      "url": "https://github.com/ktorio/ktor",
+      "licences": ["Apache-2.0"],
+      "maven": ["io.ktor:*"],
       "shared": ["apache-2.0.txt"]
     },
     {

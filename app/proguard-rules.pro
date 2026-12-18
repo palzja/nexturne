@@ -4,6 +4,17 @@
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
 
+# InnerTubeX + QuackJS (stream resolution, cipher solver): the library is kept whole so R8 cannot strip the
+# reflection-heavy player-cipher and serialization paths.
+-keep class com.metrolist.innertubex.** { *; }
+-dontwarn com.metrolist.innertubex.**
+-keep class com.metrolist.quackjs.** { *; }
+-dontwarn com.metrolist.quackjs.**
+
+# The PoToken WebView's JavaScript bridge is called by name from the page; Android's default rules cover
+# @JavascriptInterface, but keep it explicit so obfuscation can never orphan a mint request.
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+
 # ONNX Runtime (poster cut-out) is called from native code by class and method name.
 -keep class ai.onnxruntime.** { *; }
 -dontwarn ai.onnxruntime.**

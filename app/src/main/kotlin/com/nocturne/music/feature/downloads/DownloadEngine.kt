@@ -430,7 +430,8 @@ internal object DownloadEngine {
             awaitNetwork(context)
             try {
                 if (format == null) {
-                    val s = graph.youtube.stream(id)
+                    // InnerTubeX (web-client + PoToken) first — the Apple clients are refused on some networks
+                    val s = graph.streams.resolveForDownload(id)
                     // "Kualitas unduhan" (playback_quality_download), Opus first
                     val f: AudioFormat = graph.streams.downloadFormat(s) ?: throw Unplayable(id, "no audio")
                     // pin the partial file to one exact format
@@ -510,6 +511,7 @@ internal object DownloadEngine {
                 Request.Builder().url(format.url)
                     .header("User-Agent", BrowserAgents.chrome140)
                     .header("Accept-Encoding", "identity")
+                    .apply { format.headers.forEach { (k, v) -> header(k, v) } }
                     .header("Range", "bytes=$offset-$end").get().build()
             var got = 0L
             http(graph).newCall(request).execute().use { response ->

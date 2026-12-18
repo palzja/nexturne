@@ -99,6 +99,8 @@ internal class SongLoadErrorPolicy(private val streams: StreamUrlCache) : Defaul
         val e = info.exception
         val code = (e as? HttpDataSource.InvalidResponseCodeException)?.responseCode
         if (code != null && code in REFUSED) {
+            // the mint that made this address should bench its client for the track and refresh its cipher
+            InnerTubeXStreams.onRefused(info.loadEventInfo.dataSpec.uri.toString())
             info.loadEventInfo.dataSpec.uri.lastPathSegment?.let { streams.forget(it, excludeClient = true) }
             return 800
         }

@@ -28,6 +28,10 @@ licensee {
     // Concentus (pure-Java Opus decoder of the engine's chord analysis): its POM names its licence only "LICENSE"; that file
     // (lostromb/concentus, the Opus codec licence) is BSD-3-Clause. licenses/components.json lists it with that licence.
     allowDependency("io.github.jaredmdobson", "concentus", "1.0.2") { because("BSD-3-Clause, LICENSE of lostromb/concentus (Opus codec licence)") }
+    // InnerTubeX and QuackJS: both GPL-3.0 (the whole app is a GPL-3.0 fork — NOTICE.md and licenses/components.json credit
+    // them with the full text). Their POMs carry no SPDX id, so they would fail the permissive allow-list without this.
+    allowDependency("com.github.MetrolistGroup.innertubex", "innertubex-android", "v0.13.2") { because("GPL-3.0, LICENSE of MetrolistGroup/innertubex at v0.13.2") }
+    allowDependency("com.github.MetrolistGroup.quackjs", "quackjs-android", "0.1.4") { because("GPL-3.0, LICENSE of MetrolistGroup/quackjs at 0.1.4") }
     listOf("material-color-utilities", "material-color-utilities-android").forEach {
         allowDependency("com.materialkolor", it, "5.0.1") { because("Apache-2.0 (Google's Material Color Utilities), MaterialKolor README at tag 5.0.1") }
     }
@@ -295,6 +299,14 @@ android {
 
 dependencies {
     implementation(project(":engine"))
+
+    // InnerTubeX (GPL-3.0): YouTube stream resolution with player-cipher + PoToken for the web clients, the same mint
+    // ReChord uses. Ktor client (Apache-2.0) is its networking layer; it reuses the app's OkHttpClient.
+    implementation("com.github.MetrolistGroup.innertubex:innertubex-android:v0.13.2")
+    implementation("io.ktor:ktor-client-core:3.6.0")
+    implementation("io.ktor:ktor-client-okhttp:3.6.0")
+    implementation("io.ktor:ktor-client-content-negotiation:3.6.0")
+    implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.0")
 
     implementation("androidx.core:core-ktx:1.18.0")
     implementation("androidx.activity:activity-compose:1.13.0")

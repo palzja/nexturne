@@ -64,15 +64,16 @@ object SongSources {
         val key = SongCache.keyOf(id)
         if (SongCache.active) keepFormat(app, key, entry.format.itag)
         // the bytes are fetched under a real browser agent (ReChord's recipe): some networks refuse the Apple-client
-        // agents that minted the URL while a Chrome agent passes
+        // agents that minted the URL while a Chrome agent passes; InnerTubeX-minted addresses may bind extra headers
         return spec.buildUpon()
             .setUri(entry.format.url.toUri())
             .setKey(key)
             .setHttpRequestHeaders(
-                spec.httpRequestHeaders + mapOf(
-                    "User-Agent" to BrowserAgents.chrome140,
-                    "Accept-Encoding" to "identity",
-                ),
+                spec.httpRequestHeaders +
+                    mapOf(
+                        "User-Agent" to BrowserAgents.chrome140,
+                        "Accept-Encoding" to "identity",
+                    ) + entry.format.headers,
             )
             .build()
     }

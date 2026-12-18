@@ -163,6 +163,12 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
         val tried = HashSet<String>()
         var lastReason = "no client gave audio"
         var ageRestricted = false
+        // the web-client mint first: on the networks that refuse the Apple clients (403) it is the reliable address
+        InnerTubeXStreams.resolve(videoId)?.let { set ->
+            val format = choose(set)
+            if (format != null && endByteAnswers(format)) return store(videoId, set, format, null)
+            format?.let { InnerTubeXStreams.onRefused(it.url) }
+        }
         // first pass: clients not excluded; then everything left
         for (round in 0..1) {
             val now = System.currentTimeMillis()
@@ -257,6 +263,7 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
                 Request.Builder().url(format.url)
                     .header("User-Agent", BrowserAgents.chrome140)
                     .header("Accept-Encoding", "identity")
+                    .apply { format.headers.forEach { (k, v) -> header(k, v) } }
                     .header("Range", "bytes=${len - 1}-${len - 1}").get().build()
             try {
                 probeClient.newCall(req).execute().use { it.code == 206 || it.code == 200 }
@@ -299,13 +306,23 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
                 artistsLower.any { hay.contains(it) }
             }.sortedWith(compareBy<Track>({ abs((it.durationSec ?: 0) - duration) }, { if (it.isVideo) 1 else 0 }))
         for (c in candidates.take(3)) {
-            val set = withTimeoutOrNull(25_000) { runCatching { StreamResolver(youtube.innerTube).resolve(c.videoId) }.getOrNull() } ?: continue
+            val set = withTimeoutOrNull(25_000) { bestSet(c.videoId) } ?: continue
             val format = choose(set) ?: continue
             if (!endByteAnswers(format)) continue
             return store(videoId, set, format, c.videoId)
         }
         return null
     }
+
+    /** A fresh set for a song: InnerTubeX (web client + PoToken) first, the engine's clients as the fallback. */
+    private suspend fun bestSet(videoId: String): StreamSet? {
+        InnerTubeXStreams.resolve(videoId)?.let { return it }
+        return runCatching { StreamResolver(youtube.innerTube).resolve(videoId) }.getOrNull()
+    }
+
+    /** A fresh address for a download ([AudioFormat] picked by the caller): InnerTubeX first, engine clients as fallback. */
+    suspend fun resolveForDownload(videoId: String): StreamSet =
+        InnerTubeXStreams.resolve(videoId) ?: youtube.stream(videoId)
 
     private fun looksAgeRestricted(reason: String): Boolean {
         val r = reason.lowercase()

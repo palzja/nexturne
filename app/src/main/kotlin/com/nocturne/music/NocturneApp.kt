@@ -12,6 +12,7 @@ import com.nocturne.music.core.db.NocturneDatabase
 import com.nocturne.music.core.feature.Features
 import com.nocturne.music.core.settings.Prefs
 import com.nocturne.music.playback.StreamUrlCache
+import com.nocturne.music.playback.InnerTubeXStreams
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -95,6 +96,11 @@ class AppGraph(context: Context) {
         )
 
     val streams = StreamUrlCache(youtube, http, prefs) { db }
+
+    init {
+        // the InnerTubeX (web-client + PoToken) resolver: asks itself in every resolve stream, engine's clients fall back
+        InnerTubeXStreams.init(app, http) { youtube.innerTube }
+    }
 }
 
 private class PrefsVisitorStore(private val prefs: SharedPreferences) : VisitorStore {

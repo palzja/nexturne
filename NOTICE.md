@@ -14,6 +14,11 @@ The app uses the open-source components below; each keeps its own licence.
 | Auvalys (https://auvalys.id) | GPL-3.0 | the whole application: this fork renames its package, resources and text but keeps its code |
 | Metrolist (https://github.com/MetrolistGroup/Metrolist) | GPL-3.0 | some translations and constant values that came into Auvalys through the old Auralys app |
 | SongRec (https://github.com/marin-m/SongRec) | GPL-3.0 | the audio fingerprint method used by music recognition |
+| InnerTubeX (https://github.com/MetrolistGroup/innertubex) | GPL-3.0 | the YouTube stream resolution engine (client catalogue, player-cipher tiers, PoToken contracts) that mints the playable and downloadable addresses |
+| QuackJS (https://github.com/MetrolistGroup/quackjs) | GPL-3.0 | the Kotlin-only YouTube player signature deciphering and n transforms that InnerTubeX runs |
+
+The port of the PoToken (BotGuard) minter and of the InnerTubeX wiring is adapted from **BitChord / ReChord**
+(https://github.com/kushagrasinghx/BitChord), GPL-3.0, keeping this file and `LICENSE` intact.
 
 **Where the notices live.** `app/licenses/components.json` lists every third-party component of the APK, and
 `app/licenses/texts/` holds the licence texts, copyright lines and NOTICE files exactly as the projects ship them. On every
@@ -39,6 +44,7 @@ declares. In the app the notices are under Tentang > Lisensi sumber terbuka.
 | Backdrop and Shapes (Kyant0, io.github.kyant0) | Apache 2.0 | Liquid Glass blur and lens, smooth shapes |
 | MaterialKolor (com.materialkolor:material-kolor 5.0.1), Copyright (c) 2025 Jordon de Hoog | MIT | the Material scheme of a picked colour ("Kustom") and the scoring of the cover colour's swatches |
 | Material Color Utilities, Kotlin port inside MaterialKolor (com.materialkolor:material-color-utilities 5.0.1), Copyright 2021 Google LLC | **Apache 2.0** (its POM says MIT; MaterialKolor's README at tag 5.0.1 says Apache 2.0) | MaterialKolor's colour engine |
+| Ktor client (io.ktor:*) | Apache 2.0 | InnerTubeX's HTTP layer, running on the app's OkHttpClient |
 | Colormath, Poko annotations, JetBrains Compose Multiplatform (Android parts) | MIT (Colormath), Apache 2.0 (the others) | brought along by MaterialKolor |
 | Kuromoji (Atilika) | Apache 2.0 (with NOTICE) | Japanese readings for lyrics romanization |
 | IPADIC dictionary (mecab-ipadic-2.7.0-20070801, inside kuromoji-ipadic), Copyright 2000-2003 NAIST | IPADIC licence (permissive; copyright line and paragraphs must be kept) | dictionary of the romanization |

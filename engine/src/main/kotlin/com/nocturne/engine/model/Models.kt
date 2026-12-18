@@ -270,6 +270,12 @@ data class AudioFormat(
     val channels: Int?,
     /** "AUDIO_QUALITY_MEDIUM" and similar. */
     val quality: String?,
+    /**
+     * Extra headers a media fetch of [url] must carry (frozen by the mint, timestamps and all). InnerTubeX-minted
+     * addresses (from the web clients) sometimes bind their bytes to these; the fetch must dress exactly as the mint.
+     * Empty for the plain engine-clients' addresses, which need none beyond the usual user agent.
+     */
+    val headers: Map<String, String> = emptyMap(),
 ) {
     val isOpus: Boolean get() = mimeType.contains("opus")
     val container: String get() = mimeType.substringBefore(';').substringAfter('/')
