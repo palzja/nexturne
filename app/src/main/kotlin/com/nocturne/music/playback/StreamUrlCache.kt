@@ -16,9 +16,11 @@ import com.nocturne.engine.net.BrowserAgents
 import com.nocturne.engine.net.Clients
 import com.nocturne.engine.stream.StreamResolver
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
@@ -109,17 +111,26 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
             }
         }
         if (lookup == null) {
+            lateinit var fresh: Lookup
             val job =
-                scope.async {
+                scope.async(start = CoroutineStart.LAZY) {
                     try {
-                        withTimeout(90_000) { lookup(videoId) }
+                        withTimeout(90_000) { lookup(videoId) { lookups[videoId] === fresh } }
                     } catch (e: TimeoutCancellationException) {
                         throw NoStreamException(videoId, "the lookup took longer than 90 s", false)
                     }
                 }
-            val fresh = Lookup(job, now)
+            fresh = Lookup(job, now)
             job.invokeOnCompletion { fresh.finishedAt = System.currentTimeMillis() }
-            lookup = lookups.putIfAbsent(videoId, fresh) ?: fresh
+            lookup = synchronized(lookups) {
+                val existing = lookups.putIfAbsent(videoId, fresh)
+                if (existing == null) {
+                    job.start()
+                    fresh
+                } else {
+                    existing
+                }
+            }
             if (lookup !== fresh) job.cancel()
         }
         val l = lookup
@@ -133,10 +144,13 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
         return result ?: throw SlowStreamException(videoId)
     }
 
-    /** Drops an address the server refused, so the next try asks YouTube again; [client] is left out for 5 min. */
+    /** Drops the address and cancels its active lookup, so the next try resolves again; [client] is left out for 5 min. */
     fun forget(videoId: String, excludeClient: Boolean = false) {
-        val e = synchronized(entries) { entries.remove(videoId) }
-        lookups[videoId]?.let { if (!it.job.isActive) lookups.remove(videoId) }
+        val (e, lookup) = synchronized(lookups) {
+            val removedEntry = synchronized(entries) { entries.remove(videoId) }
+            removedEntry to lookups.remove(videoId)
+        }
+        lookup?.job?.cancel()
         if (excludeClient && e != null) {
             excluded[e.client] = System.currentTimeMillis() + 5 * 60_000
         }
@@ -147,26 +161,33 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
      * address, so its next byte ranges stay in the same format; it changes with the next song.
      */
     fun forgetAll(keep: String? = null) {
-        synchronized(entries) { entries.keys.removeIf { it != keep } }
-        lookups.entries.removeIf { it.key != keep && !it.value.job.isActive }
+        val cancelled = synchronized(lookups) {
+            synchronized(entries) { entries.keys.removeIf { it != keep } }
+            lookups.entries.filter { it.key != keep }.mapNotNull { (id, lookup) ->
+                if (lookups.remove(id, lookup)) lookup.job else null
+            }
+        }
+        cancelled.forEach { it.cancel() }
     }
 
     /** Cancels lookups for songs that are neither current nor next. */
     fun retainOnly(ids: Set<String>) {
-        for ((id, l) in lookups) if (id !in ids && l.job.isActive) {
-            l.job.cancel()
-            lookups.remove(id, l)
+        val cancelled = synchronized(lookups) {
+            lookups.entries.filter { it.key !in ids && it.value.job.isActive }.mapNotNull { (id, lookup) ->
+                if (lookups.remove(id, lookup)) lookup.job else null
+            }
         }
+        cancelled.forEach { it.cancel() }
     }
-    private suspend fun lookup(videoId: String): Entry {
+    private suspend fun lookup(videoId: String, stillCurrent: () -> Boolean): Entry {
         val all = Clients.PLAYBACK_ORDER
         val tried = HashSet<String>()
         var lastReason = "no client gave audio"
         var ageRestricted = false
         // the web-client mint first: on the networks that refuse the Apple clients (403) it is the reliable address
         InnerTubeXStreams.resolve(videoId)?.let { set ->
-            val format = choose(set)
-            if (format != null && endByteAnswers(format)) return store(videoId, set, format, null)
+            val format = choose(set, videoId)
+            if (format != null && endByteAnswers(format)) return store(videoId, set, format, null, stillCurrent)
             format?.let { InnerTubeXStreams.onRefused(it.url) }
         }
         // first pass: clients not excluded; then everything left
@@ -187,7 +208,7 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
                     tried += order.map { it.clientName }
                     continue
                 }
-            val format = choose(set) ?: run {
+            val format = choose(set, videoId) ?: run {
                 tried += set.clientName
                 null
             } ?: continue
@@ -197,25 +218,29 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
                 lastReason = "${set.clientName}: last byte refused"
                 continue
             }
-            return store(videoId, set, format, null)
+            return store(videoId, set, format, null, stillCurrent)
         }
-        alternative(videoId)?.let { return it }
+        alternative(videoId, stillCurrent)?.let { return it }
         throw NoStreamException(videoId, lastReason, ageRestricted)
     }
 
-    private fun store(videoId: String, set: StreamSet, format: AudioFormat, alternativeId: String?): Entry {
+    private fun store(videoId: String, set: StreamSet, format: AudioFormat, alternativeId: String?, stillCurrent: () -> Boolean): Entry {
         val expires = set.expiresAt?.times(1000) ?: (System.currentTimeMillis() + 5 * 60_000)
         val entry = Entry(format, set.userAgent, expires, set.loudnessDb, set.clientName, alternativeId)
-        synchronized(entries) { entries[videoId] = entry }
+        val best = QualityPick.pick(set.formats, StreamQuality.HIGH)?.itag?.let { it == format.itag }
+        synchronized(lookups) {
+            if (!stillCurrent()) throw CancellationException("stream lookup for $videoId was invalidated")
+            synchronized(entries) { entries[videoId] = entry }
+            // Keep metadata atomic with cache insertion, so forget cannot be followed by stale stream details.
+            PlaybackHub.streamInfoMap[videoId] =
+                StreamInfo(
+                    format.itag, format.mimeType, format.bitrate, format.sampleRate, format.contentLength, set.clientName, set.loudnessDb, alternativeId,
+                    setting = settingInForce(), best = best,
+                )
+            PlaybackHub.streamInfoVersion.value++
+        }
         SoundEngine.rememberLoudness(videoId, set.loudnessDb)
         // the quality sheet: which setting chose this stream and whether it is the best one the song has here
-        val best = QualityPick.pick(set.formats, StreamQuality.HIGH)?.itag?.let { it == format.itag }
-        PlaybackHub.streamInfoMap[videoId] =
-            StreamInfo(
-                format.itag, format.mimeType, format.bitrate, format.sampleRate, format.contentLength, set.clientName, set.loudnessDb, alternativeId,
-                setting = settingInForce(), best = best,
-            )
-        PlaybackHub.streamInfoVersion.value++
         scope.launch {
             runCatching {
                 db().formats().upsert(
@@ -246,8 +271,15 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
             NetworkWatch.metered,
         )
 
-    /** Picks the format for the quality of the current network: Opus first, then bitrate. */
-    private fun choose(set: StreamSet): AudioFormat? = QualityPick.pick(set.formats, effectiveQuality())
+    /**
+     * Picks the format for the quality of the current network: Opus first, then bitrate. A song the
+     * listener upgraded ([QualityUpgrade.Upgraded]) always takes the best stream.
+     */
+    private fun choose(set: StreamSet, videoId: String): AudioFormat? {
+        val configured = effectiveQuality()
+        val requested = if (videoId in prefs.now(QualityUpgrade.Upgraded) || configured == StreamQuality.HIGH) StreamQuality.HIGH else configured
+        return QualityPick.pick(set.formats, requested)
+    }
 
     /** The format a download uses: "Kualitas unduhan" ([PlaybackPrefs.QualityDownload]); data saver never lowers it. */
     fun downloadFormat(set: StreamSet): AudioFormat? = QualityPick.pick(set.formats, prefs.now(PlaybackPrefs.QualityDownload))
@@ -279,7 +311,9 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
      * contains the song title as whole words, with an artist name in the uploader or title, length within max(3 s, 2 %),
      * and no version words the original does not have. Closest length wins; audio tracks win ties.
      */
-    private suspend fun alternative(videoId: String): Entry? {
+    private suspend fun alternative(videoId: String, stillCurrent: () -> Boolean): Entry? {
+        // pinned to YouTube's own upload: never substitute another copy
+        if (videoId in prefs.now(QualityUpgrade.PinnedOriginal)) return null
         val m = meta[videoId] ?: return null
         val duration = m.durationSec ?: return null
         val title = cleanTitle(m.title)
@@ -307,9 +341,9 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
             }.sortedWith(compareBy<Track>({ abs((it.durationSec ?: 0) - duration) }, { if (it.isVideo) 1 else 0 }))
         for (c in candidates.take(3)) {
             val set = withTimeoutOrNull(25_000) { bestSet(c.videoId) } ?: continue
-            val format = choose(set) ?: continue
+            val format = choose(set, videoId) ?: continue
             if (!endByteAnswers(format)) continue
-            return store(videoId, set, format, c.videoId)
+            return store(videoId, set, format, c.videoId, stillCurrent)
         }
         return null
     }

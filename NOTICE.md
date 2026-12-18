@@ -20,6 +20,9 @@ The app uses the open-source components below; each keeps its own licence.
 The port of the PoToken (BotGuard) minter and of the InnerTubeX wiring is adapted from **BitChord / ReChord**
 (https://github.com/kushagrasinghx/BitChord), GPL-3.0, keeping this file and `LICENSE` intact.
 
+The Vinyl and Poster Now Playing artwork stages are adapted from **ReChord**'s `VinylRecord.kt` and
+`AlternateNowPlaying.kt` (GPL-3.0); the original project attribution and this repository's `LICENSE` remain in force.
+
 **Where the notices live.** `app/licenses/components.json` lists every third-party component of the APK, and
 `app/licenses/texts/` holds the licence texts, copyright lines and NOTICE files exactly as the projects ship them. On every
 build the task `generate<Variant>Notices` (in `app/build.gradle.kts`) writes the APK's one notices file,

@@ -12,6 +12,12 @@ interface AccountBridge {
 
     suspend fun setLiked(videoId: String, liked: Boolean)
 
+    /**
+     * Rates [videoId]: true = like, false = dislike, null = clear the rating. Features that only need the like mirror
+     * keep using [setLiked]; this is for the player's dislike row. Default does nothing.
+     */
+    suspend fun setRating(videoId: String, rating: Boolean?) {}
+
     /** Saves or removes an album or playlist in the YouTube library. */
     suspend fun setSaved(browseIdOrPlaylistId: String, saved: Boolean)
 

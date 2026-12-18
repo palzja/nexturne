@@ -147,13 +147,14 @@ private class LibraryDataSource(
                             device.createDataSource()
                         }
                         else -> {
+                            val forceStream = id in graph.prefs.now(com.nocturne.music.playback.QualityUpgrade.Upgraded)
                             val done = DownloadEngine.doneFile(id)
                             val file = done?.let { File(it.path) }
-                            if (done != null && file != null && file.exists() && file.length() == done.size && done.size > 0) {
+                            if (!forceStream && done != null && file != null && file.exists() && file.length() == done.size && done.size > 0) {
                                 spec = dataSpec.withUri(Uri.fromFile(file))
                                 device.createDataSource()
                             } else {
-                                if (done != null) DownloadEngine.onDamaged(context, id)
+                                if (!forceStream && done != null) DownloadEngine.onDamaged(context, id)
                                 upstream.createDataSource()
                             }
                         }

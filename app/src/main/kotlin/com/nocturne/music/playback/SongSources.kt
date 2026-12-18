@@ -50,7 +50,8 @@ object SongSources {
         }
         graph.streams.peek(id)?.let { return withEntry(app, spec, id, it) }
         val wantedKey = SongCache.keyOf(id)
-        if (SongCache.active) {
+        val forceQuality = id in graph.prefs.now(QualityUpgrade.Upgraded)
+        if (SongCache.active && !forceQuality) {
             // a completely cached song needs no address at all (also offline)
             if (SongCache.fullyCached(id) != null) return spec.buildUpon().setUri(cachedUri(id)).setKey(wantedKey).build()
             // offline: play what is cached; the gap after it fails like any network error and is retried

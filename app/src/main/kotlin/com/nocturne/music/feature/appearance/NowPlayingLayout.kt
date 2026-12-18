@@ -1,0 +1,38 @@
+package com.nocturne.music.feature.appearance
+
+import androidx.compose.runtime.Composable
+import com.nocturne.music.core.settings.Pref
+import com.nocturne.music.ui.settings.AuAlert
+import com.nocturne.music.ui.settings.DialogAction
+
+/** How the full player shows a playing song: the plain player, the vinyl record or the poster card. */
+enum class NowPlayingLayout { DEFAULT, VINYL, POSTER }
+
+/** The Now Playing layout setting. The key is permanent. */
+object NowPlayingPrefs {
+    val Layout = Pref.enum("look_now_playing_layout", NowPlayingLayout.DEFAULT)
+}
+
+/**
+ * The Now Playing layout picker: one row per layout, the current one marked with a check.
+ * [labels] localizes the rows (the caller passes string resources); [title] null = no title.
+ */
+@Composable
+fun NowPlayingLayoutDialog(
+    current: NowPlayingLayout,
+    onPick: (NowPlayingLayout) -> Unit,
+    onDismiss: () -> Unit,
+    title: String? = null,
+    labels: (NowPlayingLayout) -> String = { it.name },
+    // only the layouts the player can really show: Poster joins when its screen is ported
+    options: List<NowPlayingLayout> = NowPlayingLayout.entries,
+) {
+    AuAlert(
+        title,
+        null,
+        options.map { layout ->
+            DialogAction(if (layout == current) labels(layout) + " ✓" else labels(layout)) { onPick(layout) }
+        },
+        onDismiss,
+    )
+}

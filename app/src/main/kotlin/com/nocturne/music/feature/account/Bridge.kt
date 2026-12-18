@@ -48,11 +48,13 @@ internal class YouTubeAccountBridge(private val graph: AppGraph) : AccountBridge
         }
     }
 
-    override suspend fun setLiked(videoId: String, liked: Boolean) {
-        if (isPhoneSong(videoId) || sentLikes[videoId] == liked) return
-        quiet("like", Unit) {
-            retried { yt.rate(videoId, liked) }
-            sentLikes[videoId] = liked
+    override suspend fun setLiked(videoId: String, liked: Boolean) = setRating(videoId, liked)
+
+    override suspend fun setRating(videoId: String, rating: Boolean?) {
+        if (isPhoneSong(videoId) || (rating != null && sentLikes[videoId] == rating)) return
+        quiet("rating", Unit) {
+            retried { yt.rate(videoId, rating) }
+            if (rating == null) sentLikes.remove(videoId) else sentLikes[videoId] = rating
         }
     }
 

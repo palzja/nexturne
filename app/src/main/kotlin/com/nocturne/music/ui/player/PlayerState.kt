@@ -168,3 +168,34 @@ internal fun toggleLike(graph: AppGraph, item: MediaItem, liked: Boolean) {
         }
     }
 }
+
+/** Applies the player's three-way YouTube rating: like, dislike, or clear the rating. */
+internal fun setPlayerRating(graph: AppGraph, item: MediaItem, rating: Boolean?) {
+    val id = item.mediaId
+    graph.scope.launch {
+        runCatching {
+            val dao = graph.db.songs()
+            val likedAt = if (rating == true) System.currentTimeMillis() else null
+            val existing = dao.get(id)
+            if (existing == null) {
+                val m = item.mediaMetadata
+                dao.upsert(
+                    SongEntity(
+                        id = id,
+                        title = m.title?.toString().orEmpty(),
+                        artistNames = m.artist?.toString().orEmpty(),
+                        artistIds = m.extras?.getString(ItemExtras.ARTIST_ID).orEmpty(),
+                        albumId = m.extras?.getString(ItemExtras.ALBUM_ID),
+                        albumTitle = m.albumTitle?.toString(),
+                        durationSec = m.extras?.getInt(ItemExtras.DURATION)?.takeIf { it > 0 },
+                        thumbnailUrl = m.artworkUri?.toString(),
+                        likedAt = likedAt,
+                    ),
+                )
+            } else {
+                dao.setLiked(id, likedAt)
+            }
+            if (!item.isLocal) Account.active?.setRating(id, rating)
+        }
+    }
+}

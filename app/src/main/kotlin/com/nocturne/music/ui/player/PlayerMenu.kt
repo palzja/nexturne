@@ -28,6 +28,17 @@ import com.nocturne.music.core.feature.Features
 import com.nocturne.music.core.feature.ItemMenus
 import com.nocturne.music.core.feature.PlayerAction
 import com.nocturne.music.feature.library.SongRepo
+import com.nocturne.music.feature.downloads.Downloads
+import com.nocturne.music.feature.library.PlayerOps
+import com.nocturne.music.feature.library.toDlState
+import com.nocturne.music.feature.library.toEntity
+import com.nocturne.music.feature.appearance.NowPlayingLayout
+import com.nocturne.music.feature.appearance.NowPlayingLayoutDialog
+import com.nocturne.music.feature.appearance.NowPlayingPrefs
+import com.nocturne.music.feature.menus.DetailsDialog
+import com.nocturne.music.feature.menus.DownloadMenuRow
+import com.nocturne.music.feature.lyrics.LyricsRepository
+import com.nocturne.music.feature.lyrics.OffsetDialog
 import com.nocturne.music.feature.playback.PlaybackDialogs
 import com.nocturne.music.feature.playlists.AddToPlaylistDialog
 import com.nocturne.music.feature.sound.SoundPrefs
@@ -35,9 +46,14 @@ import com.nocturne.music.feature.sound.eq.EqActive
 import com.nocturne.music.feature.sound.eq.EqStore
 import com.nocturne.music.playback.PlaybackHub
 import com.nocturne.music.playback.PlayerConnection
+import com.nocturne.music.playback.QualityUpgrade
+import com.nocturne.music.playback.VersionSwap
+import com.nocturne.music.playback.VersionSwapLookup
 import com.nocturne.music.playback.SleepState
+import com.nocturne.music.playback.isVideoSong
 import com.nocturne.music.ui.components.Toasts
 import com.nocturne.music.ui.icons.CustomIcons
+import com.nocturne.music.ui.icons.AuIcons
 import com.nocturne.music.ui.icons.IconFamily
 import com.nocturne.music.ui.nav.Route
 import com.nocturne.music.ui.theme.Au
@@ -147,6 +163,39 @@ private fun PlayerMenu(
     val state = PlayerMenuState(item.isLocal, shareVideo != null, ItemMenus.available, artistId != null, albumId != null)
     val extras = actions.filter { it.id !in PlayerMenuKnownActions }
     val timerLeft = rememberTimerLeft()
+    val track = item.toTrack()
+    val liked = rememberLiked(graph, item)
+    val download by remember(item.mediaId) { graph.db.downloads().observe(item.mediaId) }.collectAsState(initial = null)
+    val video = VideoMode.isVideo(item.mediaId, item.isVideoSong)
+    val versionLookups by VersionSwap.lookups.collectAsState()
+    val versionLookup = versionLookups[item.mediaId] ?: VersionSwapLookup.Idle
+    var details by remember(item.mediaId) { mutableStateOf(false) }
+    if (details) DetailsDialog(graph, player, track.toEntity()) { details = false }
+    // lyrics offset: the dialog and its storage already exist, the menu only had no way in
+    val offsetMs by produceState(0L, item.mediaId) { value = graph.db.lyrics().get(item.mediaId)?.offsetMs?.toLong() ?: 0L }
+    var offsetOpen by remember(item.mediaId) { mutableStateOf(false) }
+    if (offsetOpen) OffsetDialog(offsetMs, onChange = { ms ->
+        offsetOpen = false
+        graph.scope.launch { LyricsRepository.get(graph).setOffset(item.mediaId, ms) }
+    }, onDismiss = { offsetOpen = false })
+    val layout by graph.prefs.state(NowPlayingPrefs.Layout)
+    var layoutOpen by remember(item.mediaId) { mutableStateOf(false) }
+    if (layoutOpen) NowPlayingLayoutDialog(
+        current = layout,
+        onPick = { graph.prefs.put(NowPlayingPrefs.Layout, it) },
+        onDismiss = { layoutOpen = false },
+        title = stringResource(R.string.menus_now_playing_layout),
+        labels = {
+            stringResource(
+                when (it) {
+                    NowPlayingLayout.DEFAULT -> R.string.look_icon_default
+                    NowPlayingLayout.VINYL -> R.string.look_icon_piringan
+                    NowPlayingLayout.POSTER -> R.string.poster_title
+                },
+            )
+        },
+    )
+    val pins by graph.prefs.state(QualityUpgrade.PinnedOriginal)
 
     AuPopupMenu(
         onDismiss = onDismiss,
@@ -246,6 +295,73 @@ private fun PlayerMenu(
                     }, icon = menuIcon(PlayerMenuEntry.SYSTEM_EQ))
             }
         }
+
+        // Aksi lagu yang dulu hanya ada di menu panjang: suka, antrean, unduh, video, rincian
+        MenuSectionBreak()
+        AuMenuItem(
+            stringResource(if (liked) R.string.menus_unlike else R.string.menus_like),
+            onClick = { setPlayerRating(graph, item, if (liked) null else true) },
+            icon = if (liked) AuIcons.HeartFilled else AuIcons.Heart,
+        )
+        AuMenuItem(stringResource(R.string.menus_d_dislikes), onClick = { setPlayerRating(graph, item, false) }, icon = AuIcons.ThumbDown)
+        AuMenuItem(stringResource(R.string.menus_play_next), onClick = {
+            onDismiss()
+            PlayerOps.playNext(context, graph.scope, player, listOf(track))
+        }, icon = AuIcons.Next)
+        AuMenuItem(stringResource(R.string.menus_add_to_queue), onClick = {
+            onDismiss()
+            PlayerOps.addToQueue(context, graph.scope, player, listOf(track))
+        }, icon = AuIcons.Queue)
+        if (!item.isLocal) {
+            DownloadMenuRow(
+                download.toDlState(),
+                failedError = download?.error,
+                onDownload = { Downloads.enqueue(context, graph, listOf(item.mediaId)) },
+                onCancel = { Downloads.cancel(context, graph, listOf(item.mediaId)) },
+                onRemove = { Downloads.remove(context, graph, listOf(item.mediaId)) },
+            )
+            AuMenuItem(stringResource(R.string.menus_d_video_mode), onClick = {
+                onDismiss()
+                VideoMode.choose(graph, item.mediaId, !video)
+            }, icon = AuIcons.Video)
+            AuMenuItem(
+                stringResource(
+                    when (versionLookup) {
+                        VersionSwapLookup.Resolving -> R.string.menus_version_searching
+                        VersionSwapLookup.Missing -> if (item.isVideoSong) R.string.menus_no_audio_version else R.string.menus_no_video_version
+                        else -> if (item.isVideoSong) R.string.menus_convert_to_audio else R.string.menus_convert_to_video
+                    },
+                ),
+                onClick = {
+                    onDismiss()
+                    Toasts.show(context.getString(R.string.menus_version_searching))
+                    graph.scope.launch {
+                        val target = VersionSwap.resolve(graph, item)
+                        if (target == null) Toasts.show(context.getString(R.string.menus_version_missing))
+                        else if (player.current?.mediaId == target.sourceId) player.swapVersion(target)
+                    }
+                },
+                icon = if (item.isVideoSong) AuIcons.Music else AuIcons.Video,
+            )
+            AuMenuItem(stringResource(R.string.menus_details), onClick = { details = true }, icon = AuIcons.Info)
+            if (item.mediaId in pins) {
+                AuMenuItem(stringResource(R.string.menus_upgrade_quality), onClick = {
+                    onDismiss()
+                    graph.scope.launch { QualityUpgrade.upgradeQuality(graph, player) }
+                }, icon = AuIcons.Update)
+            } else if (QualityUpgrade.canRevert(graph, player)) {
+                AuMenuItem(stringResource(R.string.menus_revert_original), onClick = {
+                    onDismiss()
+                    graph.scope.launch { QualityUpgrade.revertToOriginal(graph, player) }
+                }, icon = AuIcons.Restore)
+            }
+        }
+        AuMenuItem(stringResource(R.string.menus_now_playing_layout), onClick = { layoutOpen = true }, icon = AuIcons.Album)
+        AuMenuItem(stringResource(R.string.menus_lyrics_offset), onClick = { offsetOpen = true }, icon = AuIcons.Lyrics)
+        AuMenuItem(stringResource(R.string.menus_copy_log), onClick = {
+            onDismiss()
+            copyRecentLog(context)
+        }, icon = AuIcons.Bug)
 
         // player actions of features the menu does not know: rows of their own, then the full song menu
         MenuSectionBreak()

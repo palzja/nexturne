@@ -775,6 +775,13 @@ internal fun Modifier.fadeBottom(): Modifier =
 private fun CoverImage(player: PlayerConnection, item: MediaItem?, hideThumb: Boolean, current: Boolean, modifier: Modifier, morph: LyricsMorph? = null) {
     val c = Au.colors
     val context = LocalContext.current
+    val layout by context.graph.prefs.state(com.nocturne.music.feature.appearance.NowPlayingPrefs.Layout)
+    val hidden = LocalPlayerSheet.current?.hidden
+    val position = if (current && !hideThumb && layout != com.nocturne.music.feature.appearance.NowPlayingLayout.DEFAULT) {
+        rememberPositionState(player, paused = hidden)
+    } else {
+        null
+    }
     Box(modifier) {
         if (hideThumb) {
             Box(Modifier.fillMaxSize().background(c.surfaceHigh), contentAlignment = Alignment.Center) {
@@ -800,11 +807,32 @@ private fun CoverImage(player: PlayerConnection, item: MediaItem?, hideThumb: Bo
                 }
             },
         ) {
-            val artwork = PlayerSlots.artwork
-            if (current && artwork != null) {
-                artwork(item, Modifier.fillMaxSize())
+            if (current && layout == com.nocturne.music.feature.appearance.NowPlayingLayout.POSTER) {
+                PosterStage(
+                    item = item,
+                    playing = player.isPlaying && hidden?.value != true,
+                    positionMs = position?.value ?: 0L,
+                    durationMs = player.durationMs.toLong(),
+                    onSeek = { player.seekTo(it) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else if (current && layout == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) {
+                // the vinyl layout: the record and tonearm instead of the cover
+                VinylStage(
+                    item = item,
+                    playing = player.isPlaying && hidden?.value != true,
+                    modifier = Modifier.fillMaxSize(),
+                    positionMs = { position?.value ?: 0L },
+                    durationMs = player.durationMs.toLong(),
+                    onSeek = { player.seekTo(it) },
+                )
             } else {
-                AsyncImage(request, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                val artwork = PlayerSlots.artwork
+                if (current && artwork != null) {
+                    artwork(item, Modifier.fillMaxSize())
+                } else {
+                    AsyncImage(request, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                }
             }
             if (current) RestingVideoLayer(player, item)
         }

@@ -383,6 +383,9 @@ class PlayerConnection(context: Context) {
     /** Reloads the playing song from a fresh address at the same position. */
     fun reload() = send(Cmd.RELOAD)
 
+    /** Replaces the playing song with its other cut (audio-only <-> video), keeping mapped position and play state. */
+    fun swapVersion(target: VersionSwapTarget) = send(Cmd.SWAP_VERSION, ticket(target))
+
     /** A sound style: applies at once and is remembered. */
     fun setSoundStyle(style: SoundStyle) = app.graph.prefs.put(SoundPrefs.Style, style)
 

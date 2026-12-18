@@ -34,7 +34,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.nocturne.music.R
+import com.nocturne.music.AppGraph
 import com.nocturne.music.core.db.SongEntity
+import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.core.feature.ScreenScope
 import com.nocturne.music.feature.library.Msg
 import com.nocturne.music.feature.library.SongRepo
@@ -160,8 +162,12 @@ internal fun ArtistPickerDialog(scope: ScreenScope, artists: List<ArtistRef>, on
  * ("Tidak diketahui" when missing) and the chevron; a tap copies the value.
  */
 @Composable
-internal fun DetailsDialog(scope: ScreenScope, song: SongEntity, onDismiss: () -> Unit) {
-    val graph = scope.graph
+internal fun DetailsDialog(scope: ScreenScope, song: SongEntity, onDismiss: () -> Unit) =
+    DetailsDialog(scope.graph, scope.player, song, onDismiss)
+
+/** [DetailsDialog] for a caller that has the graph and the player but no screen scope (the player menu). */
+@Composable
+internal fun DetailsDialog(graph: AppGraph, player: PlayerConnection, song: SongEntity, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val locale = remember(context) { context.resources.configuration.locales[0] }
     var format by remember { mutableStateOf<FormatEntity?>(null) }
@@ -222,7 +228,7 @@ internal fun DetailsDialog(scope: ScreenScope, song: SongEntity, onDismiss: () -
     val sampleRate = format?.sampleRate ?: stream?.sampleRate
     val loudness = format?.loudnessDb ?: stream?.loudnessDb
     val level by graph.prefs.state(SoundPrefs.Loudness)
-    val volume by scope.player.appVolume.collectAsState()
+    val volume by player.appVolume.collectAsState()
     val lookup = VideoFinder.lookups[song.id]
     val videoMode =
         stringResource(

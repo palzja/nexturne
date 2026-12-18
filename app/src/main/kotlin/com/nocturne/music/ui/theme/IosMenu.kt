@@ -331,30 +331,27 @@ fun MenuSectionBreak() {
 }
 
 private class StackLines {
-    var hair = IntArray(0)
     var thick = IntArray(0)
 }
 
 /**
- * Stacks menu rows and draws a 1 px hairline between two rows and an 8 dp thick separator where a [MenuSectionBreak]
- * starts a section. Rows of zero height are skipped. Positions are found while laying out (nothing recomposes).
+ * Stacks menu rows and draws one inset hairline where a [MenuSectionBreak] starts a section; rows themselves are not
+ * separated by lines (ReChord's iOS panel). Rows of zero height are skipped. Positions are found while laying out
+ * (nothing recomposes).
  */
 @Composable
 fun MenuStack(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val dark = Au.colors.dark
     val hairColor = IosPop.hairline(dark)
-    // A section break is the same hairline, inset from the panel's edges, with air either side (ReChord's iOS panel).
-    val thickColor = hairColor
     val lines = remember { StackLines() }
     Layout(
         content = content,
         modifier =
             modifier.drawWithContent {
                 val hp = 1f
-                for (y in lines.hair) drawRect(hairColor, topLeft = Offset(0f, y.toFloat()), size = Size(size.width, hp))
                 val tp = IosPop.SectionGap.toPx()
                 val inset = 18.dp.toPx()
-                for (y in lines.thick) drawRect(thickColor, topLeft = Offset(inset, y + tp / 2f), size = Size((size.width - inset * 2).coerceAtLeast(0f), hp))
+                for (y in lines.thick) drawRect(hairColor, topLeft = Offset(inset, y + tp / 2f), size = Size((size.width - inset * 2).coerceAtLeast(0f), hp))
                 drawContent()
             },
     ) { measurables, cons ->
@@ -363,8 +360,6 @@ fun MenuStack(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
         val n = measurables.size
         val tops = IntArray(n)
         val placeables = arrayOfNulls<androidx.compose.ui.layout.Placeable>(n)
-        val hair = IntArray(n)
-        var hairN = 0
         val thick = IntArray(n)
         var thickN = 0
         var y = 0
@@ -381,13 +376,9 @@ fun MenuStack(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
             val p = m.measure(loose)
             placeables[i] = p
             if (p.height > 0) {
-                if (seen) {
-                    if (pendingBreak) {
-                        thick[thickN++] = y
-                        y += gap
-                    } else {
-                        hair[hairN++] = y
-                    }
+                if (seen && pendingBreak) {
+                    thick[thickN++] = y
+                    y += gap
                 }
                 seen = true
                 pendingBreak = false
@@ -395,7 +386,6 @@ fun MenuStack(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
             tops[i] = y
             y += p.height
         }
-        lines.hair = hair.copyOf(hairN)
         lines.thick = thick.copyOf(thickN)
         val width = if (cons.hasBoundedWidth) cons.maxWidth else placeables.maxOfOrNull { it?.width ?: 0 } ?: 0
         layout(width, y.coerceIn(cons.minHeight, cons.maxHeight)) {
@@ -454,7 +444,7 @@ fun AuMenuItem(
             }
         }
         if (icon != null || iconContent != null) {
-            Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
                 if (iconContent != null) iconContent() else Icon(icon!!, null, tint = ink, modifier = Modifier.size(21.dp))
             }
             Spacer(Modifier.width(10.dp))
@@ -523,7 +513,7 @@ fun MenuDockRow(items: List<PaletteItem>, modifier: Modifier = Modifier) {
                         .pressScale(interactions, 0.9f, 0.84f)
                         .popPress(interactions),
                     contentAlignment = Alignment.Center,
-                ) { Icon(t.icon, null, tint = if (t.active) c.accent else c.text, modifier = Modifier.size(23.dp)) }
+                ) { Icon(t.icon, null, tint = if (t.active) c.accent else c.text, modifier = Modifier.size(21.dp)) }
                 Spacer(Modifier.height(6.dp))
                 Text(t.label, style = PopType.tile().copy(fontSize = 11.sp, lineHeight = 13.sp), color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             }

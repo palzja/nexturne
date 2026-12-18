@@ -71,6 +71,17 @@
     <string name="menus_d_views">Tayangan</string>
     <string name="menus_d_likes">Suka</string>
     <string name="menus_d_dislikes">Tidak suka</string>
+    <string name="menus_copy_log">Salin log</string>
+    <string name="menus_lyrics_offset">Offset lirik</string>
+    <string name="menus_now_playing_layout">Tata letak Now Playing</string>
+    <string name="menus_upgrade_quality">Tingkatkan kualitas</string>
+    <string name="menus_revert_original">Kembalikan ke versi asli</string>
+    <string name="menus_convert_to_video">Tukar ke video</string>
+    <string name="menus_convert_to_audio">Tukar ke audio</string>
+    <string name="menus_version_missing">Versi lainnya tidak ditemukan</string>
+    <string name="menus_version_searching">Mencari versi…</string>
+    <string name="menus_no_audio_version">Versi audio tidak ditemukan</string>
+    <string name="menus_no_video_version">Versi video tidak ditemukan</string>
     <string name="menus_d_itag">Itag</string>
     <string name="menus_d_mime">Tipe MIME</string>
     <string name="menus_d_bitrate">Laju bit</string>
