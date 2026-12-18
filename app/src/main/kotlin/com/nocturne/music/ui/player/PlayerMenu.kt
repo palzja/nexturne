@@ -5,7 +5,6 @@ import android.media.audiofx.AudioEffect
 import android.os.SystemClock
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -28,10 +27,7 @@ import com.nocturne.music.core.feature.ActionContext
 import com.nocturne.music.core.feature.Features
 import com.nocturne.music.core.feature.ItemMenus
 import com.nocturne.music.core.feature.PlayerAction
-import com.nocturne.music.feature.library.CoverImage
 import com.nocturne.music.feature.library.SongRepo
-import com.nocturne.music.feature.menus.MenuHeader
-import com.nocturne.music.feature.menus.MenuHeart
 import com.nocturne.music.feature.playback.PlaybackDialogs
 import com.nocturne.music.feature.playlists.AddToPlaylistDialog
 import com.nocturne.music.feature.sound.SoundPrefs
@@ -61,9 +57,10 @@ import kotlinx.coroutines.launch
 
 /*
  * The full player's menu (the three-dot button, visual spec 7B.18): the app's own iOS pull-down menu, the same
- * component every other menu of Nocturne is made of. It springs out of the button, shows the song, four round buttons
- * (Playlist, Bagikan, Radio, Timer), the "Lagu" rows, the "Suara" rows and "Tindakan lain". Which entries it holds and
- * when each can run is PlayerMenuState (PlayerMenuModel.kt); every action keeps what it did in the old grid.
+ * component every other menu of Nocturne is made of. It springs out of the button and holds the quick actions
+ * (Playlist, Bagikan, Radio, Timer), the "Lagu" rows, the "Suara" rows and "Tindakan lain" in one flat ReChord-style
+ * list. Which entries it holds and when each can run is PlayerMenuState (PlayerMenuModel.kt); every action keeps what
+ * it did in the old grid.
  */
 
 /**
@@ -155,14 +152,6 @@ private fun PlayerMenu(
         onDismiss = onDismiss,
         anchor = anchor,
         longPress = false,
-        header = {
-            val liked = rememberLiked(graph, item)
-            MenuHeader(
-                cover = { CoverImage(item.mediaMetadata.artworkUri?.toString(), it, RoundedCornerShape(10.dp), seed = item.mediaId) },
-                title = item.titleText,
-                subtitle = item.artistText.takeIf { it.isNotBlank() },
-            ) { MenuHeart(liked) { toggleLike(graph, item, !liked) } }
-        },
     ) {
         val sleep = action("sleep_timer")
         AuMenuPalette(
