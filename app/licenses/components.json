@@ -176,7 +176,7 @@
       "use": "the logging facade Ktor's OkHttp engine brings",
       "url": "https://github.com/qos-ch/slf4j",
       "licences": ["MIT"],
-      "pomLicences": ["MIT License", "https://opensource.org/license/mit"],
+      "pomLicences": ["MIT", "MIT License", "https://opensource.org/license/mit"],
       "copyright": ["Copyright (c) 2004-2023 QOS.ch"],
       "version": "2.0.19",
       "maven": ["org.slf4j:*"],
