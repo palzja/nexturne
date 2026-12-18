@@ -219,8 +219,8 @@ android {
         // the old Auralys ended at 463; the rewrite starts above it (it has had its own id since the first rename; com.nocturne.music since the rename to Nocturne)
         // Continues the Nocturne version line so a release build can update over Nocturne 1.14.0 (48):
         // this fork starts its own lineage but must stay above the version it replaces.
-        versionCode = 50
-        versionName = "1.16.0"
+        versionCode = 51
+        versionName = "1.17.0"
     }
 
     buildTypes {

@@ -4,6 +4,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.statusBarsPadding
 import android.annotation.SuppressLint
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.webkit.CookieManager
@@ -60,6 +62,7 @@ import com.nocturne.music.R
 import com.nocturne.music.core.feature.ScreenScope
 import com.nocturne.music.ui.components.Artwork
 import com.nocturne.music.ui.components.PillButton
+import com.nocturne.music.ui.nav.Route
 import com.nocturne.music.ui.screens.common.PageTopBar
 import com.nocturne.music.ui.screens.common.YtScreens
 import com.nocturne.music.ui.screens.common.bestUrl
@@ -305,16 +308,28 @@ internal fun SignInScreen(scope: ScreenScope) {
                 else -> {}
             }
         }
-        if (!switching) {
-            androidx.compose.foundation.layout.Row(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Icon(com.nocturne.music.ui.icons.AuIcons.Lock, null, tint = Au.colors.muted, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.account_reassure), style = Au.type.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = Au.colors.muted)
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (!switching) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(com.nocturne.music.ui.icons.AuIcons.Lock, null, tint = Au.colors.muted, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.account_reassure), style = Au.type.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = Au.colors.muted)
+                }
             }
+            Spacer(Modifier.height(8.dp))
+            // escape hatch from the in-app 2FA flow: paste the cookie from a browser that is already signed in
+            Text(
+                stringResource(R.string.account_cookie_link),
+                style = Au.type.button,
+                color = Au.colors.accent,
+                modifier = Modifier.clickable { scope.open(Route.Feature(YtScreens.TOKEN_LOGIN)) },
+            )
         }
     }
 
@@ -384,16 +399,45 @@ internal fun TokenLoginScreen(scope: ScreenScope) {
     var name by remember { mutableStateOf(old?.name.orEmpty()) }
     var email by remember { mutableStateOf(old?.email.orEmpty()) }
     var handle by remember { mutableStateOf(old?.handle.orEmpty()) }
+    var advanced by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Au.colors.background)) {
         PageTopBar(stringResource(R.string.account_token_login), scope.back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(cookie, { cookie = it }, label = { Text(stringResource(R.string.account_token_cookie)) }, modifier = Modifier.fillMaxWidth(), minLines = 3)
-            OutlinedTextField(visitor, { visitor = it }, label = { Text(stringResource(R.string.account_token_visitor)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(dataSync, { dataSync = it }, label = { Text(stringResource(R.string.account_token_datasync)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(authUser, { authUser = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.account_token_authuser)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.account_token_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(email, { email = it }, label = { Text(stringResource(R.string.account_token_email)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(handle, { handle = it }, label = { Text(stringResource(R.string.account_token_handle)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(
+                cookie,
+                { cookie = it },
+                label = { Text(stringResource(R.string.account_token_cookie)) },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 3,
+                trailingIcon = {
+                    Text(
+                        stringResource(R.string.account_token_paste),
+                        style = Au.type.button,
+                        color = Au.colors.accent,
+                        modifier = Modifier.clickable {
+                            val clip = (graph.app.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)?.primaryClip
+                            val text = clip?.getItemAt(0)?.text?.toString().orEmpty()
+                            if (text.isNotBlank()) cookie = text
+                            else graph.app.say(R.string.account_token_clipboard_empty)
+                        },
+                    )
+                },
+            )
+            Text(stringResource(R.string.account_token_hint), style = Au.type.small, color = Au.colors.muted)
+            Text(
+                stringResource(R.string.account_token_advanced),
+                style = Au.type.button,
+                color = Au.colors.accent,
+                modifier = Modifier.clickable { advanced = !advanced },
+            )
+            if (advanced) {
+                OutlinedTextField(visitor, { visitor = it }, label = { Text(stringResource(R.string.account_token_visitor)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(dataSync, { dataSync = it }, label = { Text(stringResource(R.string.account_token_datasync)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(authUser, { authUser = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.account_token_authuser)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.account_token_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(email, { email = it }, label = { Text(stringResource(R.string.account_token_email)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(handle, { handle = it }, label = { Text(stringResource(R.string.account_token_handle)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            }
             Spacer(Modifier.height(8.dp))
             PillButton(stringResource(R.string.explore_set_save)) {
                 if (!cookie.contains("SAPISID")) {
