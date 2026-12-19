@@ -129,6 +129,8 @@ import com.nocturne.music.core.feature.LocalPlayerSheet
 import com.nocturne.music.core.feature.PlayerSheetView
 import com.nocturne.music.core.feature.PlayerSlots
 import com.nocturne.music.feature.appearance.LookPrefs
+import com.nocturne.music.feature.appearance.NowPlayingLayout
+import com.nocturne.music.feature.appearance.NowPlayingPrefs
 import com.nocturne.music.feature.appearance.SliderStyle
 import com.nocturne.music.graph
 import com.nocturne.music.playback.PlayerConnection
@@ -173,7 +175,7 @@ internal fun playerInk(): PlayerInk {
 
 /**
  * The full-screen player content (spec 7B) inside the sheet: cover area (full-bleed or card) or lyrics, title block,
- * small lyric line, seek bar, times, transport, volume row and the dock (the collapsed queue sheet). The background is
+ * small lyric line, layout-specific controls, volume row and the dock (the collapsed queue sheet). The background is
  * [PlayerBackgroundLayer], drawn by the host behind the sheet. Every part that does not take the vertical drag itself
  * drags the sheet.
  */
@@ -541,6 +543,7 @@ private fun Header(player: PlayerConnection, ink: Color, overCover: Boolean) {
 @Composable
 private fun CoverArea(player: PlayerConnection, sheet: PlayerSheetState, item: MediaItem?, hideThumb: Boolean, fullBleed: Boolean, ink: PlayerInk, morph: LyricsMorph) {
     val issue = rememberIssue(player)
+    val layout by LocalContext.current.graph.prefs.state(NowPlayingPrefs.Layout)
     // the picture flies to the lyrics only when there is one on screen
     androidx.compose.runtime.SideEffect { morph.flightAllowed = !hideThumb && issue == null }
     if (issue != null) {
@@ -556,7 +559,7 @@ private fun CoverArea(player: PlayerConnection, sheet: PlayerSheetState, item: M
             CoverPager(player, sheet, item, hideThumb, fullBleed = true, side = null, morph = morph)
             // the status scrim and the header over this cover are drawn above the flying picture (FullBleedTop)
             androidx.compose.runtime.SideEffect { morph.coverAspect = aspect }
-            VideoPill(player, overCover = false, modifier = Modifier.align(Alignment.BottomCenter))
+            if (layout != NowPlayingLayout.VINYL) VideoPill(player, overCover = false, modifier = Modifier.align(Alignment.BottomCenter))
         } else {
             Column(Modifier.fillMaxSize()) {
                 Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
@@ -564,7 +567,7 @@ private fun CoverArea(player: PlayerConnection, sheet: PlayerSheetState, item: M
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     val side = minOf(maxWidth - 40.dp, maxHeight - 8.dp).coerceAtLeast(0.dp)
                     CoverPager(player, sheet, item, hideThumb, fullBleed = false, side = side, morph = morph)
-                    if (!hideThumb) VideoPill(player, overCover = true, modifier = Modifier.align(Alignment.BottomCenter))
+                    if (!hideThumb && layout != NowPlayingLayout.VINYL) VideoPill(player, overCover = true, modifier = Modifier.align(Alignment.BottomCenter))
                 }
             }
         }
@@ -852,7 +855,7 @@ private fun RestingVideoLayer(player: PlayerConnection, item: MediaItem?) {
     if (made[0]) VideoLayer(player, item, Modifier.fillMaxSize())
 }
 
-/** Title block, small lyric line, seek bar, times, transport and volume row (7B.4, 7B.7-7B.11). */
+/** Vinyl uses credits beside a vertical action rail; Default and lyrics retain the seek/times/transport stack. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ColumnScope.Controls(
@@ -872,6 +875,39 @@ private fun ColumnScope.Controls(
     morph: LyricsMorph? = null,
     volume: Boolean = true,
 ) {
+    val layout by graph.prefs.state(NowPlayingPrefs.Layout)
+    val hideThumbnail by graph.prefs.state(LookPrefs.HideThumbnail)
+    if (layout == NowPlayingLayout.VINYL && !showLyrics && !hideThumbnail) {
+        val config = LocalConfiguration.current
+        VinylControls(
+            player = player,
+            graph = graph,
+            item = item,
+            ink = ink,
+            compact = config.orientation == Configuration.ORIENTATION_LANDSCAPE || config.screenHeightDp < 620,
+            onMore = onMore,
+            title = {
+                TitleBlock(player, graph, item, ink, glass, false, open, onCollapse, onMore, morph,
+                    showActions = false, horizontalPadding = 0.dp)
+            },
+            lyricLine = {
+                if (morph != null) {
+                    SmallLineSlot(player, morph, hasLyrics, toggleLyrics, horizontalPadding = 0.dp)
+                } else if (hasLyrics) {
+                    PlayerSlots.lyricLine?.invoke(player, toggleLyrics, Modifier.fillMaxWidth())
+                }
+            },
+            footer = {
+                if (volume) VolumeRow(player, ink, ios = sliderStyle == SliderStyle.IOS)
+                Box(Modifier.fillMaxWidth().height(28.dp)) {
+                    QualityLabel(player, 0L, Au.type.chip, ink.sub, ink.rest, Modifier.matchParentSize())
+                }
+                Spacer(Modifier.height(if (volume) 12.dp else 8.dp))
+            },
+        )
+        // Seeking belongs to the record/tonearm, not the Default layout's horizontal seek and transport rows.
+        return
+    }
     TitleBlock(player, graph, item, ink, glass, showLyrics, open, onCollapse, onMore, morph)
     if (morph != null) {
         SmallLineSlot(player, morph, hasLyrics, toggleLyrics)
@@ -938,7 +974,7 @@ private fun ColumnScope.Controls(
  * lyrics are fully open. The difference of the two heights is how far the title row moves ([LyricsMorph.shiftPx]).
  */
 @Composable
-private fun SmallLineSlot(player: PlayerConnection, morph: LyricsMorph, hasLyrics: Boolean, toggleLyrics: () -> Unit) {
+private fun SmallLineSlot(player: PlayerConnection, morph: LyricsMorph, hasLyrics: Boolean, toggleLyrics: () -> Unit, horizontalPadding: Dp = 20.dp) {
     val gap by animateDpAsState(if (LyricsBridge.smallLineShown) 0.dp else 20.dp, tween(220), label = "gap")
     val covered = remember(morph) { derivedStateOf { morph.open && morph.progress.value >= 1f } }
     androidx.compose.ui.layout.Layout(
@@ -950,7 +986,7 @@ private fun SmallLineSlot(player: PlayerConnection, morph: LyricsMorph, hasLyric
                     translationY = morph.shiftPx * (p - if (morph.open) 1f else 0f)
                 },
             ) {
-                if (hasLyrics) PlayerSlots.lyricLine?.invoke(player, toggleLyrics, Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+                if (hasLyrics) PlayerSlots.lyricLine?.invoke(player, toggleLyrics, Modifier.fillMaxWidth().padding(horizontal = horizontalPadding))
             }
             Spacer(Modifier.height(gap))
         },
@@ -1004,6 +1040,8 @@ private fun TitleBlock(
     onCollapse: () -> Unit,
     onMore: (MenuAnchor?) -> Unit,
     morph: LyricsMorph? = null,
+    showActions: Boolean = true,
+    horizontalPadding: Dp = 20.dp,
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -1024,7 +1062,7 @@ private fun TitleBlock(
                 .graphicsLayer { translationY = morph.shiftPx * (morph.progress.value - if (morph.open) 1f else 0f) }
                 .onPlaced { morph.titleInner = it }
         }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).then(moving)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding).then(moving)) {
         if (!glass && !meta?.albumTitle.isNullOrBlank()) {
             Text(meta?.albumTitle.toString(), style = Au.type.chip, color = ink.button, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
@@ -1104,7 +1142,10 @@ private fun TitleBlock(
                 }
                 ArtistLine(item, ink, glass, onArtist = { id -> onCollapse(); open(Route.Artist(id)) })
             }
-            if (morph != null) {
+            if (!showActions) {
+                // The Vinyl layout owns the menu and favorite buttons in its vertical control rail.
+                Spacer(Modifier.width(0.dp))
+            } else if (morph != null) {
                 TitleButtons(morph, showLyrics, cover = { if (item != null) LikeAndMore(graph, item, ink, glass, onMore) }, lyrics = { LyricsButtons(ink, player) })
             } else {
                 AnimatedContent(showLyrics, label = "titleButtons") { lyrics ->

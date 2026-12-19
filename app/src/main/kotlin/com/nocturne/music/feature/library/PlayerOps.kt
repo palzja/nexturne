@@ -12,9 +12,11 @@ import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.playback.toMediaItem
 import com.nocturne.engine.model.Track
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Short messages. (A shared pop-up component can replace this in one place.) */
@@ -31,16 +33,19 @@ object Msg {
 
 /**
  * Queue actions from lists and menus. They wait up to 8 s for the player instead of being dropped, and say so when
- * the player never came.
+ * the player never came. The caller's scope controls lifetime only: MediaController must always be accessed on
+ * its application thread (the main thread), even when a menu passes the app's background scope.
  */
 object PlayerOps {
     suspend fun controller(player: PlayerConnection): MediaController? =
-        player.controller ?: withTimeoutOrNull(8_000) { snapshotFlow { player.controller }.filterNotNull().first() }
+        withContext(Dispatchers.Main.immediate) {
+            player.controller ?: withTimeoutOrNull(8_000) { snapshotFlow { player.controller }.filterNotNull().first() }
+        }
 
     /** Plays [tracks] from [start] (in order), or shuffled from a random song. [title] names the queue. */
     fun play(context: Context, scope: CoroutineScope, player: PlayerConnection, tracks: List<Track>, start: Int = 0, shuffle: Boolean = false, title: String? = null) {
         if (tracks.isEmpty()) return
-        scope.launch {
+        scope.launch(Dispatchers.Main.immediate) {
             val c = controller(player) ?: return@launch failed(context)
             c.shuffleModeEnabled = shuffle
             val first = if (shuffle) tracks.indices.random() else start.coerceIn(0, tracks.lastIndex)
@@ -63,7 +68,7 @@ object PlayerOps {
 
     fun playNext(context: Context, scope: CoroutineScope, player: PlayerConnection, tracks: List<Track>) {
         if (tracks.isEmpty()) return
-        scope.launch {
+        scope.launch(Dispatchers.Main.immediate) {
             val c = controller(player) ?: return@launch failed(context)
             if (c.mediaItemCount == 0) {
                 c.setMediaItems(tracks.map { it.toMediaItem() })
@@ -78,7 +83,7 @@ object PlayerOps {
 
     fun addToQueue(context: Context, scope: CoroutineScope, player: PlayerConnection, tracks: List<Track>) {
         if (tracks.isEmpty()) return
-        scope.launch {
+        scope.launch(Dispatchers.Main.immediate) {
             val c = controller(player) ?: return@launch failed(context)
             if (c.mediaItemCount == 0) {
                 c.setMediaItems(tracks.map { it.toMediaItem() })
