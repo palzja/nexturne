@@ -63,7 +63,10 @@ class RangedDataSource(private val http: HttpDataSource) : DataSource {
             throw BadRangeException("range answered with $type", sub)
         }
         val range = header(headers, "Content-Range")
-        if (range != null) {
+        if (range == null) {
+            // the server answered a ranged read with the whole file: its bytes start at 0, not at `pos`
+            if (pos > 0L) throw BadRangeException("range answered without Content-Range", sub)
+        } else {
             // "bytes 1048576-2097151/4812345"
             val body = range.substringAfter("bytes ").trim()
             val start = body.substringBefore('-').trim().toLongOrNull()

@@ -75,6 +75,7 @@ import com.nocturne.music.feature.canvas.CanvasHooks
 import com.nocturne.music.feature.playback.PlaybackPrefs
 import com.nocturne.music.graph
 import com.nocturne.music.playback.PlayerConnection
+import com.nocturne.engine.net.BrowserAgents
 import com.nocturne.music.playback.RangedDataSource
 import com.nocturne.music.playback.VideoFinder
 import com.nocturne.music.playback.VideoLookup
@@ -243,8 +244,8 @@ private fun androidx.compose.foundation.layout.RowScope.PillLabel(text: String, 
     }
 }
 
-/** A resolved video stream: its address, the user agent its bytes need, and how song time maps to it. */
-private class VideoStream(val url: String, val userAgent: String, val target: VideoTarget)
+/** A resolved video stream: its address and how song time maps to it. */
+private class VideoStream(val url: String, val target: VideoTarget)
 
 /**
  * The video over the current cover while video mode is on: the blurred cover (scale 1.3) on black under a black 22 %
@@ -322,7 +323,7 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
             if (found == null) {
                 giveUp(missing = true)
             } else {
-                stream = VideoStream(found.first.url, found.second, target)
+                stream = VideoStream(found.first.url, target)
             }
         } catch (e: CancellationException) {
             throw e
@@ -349,7 +350,12 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
     if (s == null || !alive) return
     val exo =
         remember(s) {
-            val http = OkHttpDataSource.Factory(graph.http).setUserAgent(s.userAgent)
+            // the bytes under a browser agent, like the audio path (SongSources): some networks refuse the
+            // Apple-client agent that minted the address while a Chrome agent passes
+            val http =
+                OkHttpDataSource.Factory(graph.http)
+                    .setUserAgent(BrowserAgents.chrome140)
+                    .setDefaultRequestProperties(mapOf("Accept-Encoding" to "identity"))
             // video buffer 6-14 s, start after 0.8 s (1.5 s after a stall), at most 8 MB
             val load =
                 DefaultLoadControl.Builder()
@@ -365,7 +371,12 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
                     volume = 0f
                     trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
                     setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT)
-                    setMediaItem(MediaItem.fromUri(s.url), s.target.videoMs(player.positionMs()))
+                    // always from the start of the stream: the file is a fragmented DASH mp4 whose index (sidx) only
+                    // becomes usable once the start has been read. Opening it already inside the file (a mid-stream
+                    // first load) lands inside an mdat atom and ExoPlayer then fails with
+                    // ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ("Skipping atom with length > 2147483647").
+                    // The first sound-synced seek happens in the keep-in-step loop below, after STATE_READY.
+                    setMediaItem(MediaItem.fromUri(s.url))
                     prepare()
                 }
         }
@@ -373,6 +384,8 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
         val l =
             object : Player.Listener {
                 override fun onRenderedFirstFrame() {
+                    // the stream starts at its own beginning; the picture only counts once it is at the sound's place
+                    if (abs(exo.currentPosition - s.target.videoMs(player.positionMs())) > 1_500) return
                     VideoMode.busy = false
                     scope.launch { alpha.animateTo(1f, tween(300)) }
                 }
@@ -417,10 +430,13 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
                 val atEnd = dur != null && want >= dur - 200
                 exo.playWhenReady = playing && !atEnd
                 if (dur != null && atEnd) {
-                    if (exo.currentPosition < dur - 400) exo.seekTo(dur - 200)
+                    if (ready && exo.currentPosition < dur - 400) exo.seekTo(dur - 200)
                 } else {
                     val err = exo.currentPosition - want
                     when {
+                        // no seek before the stream is ready: the file is a fragmented DASH mp4 and a seek on an
+                        // unprepared source reopens it inside itself, where the mp4 parser reads garbage
+                        !ready -> Unit
                         !playing -> {
                             if (abs(err) > 250) exo.seekTo(want)
                             if (exo.playbackParameters.speed != base) exo.playbackParameters = PlaybackParameters(base)

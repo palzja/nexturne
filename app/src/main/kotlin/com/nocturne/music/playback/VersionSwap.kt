@@ -134,37 +134,26 @@ object VersionSwap {
             page.shelves.flatMap { it.items }.filterIsInstance<Track>().forEach(::add)
             (page.top as? Track)?.let(::add)
         }
-        val target = candidates.asSequence()
-            .filter { isOppositePair(item, it) }
-            .filter { conservativeMatch(source, it) }
-            .distinctBy { it.videoId }
-            .minByOrNull { abs(it.durationSec!! - source.durationSec!!) }
-            ?: return null
-        val targetItem = target.toMediaItem()
-        return VersionSwapTarget(item.mediaId, target, targetItem, VersionSwapMapping.MATCHED_IDENTITY, { it },
-            VersionSwapTarget(target.videoId, source, item, VersionSwapMapping.MATCHED_IDENTITY, { it }))
+        val target =
+            candidates.asSequence()
+                .filter { isOppositePair(item, it) }
+                .mapNotNull { candidate -> VersionMatch.lengthDiff(source, candidate)?.let { candidate to it } }
+                .filter { (candidate, _) -> VersionMatch.sameRecording(source, candidate) }
+                .distinctBy { it.first.videoId }
+                .minByOrNull { abs(it.second) }
+                ?: return null
+        val cut = target.first
+        val leadMs = VersionMatch.leadMs(target.second)
+        // a music video that carries an intro: the song starts that much later in it, and swapping back skips it
+        val forward: (Long) -> Long = if (leadMs == 0L) ({ ms -> ms }) else ({ ms -> ms + leadMs })
+        val backward: (Long) -> Long = if (leadMs == 0L) ({ ms -> ms }) else ({ ms -> ms - leadMs })
+        val targetItem = cut.toMediaItem()
+        return VersionSwapTarget(item.mediaId, cut, targetItem, VersionSwapMapping.MATCHED_IDENTITY, forward,
+            VersionSwapTarget(cut.videoId, source, item, VersionSwapMapping.MATCHED_IDENTITY, backward))
     }
 
     private fun isOppositePair(source: MediaItem, target: Track): Boolean =
         target.videoId.isNotBlank() && target.videoId != source.mediaId && target.isVideo != source.isVideoSong && !target.isEpisode
-
-    private fun conservativeMatch(source: Track, candidate: Track): Boolean {
-        val sourceDuration = source.durationSec?.takeIf { it > 0 } ?: return false
-        val candidateDuration = candidate.durationSec?.takeIf { it > 0 } ?: return false
-        if (abs(sourceDuration - candidateDuration) > 4) return false
-        if (source.artists.isEmpty() || candidate.artists.isEmpty()) return false
-
-        val sourceArtists = source.artists.map { it.name.removeSuffix(" - Topic") }
-        val candidateArtists = candidate.artists.map { it.name.removeSuffix(" - Topic") }
-        val sourceParts = TextMatch.parts(source.title, sourceArtists)
-        val candidateParts = TextMatch.parts(candidate.title, sourceArtists + candidateArtists)
-        if (sourceParts.core.isEmpty() || sourceParts.core != candidateParts.core) return false
-        if (VideoMatch.versionWords(source.title, sourceArtists) != VideoMatch.versionWords(candidate.title, sourceArtists + candidateArtists)) return false
-
-        val ids = source.artists.mapNotNull { it.id }.toSet()
-        val sharedArtistId = candidate.artists.any { it.id != null && it.id in ids }
-        return sharedArtistId || TextMatch.sameArtist(sourceArtists, candidateArtists)
-    }
 
     private fun officialResult(source: MediaItem, pair: Counterpart): VersionSwapTarget {
         val original = pair.segments
@@ -190,5 +179,45 @@ object VersionSwap {
 
     private fun setLookup(id: String, state: VersionSwapLookup) {
         lookupState.value = lookupState.value + (id to state)
+    }
+}
+
+/**
+ * Matching one cut of a song to the other (its music video, or the audio of a music video). YouTube Music's own pairing
+ * is only sent to signed-in accounts, so this is the path every signed-out user gets: the two cuts may differ in
+ * length, which the old rule capped at four seconds (music videos almost never are), and the song then sits a few
+ * seconds into the longer cut.
+ */
+internal object VersionMatch {
+    /** From this difference on, the extra length of the longer cut is taken for an intro (as [VideoMatch] does). */
+    private const val LEAD_FROM_S = 16
+
+    /** Candidate minus source, in seconds, when the two cuts may be each other's counterpart; null when they may not. */
+    fun lengthDiff(source: Track, candidate: Track): Int? {
+        val a = source.durationSec?.takeIf { it > 0 } ?: return null
+        val b = candidate.durationSec?.takeIf { it > 0 } ?: return null
+        val diff = b - a
+        // the music video of an audio track may carry an intro and a longer outro; the audio of a video is the reverse
+        val longerBy = if (source.isVideo) VideoMatch.MAX_VIDEO_SHORTER else VideoMatch.MAX_VIDEO_LONGER
+        val shorterBy = if (source.isVideo) VideoMatch.MAX_VIDEO_LONGER else VideoMatch.MAX_VIDEO_SHORTER
+        if (diff > longerBy || diff < -shorterBy) return null
+        return diff
+    }
+
+    /** Where the song starts in the longer cut: [diff] seconds in when that cut carries an intro, else at the same time. */
+    fun leadMs(diff: Int): Long = if (abs(diff) >= LEAD_FROM_S) diff * 1000L else 0L
+
+    /** The same recording: the same cleaned title and version words, by the same artist. */
+    fun sameRecording(source: Track, candidate: Track): Boolean {
+        if (source.artists.isEmpty() || candidate.artists.isEmpty()) return false
+        val sourceArtists = source.artists.map { it.name.removeSuffix(" - Topic") }
+        val candidateArtists = candidate.artists.map { it.name.removeSuffix(" - Topic") }
+        val sourceParts = TextMatch.parts(source.title, sourceArtists)
+        val candidateParts = TextMatch.parts(candidate.title, sourceArtists + candidateArtists)
+        if (sourceParts.core.isEmpty() || sourceParts.core != candidateParts.core) return false
+        if (VideoMatch.versionWords(source.title, sourceArtists) != VideoMatch.versionWords(candidate.title, sourceArtists + candidateArtists)) return false
+        val ids = source.artists.mapNotNull { it.id }.toSet()
+        val sharedArtistId = candidate.artists.any { it.id != null && it.id in ids }
+        return sharedArtistId || TextMatch.sameArtist(sourceArtists, candidateArtists)
     }
 }
