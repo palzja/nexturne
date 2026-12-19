@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -118,6 +119,7 @@ internal fun VinylControls(
             label = stringResource(R.string.look_player_menu),
             ink = ink,
             enabled = item != null,
+            subtle = true,
             modifier = Modifier.onGloballyPositioned { moreBox[0] = it },
             onClick = more,
         )
@@ -128,6 +130,7 @@ internal fun VinylControls(
             label = stringResource(R.string.look_like),
             ink = ink,
             enabled = item != null,
+            subtle = true,
             selected = liked,
             onClick = { if (item != null) toggleLike(graph, item, !liked) },
         )
@@ -138,6 +141,7 @@ internal fun VinylControls(
             label = stringResource(R.string.look_previous),
             ink = ink,
             enabled = canPrevious,
+            compactCircle = true,
             onClick = { player.previous() },
         )
     }
@@ -157,6 +161,7 @@ internal fun VinylControls(
             label = stringResource(R.string.look_next),
             ink = ink,
             enabled = canNext,
+            compactCircle = true,
             onClick = { player.next() },
         )
     }
@@ -166,6 +171,7 @@ internal fun VinylControls(
             label = stringResource(if (landscape) R.string.vinyl_portrait else R.string.vinyl_landscape),
             ink = ink,
             enabled = onToggleOrientation != null,
+            subtle = true,
             onClick = { onToggleOrientation?.invoke() },
         )
     }
@@ -275,19 +281,33 @@ private fun VinylRailButton(
     modifier: Modifier = Modifier,
     selected: Boolean? = null,
     prominent: Boolean = false,
+    subtle: Boolean = false,
+    compactCircle: Boolean = false,
     onClick: () -> Unit,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val active = selected == true
+    val discColor = when {
+        prominent -> ink.button.copy(alpha = if (enabled) 0.96f else 0.30f)
+        active -> ink.button.copy(alpha = 0.16f)
+        subtle -> Color.Transparent
+        else -> ink.button.copy(alpha = if (enabled) 0.12f else 0.05f)
+    }
     val iconTint = when {
         prominent -> ink.onButton
         active -> ink.button
-        else -> ink.ink
+        subtle -> ink.ink.copy(alpha = 0.68f)
+        else -> ink.button
     }
-    val discColor = when {
-        prominent -> ink.button.copy(alpha = if (enabled) 0.96f else 0.32f)
-        active -> ink.button.copy(alpha = 0.16f)
-        else -> ink.ink.copy(alpha = if (enabled) 0.08f else 0.05f)
+    val visual = when {
+        prominent -> 48.dp
+        compactCircle -> 40.dp
+        else -> 34.dp
+    }
+    val glyph = when {
+        prominent -> 26.dp
+        compactCircle -> 22.dp
+        else -> 20.dp
     }
     Box(
         modifier
@@ -306,7 +326,7 @@ private fun VinylRailButton(
     ) {
         Box(
             Modifier
-                .size(if (prominent) 46.dp else 42.dp)
+                .size(visual)
                 .background(discColor, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
@@ -314,7 +334,7 @@ private fun VinylRailButton(
                 icon,
                 label,
                 tint = iconTint.copy(alpha = if (enabled) iconTint.alpha else iconTint.alpha * 0.38f),
-                modifier = Modifier.size(if (prominent) 26.dp else 22.dp),
+                modifier = Modifier.size(glyph),
             )
         }
     }
