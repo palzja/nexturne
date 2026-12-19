@@ -141,6 +141,24 @@ internal fun parsePlayer(root: kotlinx.serialization.json.JsonElement, videoId: 
 /** The video stream for the player's video mode: the largest H.264 stream up to [maxHeight] (720 p by default). */
 fun StreamSet.chooseVideo(maxHeight: Int = 720): VideoFormat? = videos.filter { it.height in 1..maxHeight }.maxByOrNull { it.height } ?: videos.minByOrNull { it.height }
 
+/**
+ * One video-only stream of a song for the player's video mode: the address and the identity its byte requests must wear.
+ *
+ * googlevideo bakes the minting client into the address (`c=` and `cver=`) and compares it against the request that
+ * comes back for the bytes; a mismatch gets the answer throttled to a trickle or refused with 403. [clientName] is what
+ * lets the player hand a refusal back as "ask the next client".
+ *
+ * The first two components are the pair the resolver used to return, so `val (format, agent) = ...` still reads right.
+ */
+data class VideoPick(
+    val format: VideoFormat,
+    /** The user agent of the client that minted [url]; the byte request must introduce itself as that client. */
+    val userAgent: String,
+    val url: String,
+    /** The name of that client, in [Clients.PLAYBACK_ORDER]'s terms. */
+    val clientName: String,
+)
+
 /** Picks the format to play: Opus when allowed (better at the same size), then by bitrate for the quality wanted. */
 fun StreamSet.choose(preferOpus: Boolean = true, highQuality: Boolean = true): AudioFormat? {
     val pool = if (preferOpus) formats.filter { it.isOpus }.ifEmpty { formats } else formats.filter { !it.isOpus }.ifEmpty { formats }

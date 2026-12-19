@@ -52,15 +52,6 @@ data class SpotifyTrackPage(
 
 data class SpotifyProfile(val name: String?, val username: String?, val avatarUrl: String?)
 
-/** A usable web-player token (never logged). */
-data class SpotifyToken(
-    val accessToken: String,
-    val clientId: String,
-    val expiresAtMs: Long,
-) {
-    override fun toString(): String = "SpotifyToken(clientId=$clientId, expiresAtMs=$expiresAtMs)"
-}
-
 /** The public embed page of a playlist or album (link import). */
 data class SpotifyEmbedPage(
     val title: String?,

@@ -8,7 +8,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import com.nocturne.music.AppGraph
 import com.nocturne.music.feature.spotify.SpotifyFeature
-import com.nocturne.music.feature.spotify.SpotifySignInException
 import com.nocturne.engine.applemusic.AppleMusicClient
 import com.nocturne.engine.applemusic.AppleTokenStore
 import com.nocturne.engine.spotify.CanvasMatch
@@ -164,7 +163,6 @@ class AnimatedCovers(private val context: Context, private val graph: AppGraph) 
         val api = SpotifyFeature.api
         if (!api.session.connected.value) return false
         if (System.currentTimeMillis() < api.canvasPausedUntil) return false
-        if (api.isFetchingToken) return false
         synchronized(this) { spotifyBadUntil[key]?.let { if (System.currentTimeMillis() < it) return false } }
         return true
     }
@@ -173,7 +171,6 @@ class AnimatedCovers(private val context: Context, private val graph: AppGraph) 
     private suspend fun spotifyCanvas(song: PlayingSong): String? {
         val api = SpotifyFeature.api
         try {
-            if (api.cachedToken() == null) api.token()
             val candidates = api.searchTracksForCanvas(CanvasMatch.searchQuery(song))
             for (c in CanvasMatch.rank(song, candidates).take(3)) {
                 val uri = c.uri ?: continue
@@ -186,8 +183,6 @@ class AnimatedCovers(private val context: Context, private val graph: AppGraph) 
             throw e
         } catch (e: SpotifyException.Busy) {
             api.canvasPausedUntil = System.currentTimeMillis() + 10 * 60_000L
-        } catch (e: SpotifySignInException) {
-            api.canvasPausedUntil = System.currentTimeMillis() + 60_000
         } catch (e: Exception) {
             Log.w(TAG, "canvas lookup: ${e.javaClass.simpleName}")
         }

@@ -45,13 +45,6 @@ enum class SpotifyProblem(val text: Int, val action: Int) {
     companion object {
         fun of(e: Throwable): SpotifyProblem =
             when (e) {
-                is SpotifySignInException ->
-                    when (e.reason) {
-                        is SpotifyException.SignInExpired -> EXPIRED
-                        is SpotifyException.Offline -> OFFLINE
-                        is SpotifyException.Busy -> BUSY
-                        else -> SIGN_IN
-                    }
                 is SpotifyException.SignInExpired -> EXPIRED
                 is SpotifyException.Busy -> BUSY
                 is SpotifyException.Changed -> CHANGED

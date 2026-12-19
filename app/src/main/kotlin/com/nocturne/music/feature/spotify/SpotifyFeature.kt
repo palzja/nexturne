@@ -12,8 +12,9 @@ import com.nocturne.music.ui.nav.Route
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Spotify (FEATURES.md section 19): sign-in with the user's own Spotify web session, the Spotify library (playlists
- * and Liked Songs) matched to YouTube Music, and saving them as Nocturne playlists. Spotify audio is never played.
+ * Spotify (FEATURES.md section 19): sign-in with Spotify's own email-code login (no browser and no password, the
+ * renewable credential sealed on this device), the Spotify library (playlists and Liked Songs) matched to YouTube
+ * Music, and saving them as Nocturne playlists. Spotify audio is never played.
  *
  * Ways in for other features:
  * - `Route.Feature(SpotifyFeature.PAGE)`: the Spotify page (connect / connected account).
@@ -37,6 +38,8 @@ object SpotifyFeature : Feature {
     val connected: StateFlow<Boolean> get() = api.session.connected
 
     override fun onAppStart(context: Context, graph: AppGraph) {
+        // the browser sign-in is gone: drop its cookie, its session file and its Keystore key (once per install)
+        SpotifyLegacy.wipeOnce(context.applicationContext)
         _api = SpotifyApi(context.applicationContext, graph).also { it.onAccountChange.add { SpotifyMatchCache.clear() } }
         // Library > Collections: "Spotify" first while an account is connected
         LibraryExtensions.collectionsTop = { scope -> SpotifyCollectionRow(onClick = { scope.open(Route.Feature(LIBRARY)) }) }

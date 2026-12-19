@@ -17,11 +17,15 @@
     <string name="spotify_open_library">Buka playlist Spotify</string>
 
     <string name="spotify_signin_title">Masuk ke Spotify</string>
-    <string name="spotify_signin_opening">Membuka halaman masuk</string>
-    <string name="spotify_signin_privacy">Ini halaman resmi Spotify. Nocturne tidak melihat kata sandi kamu.</string>
-    <string name="spotify_signin_offline">Tidak ada koneksi</string>
-    <string name="spotify_signin_connecting">Menghubungkan</string>
-    <string name="spotify_signin_store_failed">Gagal menyimpan login. Coba lagi.</string>
+    <string name="spotify_code_description">Masukkan email akun Spotify kamu. Spotify mengirim kode ke email itu, lalu kode tersebut yang dipakai untuk masuk — tidak ada kata sandi.</string>
+    <string name="spotify_code_email">Email Spotify</string>
+    <string name="spotify_code_field">Kode verifikasi</string>
+    <string name="spotify_code_sent_to">Kode dikirim ke %1$s. Cek kotak masuk (dan folder spam).</string>
+    <string name="spotify_code_send">Kirim kode</string>
+    <string name="spotify_code_verify">Masuk</string>
+    <string name="spotify_code_email_invalid">Masukkan alamat email yang benar.</string>
+    <string name="spotify_code_email_rejected">Spotify menolak email itu. Periksa lagi alamatnya.</string>
+    <string name="spotify_code_wrong">Kode salah atau sudah kedaluwarsa. Coba lagi.</string>
 
     <string name="spotify_liked_songs">Lagu yang Disukai</string>
     <string name="spotify_liked_suffix">%1$s (Spotify)</string>
@@ -54,5 +58,4 @@
     <string name="spotify_row_not_found">Tidak ada di YouTube Music</string>
     <string name="spotify_back">Tutup</string>
     <string name="spotify_tile_pitch">Bawa playlist kamu</string>
-    <string name="spotify_signin_offline_text">Periksa koneksi internet, lalu coba lagi.</string>
 </resources>

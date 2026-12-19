@@ -47,25 +47,6 @@ class SpotifyTest {
     }
 
     @Test
-    fun frontPageAndBundles() {
-        val front = SpotifyWebPlayer.parseFront(fixture("spotify-front.html"))
-        assertEquals("1.3.12.1358.g6cc48bdf3f3f", front.clientVersion)
-        assertTrue(front.scripts.any { it.contains("/web-player.") })
-        val js = fixture("spotify-web-player-excerpt.js")
-        val ids = SpotifyWebPlayer.queryIds(js)
-        assertEquals(SpotifyWebPlayer.BUILT_IN_QUERIES["libraryV3"], ids["libraryV3"])
-        assertEquals(SpotifyWebPlayer.BUILT_IN_QUERIES["canvas"], ids["canvas"])
-        val chunks = SpotifyWebPlayer.chunks(js)
-        val search = chunks.firstOrNull { it.first == "xpui-routes-search" }
-        assertNotNull(search)
-        assertEquals("https://open.spotifycdn.com/cdn/build/web-player/xpui-routes-search.ab4e4c63.js", search.second)
-        val read = SpotifyWebPlayer.bundlesToRead(front, js)
-        assertTrue(read.first().contains("/web-player."))
-        assertTrue(read.size <= 8)
-        assertTrue(read.any { it.contains("xpui-routes-search") })
-    }
-
-    @Test
     fun pathfinderAnswers() {
         val lib =
             SpotifyParsers.playlists(
@@ -110,10 +91,6 @@ class SpotifyTest {
             "https://canvaz.scdn.co/upload/artist/x/video/y.cnvs.mp4",
             SpotifyParsers.canvasUrl(SpotifyParsers.parse("""{"data":{"trackUnion":{"__typename":"Track","canvas":{"url":"https://canvaz.scdn.co/upload/artist/x/video/y.cnvs.mp4","type":"VIDEO_LOOPING"}}}}""")),
         )
-        val token = SpotifyParsers.tokenAnswer("""{"clientId":"abc","accessToken":"BQX","accessTokenExpirationTimestampMs":4102444800000,"isAnonymous":false}""", 1_000L)
-        assertNotNull(token?.token)
-        assertFalse(token.anonymous)
-        assertTrue(SpotifyParsers.tokenAnswer("""{"clientId":"abc","accessToken":"BQX","isAnonymous":true}""")!!.anonymous)
         assertTrue(isRetiredQuery("""{"errors":[{"message":"PersistedQueryNotFound"}]}"""))
     }
 

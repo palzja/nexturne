@@ -100,13 +100,12 @@ internal object Cmd {
     const val RADIO_CURRENT = "nocturne.RADIO_CURRENT"
     const val TOGGLE_LIBRARY = "nocturne.TOGGLE_LIBRARY"
     const val RELOAD = "nocturne.RELOAD"
-    const val SWAP_VERSION = "nocturne.SWAP_VERSION"
 
     val ALL =
         listOf(
             CMD_START_RADIO, SET_QUEUE, ENQUEUE, REMOVE, REMOVE_MANY, UNDO_REMOVE, MOVE, PLAY_NEXT_FROM_QUEUE, REMOVE_PLAYED, CLEAR_QUEUE, STOP_CLEAR,
             RADIO_ITEM, ACCEPT_SUGGESTION, SLEEP_START, SLEEP_END_OF_SONG, SLEEP_CANCEL, APP_VOLUME, SYSTEM_VOLUME, RETRY, SKIP,
-            TOGGLE_SHUFFLE, TOGGLE_LIKE, CYCLE_REPEAT, RADIO_CURRENT, TOGGLE_LIBRARY, RELOAD, SWAP_VERSION,
+            TOGGLE_SHUFFLE, TOGGLE_LIKE, CYCLE_REPEAT, RADIO_CURRENT, TOGGLE_LIBRARY, RELOAD,
         )
 }
 
@@ -860,19 +859,6 @@ class PlaybackService : MediaLibraryService() {
                 queue.startRadio(it)
             }
             Cmd.RELOAD -> exo.currentMediaItem?.let { guard.reloadFresh(it.mediaId) }
-            // the other cut of the playing song (audio-only <-> video): same queue slot, mapped position
-            Cmd.SWAP_VERSION -> PlaybackHub.collect<VersionSwapTarget>(ticket)?.let { target ->
-                val idx = exo.currentMediaItemIndex
-                val source = exo.currentMediaItem
-                if (idx !in 0 until exo.mediaItemCount || source?.mediaId != target.sourceId) return@let
-                val pos = target.mapPosition(exo.currentPosition)
-                val play = exo.playWhenReady
-                queue.arrange { p ->
-                    p.replaceMediaItem(idx, target.mediaItem)
-                    p.seekTo(idx, pos)
-                    p.playWhenReady = play
-                }
-            }
         }
         return null
     }

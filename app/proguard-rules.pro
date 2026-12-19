@@ -19,6 +19,12 @@
 -keep class ai.onnxruntime.** { *; }
 -dontwarn ai.onnxruntime.**
 
+# Spotify's sign-in and library services are read and written by hand on protobuf-javalite's streams; the library
+# reaches for sun.misc.Unsafe and the Android platform's optional classes, which R8 reports as missing.
+-dontwarn com.google.protobuf.**
+-keep class com.google.protobuf.CodedInputStream { *; }
+-keep class com.google.protobuf.CodedOutputStream { *; }
+
 # Kuromoji (Japanese romanization of lyrics) loads its dictionary classes reflectively.
 -keep class com.atilika.kuromoji.** { *; }
 -dontwarn com.atilika.kuromoji.**

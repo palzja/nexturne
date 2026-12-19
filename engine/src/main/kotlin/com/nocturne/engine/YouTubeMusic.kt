@@ -66,6 +66,7 @@ import com.nocturne.engine.parse.parseShelves
 import com.nocturne.engine.parse.parseSuggestions
 import com.nocturne.engine.parse.playbackTrackingUrl
 import com.nocturne.engine.stream.StreamResolver
+import com.nocturne.engine.stream.VideoPick
 import com.nocturne.engine.stream.chooseVideo
 import com.nocturne.engine.video.VideoMatch
 import kotlinx.serialization.json.JsonObject
@@ -83,8 +84,18 @@ class YouTubeMusic(
 ) {
     private val web = Clients.WEB_MUSIC
 
-    /** Video mode only needs the picture: no probing of every audio address first (the player reports refusals). */
-    private val videoStreams = StreamResolver(innerTube, verify = false)
+    /**
+     * Video mode only needs the picture: no probing of the audio addresses first (the player reports refusals).
+     * One resolver per set of skipped clients — a refusal adds one name, so only a handful exist.
+     */
+    private val videoResolvers = HashMap<Set<String>, StreamResolver>()
+
+    private fun videoStreams(skip: Set<String>): StreamResolver =
+        synchronized(videoResolvers) {
+            videoResolvers.getOrPut(skip.toSet()) {
+                StreamResolver(innerTube, Clients.PLAYBACK_ORDER.filterNot { it.clientName in skip }, verify = false)
+            }
+        }
 
     /** A session cookie with SAPISID is stored. */
     val signedIn: Boolean get() = innerTube.signedIn
@@ -275,14 +286,20 @@ class YouTubeMusic(
     suspend fun stream(videoId: String): StreamSet = streams.resolve(videoId)
 
     /**
-     * The video-only stream of a video for the player's video mode (largest up to [maxHeight]), with the user agent its
-     * bytes need; null when there is none.
+     * The video-only stream of a video for the player's video mode (largest up to [maxHeight]), with the identity its
+     * byte requests need; null when there is none.
+     *
+     * [skip] names the clients whose addresses googlevideo already refused for this song (their bytes are dressed as
+     * the client that minted them): they are not asked again, the next client in [Clients.PLAYBACK_ORDER] is.
      */
-    suspend fun videoStream(videoId: String, maxHeight: Int = 720): Pair<com.nocturne.engine.model.VideoFormat, String>? {
-        val set = videoStreams.resolve(videoId)
+    suspend fun videoStream(videoId: String, maxHeight: Int = 720, skip: Set<String> = emptySet()): VideoPick? {
+        val set = videoStreams(skip).resolve(videoId)
         val video = set.chooseVideo(maxHeight) ?: return null
-        return video to set.userAgent
+        return VideoPick(format = video, userAgent = set.userAgent, url = video.url, clientName = set.clientName)
     }
+
+    /** The clients video mode can ask for a picture, in order: a refusal of one moves on to the next. */
+    val videoClients: List<String> get() = Clients.PLAYBACK_ORDER.map { it.clientName }
 
     /**
      * YouTube Music's own audio/video pairing of a song (the music video of an audio track, or the reverse). YouTube

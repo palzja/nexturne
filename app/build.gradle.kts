@@ -324,6 +324,8 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.10.1")
     implementation("androidx.media3:media3-session:1.10.1")
     implementation("androidx.media3:media3-datasource-okhttp:1.10.1")
+    // Spotify's own sign-in (login5, client token) and library services speak protobuf (Apache-2.0)
+    implementation("com.google.protobuf:protobuf-javalite:4.35.0")
     // lyrics share video: H.264 + AAC MP4 from drawn frames and a clip of the song (Apache-2.0, same version as the player)
     implementation("androidx.media3:media3-transformer:1.10.1")
     implementation("androidx.media3:media3-effect:1.10.1")

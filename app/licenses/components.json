@@ -33,12 +33,12 @@
     },
     {
       "id": "protobuf",
-      "name": "Protocol Buffers (inside DataStore Preferences)",
+      "name": "Protocol Buffers (settings store and Spotify's native services)",
       "group": "library",
-      "use": "the file format of the settings store (repackaged protobuf-lite)",
+      "use": "the file format of the settings store (repackaged protobuf-lite) and the wire format of Spotify's own sign-in and library services",
       "url": "https://github.com/protocolbuffers/protobuf",
       "licences": ["BSD-3-Clause"],
-      "maven": ["androidx.datastore:datastore-preferences-external-protobuf"],
+      "maven": ["androidx.datastore:datastore-preferences-external-protobuf", "com.google.protobuf:protobuf-javalite"],
       "include": ["protobuf-LICENSE.txt"],
       "note": "The repackaged jar carries the licence conditions without the copyright line; the line is taken from the protobuf project's LICENSE."
     },

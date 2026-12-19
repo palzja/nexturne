@@ -162,22 +162,6 @@ object SpotifyParsers {
         return t.at("canvas", "url").str()
     }
 
-    /**
-     * The answer of open.spotify.com/api/token. Returns null for an unusable answer; [anonymous] tells a signed-out
-     * token apart (it is never used).
-     */
-    fun tokenAnswer(text: String, nowMs: Long = System.currentTimeMillis()): TokenAnswer? {
-        val o = runCatching { parse(text) }.getOrNull() as? JsonObject ?: return null
-        val access = o["accessToken"].str()?.takeIf { it.isNotBlank() }
-        val client = o["clientId"].str()?.takeIf { it.isNotBlank() }
-        val anonymous = o["isAnonymous"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content == "true" } ?: false
-        if (access == null || client == null) return TokenAnswer(null, anonymous)
-        val expires = o["accessTokenExpirationTimestampMs"].num()?.takeIf { it > nowMs } ?: (nowMs + 3_600_000L)
-        return TokenAnswer(SpotifyToken(access, client, expires), anonymous)
-    }
-
-    class TokenAnswer(val token: SpotifyToken?, val anonymous: Boolean)
-
     // ---------------------------------------------------------------- public embed page (link import)
 
     /** Reads the data block of open.spotify.com/embed/{playlist|album}/{id}. */

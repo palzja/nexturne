@@ -1,18 +1,5 @@
 package com.nocturne.music.feature.spotify
 
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.sp
-import android.annotation.SuppressLint
-import android.graphics.Bitmap
-import android.view.View
-import android.webkit.CookieManager
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,14 +15,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,89 +33,99 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.unit.sp
+import com.nocturne.engine.spotify.SpotifyException
 import com.nocturne.music.R
 import com.nocturne.music.core.feature.ScreenScope
 import com.nocturne.music.ui.icons.AuIcons
+import com.nocturne.music.ui.settings.AuTextField
 import com.nocturne.music.ui.theme.Au
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-
-private const val LOGIN_URL = "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
-private val ALLOWED = listOf("spotify.com", "scdn.co", "google.com", "gstatic.com", "facebook.com", "apple.com")
-private val PAGE_BG = Color(0xFF121212)
-
-private fun allowed(url: android.net.Uri): Boolean {
-    if (url.scheme != "https") return false
-    val h = url.host?.lowercase() ?: return false
-    return ALLOWED.any { h == it || h.endsWith(".$it") }
-}
-
-/** The device's own web-view user agent without the web-view markers, so the page sees mobile Chrome. */
-private fun mobileChromeUa(context: android.content.Context): String {
-    val fallback = "Mozilla/5.0 (Linux; Android)"
-    val ua = runCatching { WebSettings.getDefaultUserAgent(context) }.getOrNull() ?: return fallback
-    if (!ua.contains("Chrome/")) return fallback
-    return ua.replace("; wv)", ")")
-        .replace(Regex(" Version/[0-9.]+"), "")
-        .replace(Regex("; Build/[^;)]+"), "")
-        .replace(Regex(" Build/[^;)]+"), "")
-}
+import kotlinx.coroutines.withContext
 
 /**
- * Spotify sign-in (19.3) in an embedded browser on Spotify's official page. Done when the page lands on
- * https://open.spotify.com (page finish or a single-page address change) and the "sp_dc" session cookie exists: the
- * cookie is read once, the browser is hidden at once, and the sign-in is stored. No script bridge is added.
+ * Spotify sign-in (19.3) without a browser: the account's email, then the code Spotify mails to that address. The
+ * login is Spotify's own (login5, see [com.nocturne.music.feature.spotify.auth.SpotifyCodeAuth]), so no password is
+ * ever typed here and no session cookie exists on the device; the renewable credential is sealed with a Keystore key
+ * in the app's no-backup folder.
  */
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun SpotifyLoginScreen(scope: ScreenScope) {
-    // no screenshot, screen recording or recents picture while this page is on show (security audit SEC-15)
-    com.nocturne.music.ui.components.SecureScreen()
     val context = LocalContext.current
     val coroutines = rememberCoroutineScope()
-    var progress by remember { mutableFloatStateOf(0f) }
-    var painted by remember { mutableStateOf(false) }
-    var offline by remember { mutableStateOf(false) }
-    var connecting by remember { mutableStateOf(false) }
-    var done by remember { mutableStateOf(false) }
-    val web = remember { mutableStateOf<WebView?>(null) }
+    var email by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var codeLength by remember { mutableIntStateOf(0) }
+    var pending by remember { mutableStateOf<CompletableDeferred<String>?>(null) }
+    var working by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var codeSent by remember { mutableStateOf(false) }
+    val c = Au.colors
 
-    fun finish(cookie: String) {
-        if (done) return
-        done = true
-        connecting = true
-        web.value?.let { w ->
-            w.visibility = View.INVISIBLE
-            w.stopLoading()
+    fun signIn() {
+        if (working) return
+        if (!email.contains('@') || email.length > 254) {
+            error = context.getString(R.string.spotify_code_email_invalid)
+            return
         }
+        working = true
+        error = null
         coroutines.launch {
-            val ok = SpotifyFeature.api.connect(cookie)
-            if (ok) {
-                runCatching { CookieManager.getInstance().flush() }
+            try {
+                SpotifyFeature.api.connect(email.trim()) { length, _ ->
+                    val answer = CompletableDeferred<String>()
+                    withContext(Dispatchers.Main.immediate) {
+                        codeLength = length
+                        code = ""
+                        codeSent = true
+                        pending = answer
+                        working = false
+                    }
+                    try {
+                        answer.await()
+                    } finally {
+                        withContext(Dispatchers.Main.immediate) { pending = null }
+                    }
+                }
                 scope.back()
-            } else {
-                Toast.makeText(context, R.string.spotify_signin_store_failed, Toast.LENGTH_LONG).show()
-                done = false
-                connecting = false
-                web.value?.visibility = View.VISIBLE
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: SpotifyException) {
+                error =
+                    when (e) {
+                        is SpotifyException.SignInExpired ->
+                            context.getString(if (codeSent) R.string.spotify_code_wrong else R.string.spotify_code_email_rejected)
+                        is SpotifyException.Busy -> context.getString(R.string.spotify_error_busy)
+                        is SpotifyException.Offline -> context.getString(R.string.spotify_error_offline)
+                        else -> e.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.spotify_error_failed)
+                    }
+            } catch (e: Exception) {
+                error = e.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.spotify_error_failed)
+            } finally {
+                working = false
+                pending = null
             }
         }
     }
 
-    fun check(url: String?) {
-        val u = url?.let(android.net.Uri::parse) ?: return
-        if (u.scheme != "https" || u.host != "open.spotify.com") return
-        SpotifyWebData.cookie("sp_dc")?.let(::finish)
+    // back from the code step returns to the email, not out of the screen
+    BackHandler(enabled = pending != null) {
+        pending?.cancel()
+        pending = null
+        codeSent = false
+        codeLength = 0
+        code = ""
+        working = false
+        error = null
     }
 
-    BackHandler {
-        val w = web.value
-        if (w != null && w.canGoBack() && !connecting) w.goBack() else scope.back()
-    }
-
-    val c = Au.colors
     Box(Modifier.fillMaxSize().background(c.background)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -136,117 +134,84 @@ internal fun SpotifyLoginScreen(scope: ScreenScope) {
                 Spacer(Modifier.width(12.dp))
                 Text(
                     stringResource(R.string.spotify_signin_title),
-                    style = Au.type.title.copy(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+                    style = Au.type.title.copy(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold),
                     color = c.text,
                 )
             }
-            if (progress in 0.01f..0.99f && !offline) {
-                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(2.dp), color = SpotifyGreen, trackColor = Color.Transparent)
-            } else {
-                Spacer(Modifier.height(2.dp))
-            }
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).background(c.surface)) {
-                if (!offline) {
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        onRelease = { w ->
-                            if (web.value === w) web.value = null
-                            runCatching {
-                                w.stopLoading()
-                                w.destroy()
-                            }
-                        },
-                        factory = { ctx ->
-                            WebView(ctx).apply {
-                                // a WebView that is not MATCH_PARENT lays pages out with a zero viewport height (100vh
-                                // = 0): Spotify's sign-in page sits in an "inset: 0" box and stayed blank
-                                layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-                                setBackgroundColor(android.graphics.Color.rgb(0x12, 0x12, 0x12))
-                                settings.apply {
-                                    javaScriptEnabled = true
-                                    domStorageEnabled = true
-                                    allowFileAccess = false
-                                    allowContentAccess = false
-                                    userAgentString = mobileChromeUa(ctx)
-                                }
-                                CookieManager.getInstance().setAcceptCookie(true)
-                                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                                webChromeClient =
-                                    object : WebChromeClient() {
-                                        override fun onProgressChanged(view: WebView, newProgress: Int) {
-                                            progress = newProgress / 100f
-                                        }
-                                    }
-                                webViewClient =
-                                    object : WebViewClient() {
-                                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = !allowed(request.url)
-
-                                        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-                                            check(url)
-                                        }
-
-                                        override fun onPageCommitVisible(view: WebView, url: String?) {
-                                            painted = true
-                                        }
-
-                                        override fun onPageFinished(view: WebView, url: String?) {
-                                            painted = true
-                                            check(url)
-                                        }
-
-                                        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-                                            check(url)
-                                        }
-
-                                        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                                            if (request.isForMainFrame && !done) offline = true
-                                        }
-                                    }
-                                web.value = this
-                                loadUrl(LOGIN_URL)
-                            }
-                        },
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.Top,
+            ) {
+                Text(
+                    stringResource(R.string.spotify_code_description),
+                    style = Au.type.body.copy(fontWeight = FontWeight.Normal),
+                    color = c.muted,
+                )
+                Spacer(Modifier.height(20.dp))
+                AuTextField(
+                    value = email,
+                    onValueChange = {
+                        email = it.trim()
+                        error = null
+                    },
+                    label = stringResource(R.string.spotify_code_email),
+                    singleLine = true,
+                    keyboard = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    readOnly = working || pending != null,
+                    isError = error != null && !codeSent,
+                )
+                if (codeSent) {
+                    Spacer(Modifier.height(12.dp))
+                    AuTextField(
+                        value = code,
+                        onValueChange = { typed -> code = typed.filter(Char::isDigit).take(codeLength) },
+                        label = stringResource(R.string.spotify_code_field),
+                        singleLine = true,
+                        keyboard = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        readOnly = working,
+                        isError = error != null,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.spotify_code_sent_to, email),
+                        style = Au.type.small,
+                        color = c.muted,
                     )
                 }
-                if (!painted && !offline || connecting) {
-                    Column(
-                        Modifier.fillMaxSize().background(c.surface),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(ConnectIcons.SpotifyMark, null, tint = Color.Unspecified, modifier = Modifier.size(56.dp))
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            stringResource(if (connecting) R.string.spotify_signin_connecting else R.string.spotify_signin_opening),
-                            style = Au.type.small,
-                            color = c.muted,
-                        )
-                    }
+                error?.let {
+                    Spacer(Modifier.height(12.dp))
+                    Text(it, style = Au.type.small, color = c.accent)
                 }
-                if (offline) {
-                    Column(
-                        Modifier.fillMaxSize().padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(ConnectIcons.Alert, null, tint = c.muted, modifier = Modifier.size(40.dp))
-                        Spacer(Modifier.height(12.dp))
-                        Text(stringResource(R.string.spotify_signin_offline), style = com.nocturne.music.ui.settings.rowTitleStyle(), color = c.text)
-                        Spacer(Modifier.height(4.dp))
-                        Text(stringResource(R.string.spotify_signin_offline_text), style = Au.type.small, color = c.muted, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(16.dp))
-                        WideButton(stringResource(R.string.spotify_retry), modifier = Modifier.width(180.dp), container = c.accent, content = c.onAccent) {
-                            painted = false
-                            progress = 0f
-                            offline = false
+                Spacer(Modifier.height(20.dp))
+                WideButton(
+                    text = stringResource(if (codeSent) R.string.spotify_code_verify else R.string.spotify_code_send),
+                    enabled = if (codeSent) code.length == codeLength && codeLength > 0 else email.contains('@'),
+                    busy = working,
+                    container = c.accent,
+                    content = c.onAccent,
+                    onClick = {
+                        val waiting = pending
+                        when {
+                            waiting == null -> signIn()
+                            code.length == codeLength && codeLength > 0 -> {
+                                working = true
+                                waiting.complete(code)
+                            }
+                            else -> Unit
                         }
-                    }
+                    },
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Icon(AuIcons.Lock, null, tint = c.muted, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(R.string.spotify_privacy),
+                        style = Au.type.caption.copy(fontWeight = FontWeight.Normal),
+                        color = c.muted,
+                        textAlign = TextAlign.Center,
+                    )
                 }
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                Icon(AuIcons.Lock, null, tint = c.muted, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.spotify_signin_privacy), style = Au.type.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = c.muted)
             }
         }
     }

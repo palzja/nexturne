@@ -64,18 +64,19 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import coil3.compose.AsyncImage
+import com.nocturne.engine.stream.VideoPick
 import com.nocturne.music.AppGraph
 import com.nocturne.music.R
 import com.nocturne.music.feature.canvas.CanvasHooks
 import com.nocturne.music.feature.playback.PlaybackPrefs
 import com.nocturne.music.graph
 import com.nocturne.music.playback.PlayerConnection
-import com.nocturne.engine.net.BrowserAgents
 import com.nocturne.music.playback.RangedDataSource
 import com.nocturne.music.playback.VideoFinder
 import com.nocturne.music.playback.VideoLookup
@@ -244,15 +245,26 @@ private fun androidx.compose.foundation.layout.RowScope.PillLabel(text: String, 
     }
 }
 
-/** A resolved video stream: its address and how song time maps to it. */
-private class VideoStream(val url: String, val target: VideoTarget)
+/** A resolved video stream: the picture's address and the identity its bytes must wear, and how song time maps to it. */
+private class VideoStream(val pick: VideoPick, val target: VideoTarget)
+
+/** googlevideo's ways of saying it no longer honours an address; asking the same client again cannot help. */
+private val REFUSAL_CODES = setOf(403, 404, 410)
+
+/** [error] is googlevideo refusing the address being read, not a decoder or a network failure. */
+private fun isRefusal(error: PlaybackException): Boolean =
+    generateSequence<Throwable>(error) { it.cause }
+        .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+        .any { it.responseCode in REFUSAL_CODES }
 
 /**
  * The video over the current cover while video mode is on: the blurred cover (scale 1.3) on black under a black 22 %
  * veil, and the whole picture letterboxed (16:9 until known) between (status bar + 72 dp) and 56 dp above the bottom;
  * it fades in 300 ms after the first frame. The video player exists only while this is on screen and the app is in
  * front; in the background it pauses and is released after 3 s, and it is rebuilt at the audio position on return.
- * A song without a usable video turns back to Audio with a short message.
+ * Its bytes are fetched as the client that minted the address; when googlevideo refuses that address mid-stream
+ * (403/404/410) the next client is asked instead of the same URL. A song without a usable video turns back to Audio
+ * with a short message.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -273,8 +285,12 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
     val alpha = remember(item.mediaId) { Animatable(0f) }
     var stream by remember(item.mediaId) { mutableStateOf<VideoStream?>(null) }
     var attempt by remember(item.mediaId) { mutableIntStateOf(0) }
+    // clients whose addresses googlevideo refused for this song: each gets one fresh address, then the next client
+    val refused = remember(item.mediaId) { HashSet<String>() }
     var view by remember { mutableStateOf<TextureView?>(null) }
     var size by remember { mutableStateOf(VideoSize.UNKNOWN) }
+    // a frame has been drawn by this player (the fade may still be waiting for the picture to reach the sound)
+    var framed by remember(item.mediaId) { mutableStateOf(false) }
 
     // in front (started) or not; the video player is dropped 3 s after the app left the screen
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -310,6 +326,20 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
         if (!missing || asked) Toasts.show(context.getString(if (missing) R.string.core_video_missing else R.string.core_video_failed))
     }
 
+    /**
+     * Drops the picture and its fade, then resolves a fresh address: the next client after a refusal, or a fresh mint
+     * of the same one. The fade starts at 0 again so a new stream cannot pop in at the old picture's place.
+     */
+    fun retry() {
+        stream = null
+        framed = false
+        scope.launch { alpha.snapTo(0f) }
+        scope.launch {
+            delay(if (attempt == 0) 1_000 else 3_000)
+            attempt++
+        }
+    }
+
     LaunchedEffect(item.mediaId, attempt) {
         VideoMode.busy = true
         CanvasHooks.videoModeActive.value = true
@@ -319,11 +349,12 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
                 giveUp(missing = true)
                 return@LaunchedEffect
             }
-            val found = graph.youtube.videoStream(target.videoId, VideoFinder.maxHeight(context, graph))
+            // never ask a client that already refused this song: the engine moves on to the next one
+            val found = graph.youtube.videoStream(target.videoId, VideoFinder.maxHeight(context, graph), refused.toSet())
             if (found == null) {
                 giveUp(missing = true)
             } else {
-                stream = VideoStream(found.first.url, target)
+                stream = VideoStream(found, target)
             }
         } catch (e: CancellationException) {
             throw e
@@ -350,18 +381,23 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
     if (s == null || !alive) return
     val exo =
         remember(s) {
-            // the bytes under a browser agent, like the audio path (SongSources): some networks refuse the
-            // Apple-client agent that minted the address while a Chrome agent passes
+            // the bytes under the identity of the client that minted the address: googlevideo compares the request
+            // that fetches against the client named in the URL (c=/cver=), and a mismatch gets a throttled trickle or
+            // a 403 — the audio path dresses as the browser the web clients ask for, this one as its own mint
             val http =
                 OkHttpDataSource.Factory(graph.http)
-                    .setUserAgent(BrowserAgents.chrome140)
-                    .setDefaultRequestProperties(mapOf("Accept-Encoding" to "identity"))
-            // video buffer 6-14 s, start after 0.8 s (1.5 s after a stall), at most 8 MB
+                    .setUserAgent(s.pick.userAgent)
+                    .setDefaultRequestProperties(
+                        mapOf(
+                            "Accept-Encoding" to "identity",
+                            "Origin" to "https://www.youtube.com",
+                            "Referer" to "https://www.youtube.com/",
+                        ),
+                    )
+            // video buffer 10-25 s, start after 0.5 s (1 s after a stall): a cushion to catch up with, no byte cap
             val load =
                 DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(6_000, 14_000, 800, 1_500)
-                    .setTargetBufferBytes(8 * 1024 * 1024)
-                    .setPrioritizeTimeOverSizeThresholds(false)
+                    .setBufferDurationsMs(10_000, 25_000, 500, 1_000)
                     .build()
             ExoPlayer.Builder(context.applicationContext)
                 .setMediaSourceFactory(DefaultMediaSourceFactory(RangedDataSource.Factory(http)))
@@ -376,7 +412,7 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
                     // first load) lands inside an mdat atom and ExoPlayer then fails with
                     // ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ("Skipping atom with length > 2147483647").
                     // The first sound-synced seek happens in the keep-in-step loop below, after STATE_READY.
-                    setMediaItem(MediaItem.fromUri(s.url))
+                    setMediaItem(MediaItem.fromUri(s.pick.url))
                     prepare()
                 }
         }
@@ -385,6 +421,7 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
             object : Player.Listener {
                 override fun onRenderedFirstFrame() {
                     // the stream starts at its own beginning; the picture only counts once it is at the sound's place
+                    framed = true
                     if (abs(exo.currentPosition - s.target.videoMs(player.positionMs())) > 1_500) return
                     VideoMode.busy = false
                     scope.launch { alpha.animateTo(1f, tween(300)) }
@@ -396,13 +433,15 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
 
                 override fun onPlayerError(error: PlaybackException) {
                     android.util.Log.w("NocturneVideo", "video player of ${item.mediaId} failed: ${error.errorCodeName}", error)
-                    // a fresh address once or twice (they expire or get refused), then back to audio
-                    if (attempt < 2) {
-                        stream = null
-                        scope.launch {
-                            delay(if (attempt == 0) 1_000 else 3_000)
-                            attempt++
-                        }
+                    // a refusal of this address: the client that minted it is done for this song, so the next client is
+                    // asked instead of handing the same URL back; anything else gets a fresh address once or twice
+                    if (isRefusal(error) && refused.add(s.pick.clientName)) {
+                        val exhausted = refused.containsAll(graph.youtube.videoClients)
+                        val why = if (exhausted) "no client left" else "asking the next client"
+                        android.util.Log.w("NocturneVideo", "video of ${item.mediaId}: ${s.pick.clientName} refused, $why")
+                        if (!exhausted && attempt < 2) retry() else giveUp(missing = false)
+                    } else if (attempt < 2) {
+                        retry()
                     } else {
                         giveUp(missing = false)
                     }
@@ -414,50 +453,49 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
             exo.release()
         }
     }
-    // keep the picture in step with the sound (the audio is master): every 250 ms while playing, 1 s while paused
+    // keep the picture in step with the sound (the audio is master): every 180 ms while playing, 1 s while paused
     LaunchedEffect(exo, player) {
-        var lastJump = 0L
+        // how long the seek that has not landed yet is taking: that is the lead the next one aims ahead with
+        var seekStartedAt = 0L
+        var seekLeadMs = 180L
+        var lastSeekAt = 0L
         var waitingSince = 0L
+
+        fun seek(positionMs: Long) {
+            exo.seekTo(positionMs.coerceAtLeast(0L))
+            lastSeekAt = System.currentTimeMillis()
+            seekStartedAt = lastSeekAt
+        }
+
         while (isActive) {
             val playing = player.isPlaying
-            if (front) {
-                val want = s.target.videoMs(player.positionMs())
-                val dur = exo.duration.takeIf { it != C.TIME_UNSET && it > 0 }
-                val now = System.currentTimeMillis()
-                val ready = exo.playbackState == Player.STATE_READY
-                val base = player.speed.coerceIn(0.25f, 2f)
-                // hold the last frame near the video's end
-                val atEnd = dur != null && want >= dur - 200
-                exo.playWhenReady = playing && !atEnd
-                if (dur != null && atEnd) {
-                    if (ready && exo.currentPosition < dur - 400) exo.seekTo(dur - 200)
-                } else {
-                    val err = exo.currentPosition - want
-                    when {
-                        // no seek before the stream is ready: the file is a fragmented DASH mp4 and a seek on an
-                        // unprepared source reopens it inside itself, where the mp4 parser reads garbage
-                        !ready -> Unit
-                        !playing -> {
-                            if (abs(err) > 250) exo.seekTo(want)
-                            if (exo.playbackParameters.speed != base) exo.playbackParameters = PlaybackParameters(base)
-                        }
-                        abs(err) > 350 -> {
-                            if (now - lastJump > (if (ready) 1_500 else 4_000)) {
-                                // land a little ahead while it buffers, so it catches up with the audio
-                                exo.seekTo(want + if (ready) 0 else 300)
-                                lastJump = now
-                            }
-                            if (exo.playbackParameters.speed != base) exo.playbackParameters = PlaybackParameters(base)
-                        }
-                        abs(err) > 100 -> {
-                            // 5-10 % faster or slower until it lines up
-                            val k = 0.05f + 0.05f * ((abs(err) - 100) / 250f)
-                            exo.playbackParameters = PlaybackParameters(base * if (err < 0) 1f + k else 1f - k)
-                        }
-                        exo.playbackParameters.speed != base -> exo.playbackParameters = PlaybackParameters(base)
-                    }
-                    // a video that stays unready for 20 s while the audio plays counts as stalled
-                    if (playing && !ready) {
+            if (!front) {
+                exo.playWhenReady = false
+                delay(1_000)
+                continue
+            }
+            val now = System.currentTimeMillis()
+            val state = exo.playbackState
+            val ready = state == Player.STATE_READY
+            val buffering = state == Player.STATE_BUFFERING
+            // the seek has landed (the player is ready again): its wall time, smoothed, is what the next one aims with
+            if (seekStartedAt > 0L && ready) {
+                seekLeadMs = ((seekLeadMs + (now - seekStartedAt)) / 2).coerceIn(0L, 500L)
+                seekStartedAt = 0L
+            }
+            val want = s.target.videoMs(player.positionMs())
+            val dur = exo.duration.takeIf { it != C.TIME_UNSET && it > 0 }
+            val base = player.speed.coerceIn(0.25f, 2f)
+            // hold the last frame near the video's end
+            val atEnd = dur != null && want >= dur - 200
+            exo.playWhenReady = playing && !atEnd
+            when {
+                // a stream still loading has nothing to sync against and is no stall; a seek on it would reopen the
+                // fragmented DASH mp4 inside itself, where the parser reads garbage
+                buffering -> waitingSince = 0L
+                !ready -> {
+                    // a picture that stays unready for 20 s while the audio plays counts as stalled
+                    if (playing) {
                         if (waitingSince == 0L) waitingSince = now
                         if (now - waitingSince > 20_000) {
                             android.util.Log.w("NocturneVideo", "video of ${item.mediaId} stalled")
@@ -468,10 +506,38 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
                         waitingSince = 0L
                     }
                 }
-            } else {
-                exo.playWhenReady = false
+                atEnd -> if (dur != null && exo.currentPosition < dur - 400) seek(dur - 200)
+                !playing -> {
+                    waitingSince = 0L
+                    if (abs(exo.currentPosition - want) > 250) seek(want)
+                    if (exo.playbackParameters.speed != base) exo.playbackParameters = PlaybackParameters(base)
+                }
+                else -> {
+                    waitingSince = 0L
+                    val err = exo.currentPosition - want
+                    when {
+                        // too far gone for a nudge: seek, once per cooldown, aiming where the sound will have got to
+                        // by the time the seek has landed
+                        abs(err) > 300 -> {
+                            if (now - lastSeekAt > 900) seek(want + seekLeadMs)
+                            if (exo.playbackParameters.speed != base) exo.playbackParameters = PlaybackParameters(base)
+                        }
+                        // small drift is caught by the rate, up to 15 % faster or slower, never by a jump
+                        abs(err) > 100 -> {
+                            val nudge = (-err / 650f).coerceIn(-0.15f, 0.15f)
+                            exo.playbackParameters = PlaybackParameters(base * (1f + nudge))
+                        }
+                        exo.playbackParameters.speed != base -> exo.playbackParameters = PlaybackParameters(base)
+                    }
+                }
             }
-            delay(if (playing) 250 else 1_000)
+            // a fresh stream puts its first frame on screen before it has reached the sound's place (the gate above
+            // then stays shut): show it as soon as it is there, whatever it opened at
+            if (ready && framed && alpha.value == 0f && abs(exo.currentPosition - want) <= 300) {
+                VideoMode.busy = false
+                scope.launch { alpha.animateTo(1f, tween(300)) }
+            }
+            delay(if (playing) 180 else 1_000)
         }
     }
 

@@ -49,8 +49,6 @@ import com.nocturne.music.feature.sound.eq.EqStore
 import com.nocturne.music.playback.PlaybackHub
 import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.playback.QualityUpgrade
-import com.nocturne.music.playback.VersionSwap
-import com.nocturne.music.playback.VersionSwapLookup
 import com.nocturne.music.playback.SleepState
 import com.nocturne.music.playback.isVideoSong
 import com.nocturne.music.ui.components.Toasts
@@ -169,8 +167,6 @@ private fun PlayerMenu(
     val liked = rememberLiked(graph, item)
     val download by remember(item.mediaId) { graph.db.downloads().observe(item.mediaId) }.collectAsState(initial = null)
     val video = VideoMode.isVideo(item.mediaId, item.isVideoSong)
-    val versionLookups by VersionSwap.lookups.collectAsState()
-    val versionLookup = versionLookups[item.mediaId] ?: VersionSwapLookup.Idle
     var details by remember(item.mediaId) { mutableStateOf(false) }
     if (details) DetailsDialog(graph, player, track.toEntity()) { details = false }
     // lyrics offset: the dialog and its storage already exist, the menu only had no way in
@@ -323,25 +319,6 @@ private fun PlayerMenu(
                 onDismiss()
                 VideoMode.choose(graph, item.mediaId, !video)
             }, icon = AuIcons.Video)
-            AuMenuItem(
-                stringResource(
-                    when (versionLookup) {
-                        VersionSwapLookup.Resolving -> R.string.menus_version_searching
-                        VersionSwapLookup.Missing -> if (item.isVideoSong) R.string.menus_no_audio_version else R.string.menus_no_video_version
-                        else -> if (item.isVideoSong) R.string.menus_convert_to_audio else R.string.menus_convert_to_video
-                    },
-                ),
-                onClick = {
-                    onDismiss()
-                    Toasts.show(context.getString(R.string.menus_version_searching))
-                    graph.scope.launch {
-                        val target = VersionSwap.resolve(graph, item)
-                        if (target == null) Toasts.show(context.getString(R.string.menus_version_missing))
-                        else if (player.current?.mediaId == target.sourceId) player.swapVersion(target)
-                    }
-                },
-                icon = if (item.isVideoSong) AuIcons.Music else AuIcons.Video,
-            )
             AuMenuItem(stringResource(R.string.menus_details), onClick = { details = true }, icon = AuIcons.Info)
             if (item.mediaId in pins) {
                 AuMenuItem(stringResource(R.string.menus_upgrade_quality), onClick = {

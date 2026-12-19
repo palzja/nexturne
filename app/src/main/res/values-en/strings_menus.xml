@@ -129,12 +129,6 @@
     <string name="menus_now_playing_layout">Now Playing layout</string>
     <string name="menus_upgrade_quality">Upgrade quality</string>
     <string name="menus_revert_original">Revert to original</string>
-    <string name="menus_convert_to_video">Switch to video</string>
-    <string name="menus_convert_to_audio">Switch to audio</string>
-    <string name="menus_version_missing">The other version was not found</string>
-    <string name="menus_version_searching">Searching for version…</string>
-    <string name="menus_no_audio_version">Audio version not found</string>
-    <string name="menus_no_video_version">Video version not found</string>
     <string name="menus_pin_short">Pin</string>
     <string name="menus_unpin_short">Unpin</string>
 </resources>

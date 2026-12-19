@@ -14,6 +14,7 @@ The app uses the open-source components below; each keeps its own licence.
 | Auvalys (https://auvalys.id) | GPL-3.0 | the whole application: this fork renames its package, resources and text but keeps its code |
 | Metrolist (https://github.com/MetrolistGroup/Metrolist) | GPL-3.0 | some translations and constant values that came into Auvalys through the old Auralys app |
 | SongRec (https://github.com/marin-m/SongRec) | GPL-3.0 | the audio fingerprint method used by music recognition |
+| Melo | GPL-3.0 | Spotify's native email-code sign-in (login5, hashcash, client token) and the encrypted session vault, ported from the project's Spotify work |
 | InnerTubeX (https://github.com/MetrolistGroup/innertubex) | GPL-3.0 | the YouTube stream resolution engine (client catalogue, player-cipher tiers, PoToken contracts) that mints the playable and downloadable addresses |
 | QuackJS (https://github.com/MetrolistGroup/quackjs) | GPL-3.0 | the Kotlin-only YouTube player signature deciphering and n transforms that InnerTubeX runs |
 
