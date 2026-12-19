@@ -49,43 +49,59 @@ fun VinylLyricPreview(
     if (!enabled || item == null || !visible) return
 
     val repo = remember(graph) { LyricsRepository.get(graph) }
+    val state by remember(repo, item.mediaId) { repo.state(item) }.collectAsState(initial = LyricsState.Loading)
+    val lyrics = (state as? LyricsState.Ready)?.lyrics?.takeIf { it.songId == item.mediaId } ?: return
     key(item.mediaId) {
-        val state by remember(repo, item.mediaId) { repo.state(item) }.collectAsState(initial = LyricsState.Loading)
-        val lyrics = (state as? LyricsState.Ready)?.lyrics?.takeIf { it.songId == item.mediaId } ?: return@key
-        val ink = LocalContentColor.current
-        val interaction = remember { MutableInteractionSource() }
-        val clickable = modifier.fillMaxWidth().clickable(interaction, indication = null, role = Role.Button, onClick = onOpen)
-        if (!lyrics.synced) {
-            val lines = remember(lyrics.doc) { lyrics.doc.lines.filter { !it.background && it.text.isNotBlank() }.take(3) }
-            if (lines.isEmpty()) return@key
-            // Plain lyrics have no invented position or progression: just their first three actual lines.
-            Column(clickable, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)) {
-                lines.forEachIndexed { index, line ->
-                    VinylPreviewLine(line.text, dominant = index == 0, active = false, ink = ink, compact = compact)
+        VinylLyricContent(
+            player, lyrics, onOpen, modifier, compact,
+            paused = { sheet?.hidden?.value == true || LyricsBridge.covered || !life.isAtLeast(Lifecycle.State.STARTED) },
+        )
+    }
+}
+
+/** Keep early exits in a normal composable function, not inside Compose's inline key block (R8 dex lowering). */
+@Composable
+private fun VinylLyricContent(
+    player: PlayerConnection,
+    lyrics: SongLyrics,
+    onOpen: () -> Unit,
+    modifier: Modifier,
+    compact: Boolean,
+    paused: () -> Boolean,
+) {
+    val ink = LocalContentColor.current
+    val interaction = remember { MutableInteractionSource() }
+    val clickable = modifier.fillMaxWidth().clickable(interaction, indication = null, role = Role.Button, onClick = onOpen)
+    if (!lyrics.synced) {
+        val lines = remember(lyrics.doc) { lyrics.doc.lines.filter { !it.background && it.text.isNotBlank() }.take(3) }
+        if (lines.isEmpty()) return
+        // Plain lyrics have no invented position or progression: just their first three actual lines.
+        Column(clickable, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)) {
+            lines.forEachIndexed { index, line ->
+                VinylPreviewLine(line.text, dominant = index == 0, active = false, ink = ink, compact = compact)
+            }
+        }
+    } else {
+        if (lyrics.timeline.mainLines.isEmpty()) return
+        // A song, document or offset change starts a fresh clock, rather than inheriting the old song's time.
+        key(lyrics.timeline, lyrics.offsetMs) {
+            val ticker = rememberLyricsTicker(
+                player,
+                lyrics.offsetMs,
+                paused = paused,
+            )
+            val initialTime = remember(player, lyrics.timeline, lyrics.offsetMs) { player.positionMs() + lyrics.offsetMs }
+            val window by remember(lyrics.timeline, ticker) {
+                derivedStateOf {
+                    val tick = ticker.time
+                    // Before the first frame, use the actual position (including offset), not the ticker's zero.
+                    vinylLyricWindow(lyrics.timeline, if (ticker.nowNanos == 0L) initialTime else tick)
                 }
             }
-        } else {
-            if (lyrics.timeline.mainLines.isEmpty()) return@key
-            // A song, document or offset change starts a fresh clock, rather than inheriting the old song's time.
-            key(lyrics.timeline, lyrics.offsetMs) {
-                val ticker = rememberLyricsTicker(
-                    player,
-                    lyrics.offsetMs,
-                    paused = { sheet?.hidden?.value == true || LyricsBridge.covered || !life.isAtLeast(Lifecycle.State.STARTED) },
-                )
-                val initialTime = remember(player, lyrics.timeline, lyrics.offsetMs) { player.positionMs() + lyrics.offsetMs }
-                val window by remember(lyrics.timeline, ticker) {
-                    derivedStateOf {
-                        val tick = ticker.time
-                        // Before the first frame, use the actual position (including offset), not the ticker's zero.
-                        vinylLyricWindow(lyrics.timeline, if (ticker.nowNanos == 0L) initialTime else tick)
-                    }
-                }
-                Column(clickable, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)) {
-                    window.previous?.let { VinylPreviewLine(it, dominant = false, active = false, ink = ink, compact = compact) }
-                    window.current?.let { VinylPreviewLine(it, dominant = true, active = window.active, ink = ink, compact = compact) }
-                    window.next?.let { VinylPreviewLine(it, dominant = false, active = false, ink = ink, compact = compact) }
-                }
+            Column(clickable, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)) {
+                window.previous?.let { VinylPreviewLine(it, dominant = false, active = false, ink = ink, compact = compact) }
+                window.current?.let { VinylPreviewLine(it, dominant = true, active = window.active, ink = ink, compact = compact) }
+                window.next?.let { VinylPreviewLine(it, dominant = false, active = false, ink = ink, compact = compact) }
             }
         }
     }
