@@ -196,36 +196,41 @@ private fun SongMenu(track: Track, ctx: MenuContext, scope: ScreenScope, dismiss
             dismiss()
             ShareLinks.send(context, ShareLinks.song(id), song.title)
         }
+        val edit = QuickTile(LibIcons.Edit, stringResource(R.string.menus_edit)) { show(MenuDialog.EditSong(song)) }
         val tiles =
-            if (isStored) {
-                listOfNotNull(QuickTile(LibIcons.Edit, stringResource(R.string.menus_edit)) { show(MenuDialog.EditSong(song)) }, addTo, share.takeIf { !isLocal })
-            } else {
-                listOf(
-                    QuickTile(AuIcons.Next, stringResource(R.string.menus_play_next)) {
+            when {
+                // from the player menu: only what that menu does not offer (its header heart already covers liking)
+                ctx.fromPlayer -> listOfNotNull(edit.takeIf { isStored })
+                isStored -> listOfNotNull(edit, addTo, share.takeIf { !isLocal })
+                else ->
+                    listOf(
+                        QuickTile(AuIcons.Next, stringResource(R.string.menus_play_next)) {
+                            dismiss()
+                            MenuActions.playNext(context, scope) { listOf(track) }
+                        },
+                        addTo,
+                        share,
+                    )
+            }
+        if (tiles.isNotEmpty()) QuickTiles(tiles)
+        if (!ctx.fromPlayer) {
+            MenuGroup {
+                if (!isLocal) {
+                    MenuRow(AuIcons.Radio, stringResource(R.string.menus_start_radio), stringResource(R.string.menus_desc_radio)) {
                         dismiss()
-                        MenuActions.playNext(context, scope) { listOf(track) }
-                    },
-                    addTo,
-                    share,
-                )
-            }
-        QuickTiles(tiles)
-        MenuGroup {
-            if (!isLocal) {
-                MenuRow(AuIcons.Radio, stringResource(R.string.menus_start_radio), stringResource(R.string.menus_desc_radio)) {
-                    dismiss()
-                    MenuActions.startRadio(context, scope, song.toTrack())
+                        MenuActions.startRadio(context, scope, song.toTrack())
+                    }
                 }
-            }
-            if (isStored) {
-                MenuRow(com.nocturne.music.ui.components.SpecIcons.PlaylistPlay, stringResource(R.string.menus_play_next)) {
-                    dismiss()
-                    MenuActions.playNext(context, scope) { listOf(song.toTrack()) }
+                if (isStored) {
+                    MenuRow(com.nocturne.music.ui.components.SpecIcons.PlaylistPlay, stringResource(R.string.menus_play_next)) {
+                        dismiss()
+                        MenuActions.playNext(context, scope) { listOf(song.toTrack()) }
+                    }
                 }
-            }
-            MenuRow(AuIcons.Queue, stringResource(R.string.menus_add_to_queue)) {
-                dismiss()
-                MenuActions.addToQueue(context, scope) { listOf(song.toTrack()) }
+                MenuRow(AuIcons.Queue, stringResource(R.string.menus_add_to_queue)) {
+                    dismiss()
+                    MenuActions.addToQueue(context, scope) { listOf(song.toTrack()) }
+                }
             }
         }
         MenuGroup {
@@ -284,59 +289,77 @@ private fun SongMenu(track: Track, ctx: MenuContext, scope: ScreenScope, dismiss
             }
         }
         if (!isLocal) {
-            MenuGroup {
-                DownloadMenuRow(
-                    dl,
-                    failedError = download?.error,
-                    onDownload = {
-                        graph.scope.launch {
-                            ensure()
-                            Downloads.enqueue(context, graph, listOf(id))
-                        }
-                    },
-                    onCancel = { Downloads.cancel(context, graph, listOf(id)) },
-                    onRemove = { Downloads.remove(context, graph, listOf(id)) },
-                )
+            if (ctx.fromPlayer) {
+                // the player menu has the download row: here only the action it lacks
                 if (dl == DlState.DONE && Build.VERSION.SDK_INT >= 29) {
-                    MenuRow(LibIcons.Folder, stringResource(R.string.menus_save_device), stringResource(R.string.menus_save_device_desc)) {
-                        dismiss()
-                        Downloads.saveToDevice(context, graph, id)
-                    }
+                    MenuGroup { SaveToDeviceRow(context, graph, id, dismiss) }
+                }
+            } else {
+                MenuGroup {
+                    DownloadMenuRow(
+                        dl,
+                        failedError = download?.error,
+                        onDownload = {
+                            graph.scope.launch {
+                                ensure()
+                                Downloads.enqueue(context, graph, listOf(id))
+                            }
+                        },
+                        onCancel = { Downloads.cancel(context, graph, listOf(id)) },
+                        onRemove = { Downloads.remove(context, graph, listOf(id)) },
+                    )
+                    if (dl == DlState.DONE && Build.VERSION.SDK_INT >= 29) SaveToDeviceRow(context, graph, id, dismiss)
                 }
             }
         }
-        MenuGroup {
-            val artists = MenuActions.openableArtists(song.toTrack().artists)
-            if (!episode && artists.isNotEmpty()) {
-                MenuRow(LibIcons.Person, stringResource(R.string.menus_view_artist), artists.joinToString(", ") { it.name }) {
-                    if (artists.size == 1) {
-                        dismiss()
-                        scope.open(MenuActions.artistRoute(artists[0].id!!))
-                    } else {
-                        show(MenuDialog.Artists(artists))
-                    }
-                }
-            }
-            val albumId = song.albumId
-            if (albumId != null) {
-                if (episode || albumId.startsWith("MPSP")) {
-                    MenuRow(LibIcons.Mic, stringResource(R.string.menus_view_podcast), song.albumTitle) {
-                        dismiss()
-                        scope.open(MenuActions.podcastRoute(albumId))
-                    }
-                    PodcastSaveRow(scope, albumId, song.albumTitle)
+        if (!ctx.fromPlayer || !isLocal) {
+            MenuGroup {
+                if (ctx.fromPlayer) {
+                    // only "Muat ulang": album, artist and details are rows of the player menu itself
+                    RefetchRow(scope, track, isStored)
                 } else {
-                    MenuRow(LibIcons.Disc, stringResource(R.string.menus_view_album), song.albumTitle) {
-                        dismiss()
-                        scope.open(MenuActions.albumRoute(albumId))
+                    val artists = MenuActions.openableArtists(song.toTrack().artists)
+                    if (!episode && artists.isNotEmpty()) {
+                        MenuRow(LibIcons.Person, stringResource(R.string.menus_view_artist), artists.joinToString(", ") { it.name }) {
+                            if (artists.size == 1) {
+                                dismiss()
+                                scope.open(MenuActions.artistRoute(artists[0].id!!))
+                            } else {
+                                show(MenuDialog.Artists(artists))
+                            }
+                        }
+                    }
+                    val albumId = song.albumId
+                    if (albumId != null) {
+                        if (episode || albumId.startsWith("MPSP")) {
+                            MenuRow(LibIcons.Mic, stringResource(R.string.menus_view_podcast), song.albumTitle) {
+                                dismiss()
+                                scope.open(MenuActions.podcastRoute(albumId))
+                            }
+                            PodcastSaveRow(scope, albumId, song.albumTitle)
+                        } else {
+                            MenuRow(LibIcons.Disc, stringResource(R.string.menus_view_album), song.albumTitle) {
+                                dismiss()
+                                scope.open(MenuActions.albumRoute(albumId))
+                            }
+                        }
+                    }
+                    if (!isLocal) {
+                        RefetchRow(scope, track, isStored)
+                        MenuRow(LibIcons.Info, stringResource(R.string.menus_details)) { show(MenuDialog.Details(song)) }
                     }
                 }
             }
-            if (!isLocal) {
-                RefetchRow(scope, track, isStored)
-                MenuRow(LibIcons.Info, stringResource(R.string.menus_details)) { show(MenuDialog.Details(song)) }
-            }
         }
+    }
+}
+
+/** "Simpan ke perangkat" for a finished download. */
+@Composable
+private fun SaveToDeviceRow(context: android.content.Context, graph: com.nocturne.music.AppGraph, id: String, dismiss: () -> Unit) {
+    MenuRow(LibIcons.Folder, stringResource(R.string.menus_save_device), stringResource(R.string.menus_save_device_desc)) {
+        dismiss()
+        Downloads.saveToDevice(context, graph, id)
     }
 }
 

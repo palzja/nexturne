@@ -19,6 +19,8 @@ data class MenuContext(
     val uploads: Boolean = false,
     /** Opened on an online playlist page: "Select all" enters selection there. */
     val onSelectAll: (() -> Unit)? = null,
+    /** Opened from the full player's "more actions" row: the player menu already offers the common actions. */
+    val fromPlayer: Boolean = false,
 )
 
 /**

@@ -37,6 +37,8 @@ import com.nocturne.music.feature.appearance.NowPlayingLayoutDialog
 import com.nocturne.music.feature.appearance.NowPlayingPrefs
 import com.nocturne.music.feature.menus.DetailsDialog
 import com.nocturne.music.feature.menus.DownloadMenuRow
+import com.nocturne.music.feature.menus.MenuContext
+import com.nocturne.music.feature.menus.Menus
 import com.nocturne.music.feature.lyrics.LyricsRepository
 import com.nocturne.music.feature.lyrics.OffsetDialog
 import com.nocturne.music.feature.playback.PlaybackDialogs
@@ -366,7 +368,8 @@ private fun PlayerMenu(
         state.lastRow.forEach {
             AuMenuItem(stringResource(R.string.look_more_actions), onClick = {
                 onDismiss()
-                ItemMenus.open(item.toTrack())
+                // the song menu trimmed to the actions this menu does not already offer
+                Menus.open(item.toTrack(), MenuContext(fromPlayer = true))
             }, icon = menuIcon(PlayerMenuEntry.MORE))
         }
     }
