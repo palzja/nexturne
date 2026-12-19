@@ -41,10 +41,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -70,6 +72,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import coil3.compose.AsyncImage
 import com.nocturne.engine.stream.VideoPick
 import com.nocturne.music.AppGraph
 import com.nocturne.music.R
@@ -77,6 +80,7 @@ import com.nocturne.music.feature.canvas.CanvasHooks
 import com.nocturne.music.feature.playback.PlaybackPrefs
 import com.nocturne.music.graph
 import com.nocturne.music.playback.InnerTubeXStreams
+import com.nocturne.music.playback.NewPipeVideo
 import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.playback.VideoFinder
 import com.nocturne.music.playback.VideoLookup
@@ -93,6 +97,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -284,6 +289,18 @@ private const val IGNORE_DRIFT_MS = 40L
 /** A picture unready this long while the sound plays counts as stalled. */
 private const val STALL_MS = 20_000L
 
+/** How long one extractor may spend on a picture before the next one is asked (ReChord's own deadlines). */
+private const val ITX_WAIT_MS = 10_000L
+private const val NEWPIPE_WAIT_MS = 26_000L
+private const val ENGINE_WAIT_MS = 12_000L
+
+/** After InnerTubeX answers nothing for a song, the catalogue is left alone this long (ReChord's 10 minutes). */
+private const val ITX_COOLDOWN_MS = 10 * 60_000L
+
+/** Wall clock until which InnerTubeX is skipped: its empty answer would otherwise cost a whole stage on every retry. */
+@Volatile
+private var innerTubeCoolUntil = 0L
+
 /** [error] is googlevideo refusing the address being read, not a decoder or a network failure. */
 private fun isRefusal(error: PlaybackException): Boolean =
     generateSequence<Throwable>(error) { it.cause }
@@ -302,6 +319,14 @@ private fun isContainerError(error: PlaybackException): Boolean =
 
 /** A picture minted by InnerTubeX: the headers it returns already name the client that minted it. */
 private fun innerTubePicture(source: VideoSource): Picture =
+    Picture(source.url, source.hls, source.height, source.headers, source.profileId)
+
+/**
+ * NewPipe's picture. Its address comes from the watch page instead of a player call, so it is bound to no client
+ * identity; the bytes are asked for as a browser — the dressing [NewPipeVideo] returns, and the same one the engine's
+ * addresses already wear in [com.nocturne.music.playback.SongSources].
+ */
+private fun newPipePicture(source: VideoSource): Picture =
     Picture(source.url, source.hls, source.height, source.headers, source.profileId)
 
 /**
@@ -325,13 +350,14 @@ private fun enginePicture(pick: VideoPick): Picture =
     )
 
 /**
- * The video over the current cover while video mode is on: solid black (so the song's cover is never seen under or
- * around the picture), and the whole picture letterboxed (16:9 until known) between (status bar + 72 dp) and 56 dp
- * above the bottom; it fades in 300 ms after the first frame. The video player exists only while this is on screen and
- * the app is in front; in the background it pauses and is released after 3 s, and it is rebuilt at the audio position on
- * return. Its bytes are fetched as the client that minted the address; when googlevideo refuses that address mid-stream
- * (403/404/410) the next client is asked instead, and when the container will not parse the HLS answer of the same
- * video is asked once. A song without a usable video turns back to Audio with a short message.
+ * The video over the current cover while video mode is on: the song's cover blown up and blurred under the picture (the
+ * cover area keeps its colour instead of turning into a black hole), with the whole picture letterboxed (16:9 until
+ * known) between (status bar + 72 dp) and 56 dp above the bottom; it fades in 300 ms after the first frame. The video
+ * player exists only while this is on screen and the app is in front; in the background it pauses and is released
+ * after 3 s, and it is rebuilt at the audio position on return. Its bytes are fetched as the client that minted the
+ * address; when googlevideo refuses that address mid-stream (403/404/410) the next client is asked instead, and when
+ * the container will not parse the HLS answer of the same video is asked once. A song without a usable video turns back
+ * to Audio with a short message.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -411,6 +437,19 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
         }
     }
 
+    /**
+     * One InnerTubeX ask, with a deadline. The catalogue sets no timeout of its own, and a call that never returns
+     * keeps the picture from ever being mounted: the pill shows Video, nothing else happens, and the cover simply stays
+     * on screen — the shape of both failing builds. A timed-out stage is treated as an empty one, so the next extractor
+     * is asked.
+     */
+    suspend fun itxPicture(videoId: String, cap: Int, allowHls: Boolean, skip: Set<String>): VideoSource? =
+        withTimeoutOrNull(ITX_WAIT_MS) {
+            InnerTubeXStreams.resolveVideo(videoId, cap, allowHls = allowHls, skipClients = skip)
+        }.also {
+            if (it == null) Log.w(TAG, "video of $videoId: innertubex answered nothing (allowHls=$allowHls)")
+        }
+
     LaunchedEffect(item.mediaId, attempt) {
         VideoMode.busy = true
         CanvasHooks.videoModeActive.value = true
@@ -423,21 +462,45 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
             val cap = VideoFinder.maxHeight(context, graph)
             // never ask a client that already refused this song: the resolver moves on to the next one
             val skip = refused.toSet()
-            // InnerTubeX is the address the phone can actually play (the engine's Apple clients are refused on some
-            // networks): its progressive answer first, then its HLS ladder — and straight to HLS once a progressive
-            // container proved unparseable for this song. On IO, as the audio path resolves.
-            val minted =
-                withContext(Dispatchers.IO) {
-                    if (preferHls) {
-                        InnerTubeXStreams.resolveVideo(target.videoId, cap, allowHls = true, skipClients = skip)
-                    } else {
-                        InnerTubeXStreams.resolveVideo(target.videoId, cap, allowHls = false, skipClients = skip)
-                            ?: InnerTubeXStreams.resolveVideo(target.videoId, cap, allowHls = true, skipClients = skip)
-                    }
-                }
+            // Three extractors behind three deadlines, the way ReChord runs them. InnerTubeX mints as one of its
+            // catalogue's clients (the same catalogue that mints the audio this phone plays); NewPipe works the watch
+            // page itself and solves the signature and the `n` throttling there, which is why it still answers when the
+            // catalogue has nothing; the engine's own clients are the last word. A stage without a deadline is a stage
+            // that can hang for the length of the song: the picture never appears, the pill stays on Video and the
+            // cover just sits there, which is exactly what Build 18 and 19 did.
             val picture =
-                minted?.let(::innerTubePicture)
-                    ?: graph.youtube.videoStream(target.videoId, cap, skip)?.let(::enginePicture)
+                withContext(Dispatchers.IO) {
+                    val started = System.currentTimeMillis()
+                    val itx =
+                        if (System.currentTimeMillis() < innerTubeCoolUntil) {
+                            Log.i(TAG, "video of ${target.videoId}: innertubex cooling down, straight to newpipe")
+                            null
+                        } else {
+                            val first = if (preferHls) null else itxPicture(target.videoId, cap, allowHls = false, skip)
+                            first
+                                ?: itxPicture(target.videoId, cap, allowHls = true, skip)
+                                ?: run {
+                                    // nothing usable for this song: an empty catalogue answer costs a whole stage, so
+                                    // it is left alone for a while instead of being asked again on every retry
+                                    innerTubeCoolUntil = System.currentTimeMillis() + ITX_COOLDOWN_MS
+                                    Log.w(TAG, "video of ${target.videoId}: innertubex no picture, cooling down")
+                                    null
+                                }
+                        }
+                    val found =
+                        itx?.let(::innerTubePicture)
+                            ?: withTimeoutOrNull(NEWPIPE_WAIT_MS) {
+                                NewPipeVideo.video(target.videoId, cap, graph.http, preferHls = preferHls)
+                            }?.let(::newPipePicture)
+                            ?: withTimeoutOrNull(ENGINE_WAIT_MS) { graph.youtube.videoStream(target.videoId, cap, skip) }
+                                ?.let(::enginePicture)
+                    if (found != null) {
+                        Log.i(TAG, "video of ${target.videoId}: picture found in ${System.currentTimeMillis() - started} ms")
+                    } else {
+                        Log.w(TAG, "video of ${target.videoId}: no extractor had a picture")
+                    }
+                    found
+                }
             if (picture == null) {
                 // nothing asked had a picture: a first attempt means the song has none, a later one that it failed
                 giveUp(missing = attempt == 0)
@@ -647,9 +710,17 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
     }
 
     Box(modifier.graphicsLayer { this.alpha = alpha.value }) {
-        // solid black behind the picture: nothing of the song's cover may show around or under a video that is on
-        // screen (while it is still loading the whole layer stays transparent, so the cover is what the user sees)
+        // the song's cover, blown up and blurred, under the picture: what the cover area already looked like while a
+        // video loads, and what keeps the card from turning into a black hole when the picture takes a moment (or a
+        // whole song) to arrive
         Box(Modifier.fillMaxSize().background(Color.Black))
+        AsyncImage(
+            item.mediaMetadata.artworkUri,
+            null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.3f; scaleY = 1.3f }.blur(40.dp),
+        )
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // inside the square cover card: the whole card; over the full-screen cover: between the header and the pill
             val fullScreen = abs((maxHeight - maxWidth).value) > 4f

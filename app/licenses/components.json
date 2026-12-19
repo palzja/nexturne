@@ -43,6 +43,66 @@
       "note": "The repackaged jar carries the licence conditions without the copyright line; the line is taken from the protobuf project's LICENSE."
     },
     {
+      "id": "newpipe-extractor",
+      "name": "NewPipeExtractor (video mode's second extractor)",
+      "group": "library",
+      "use": "video mode's fallback extractor: it works the watch page itself and solves YouTube's signature and `n` throttling there, which is what keeps a music video playable when the stream catalogue has no usable picture for it",
+      "url": "https://github.com/TeamNewPipe/NewPipeExtractor",
+      "licences": ["GPL-3.0", "GPL-3.0-or-later"],
+      "pomLicences": ["GNU General Public License v3.0 or later"],
+      "maven": ["com.github.TeamNewPipe:NewPipeExtractor"],
+      "shared": ["gpl-3.0.txt"],
+      "version": "v0.26.3",
+      "note": "Pinned to v0.26.3, not v0.26.4: the newer player-JS parser fails with \"Could not parse deobfuscation function\" on the current player build, which blocks the ciphered formats entirely."
+    },
+    {
+      "id": "nanojson",
+      "name": "nanojson (Team NewPipe fork)",
+      "group": "library",
+      "use": "the JSON reader NewPipeExtractor parses YouTube's answers with",
+      "url": "https://github.com/mmastrac/nanojson",
+      "licences": ["Apache-2.0"],
+      "maven": ["com.github.TeamNewPipe:nanojson"],
+      "shared": ["apache-2.0.txt"],
+      "version": "e9d656d"
+    },
+    {
+      "id": "jsoup",
+      "name": "jsoup",
+      "group": "library",
+      "use": "the HTML parser NewPipeExtractor reads YouTube's watch page with",
+      "url": "https://jsoup.org",
+      "licences": ["MIT"],
+      "pomLicences": ["The MIT License"],
+      "maven": ["org.jsoup:jsoup"],
+      "shared": ["mit.txt"],
+      "version": "1.22.2"
+    },
+    {
+      "id": "jsr305",
+      "name": "FindBugs JSR-305 annotations",
+      "group": "library",
+      "use": "the @Nonnull annotations NewPipeExtractor's API is compiled against",
+      "url": "https://code.google.com/p/jsr-305/",
+      "licences": ["Apache-2.0"],
+      "pomLicences": ["The Apache Software License, Version 2.0"],
+      "maven": ["com.google.code.findbugs:jsr305"],
+      "shared": ["apache-2.0.txt"],
+      "version": "3.0.2"
+    },
+    {
+      "id": "rhino",
+      "name": "Rhino (Mozilla JavaScript engine)",
+      "group": "library",
+      "use": "runs YouTube's player JavaScript for NewPipeExtractor, which is how the stream signature and the `n` parameter get solved",
+      "url": "https://github.com/mozilla/rhino",
+      "licences": ["MPL-2.0"],
+      "pomLicences": ["Mozilla Public License, Version 2.0"],
+      "maven": ["org.mozilla:rhino", "org.mozilla:rhino-engine"],
+      "shared": ["mpl-2.0.txt"],
+      "version": "1.8.1"
+    },
+    {
       "id": "material-icons",
       "name": "Material Icons (Rounded)",
       "group": "icons",
