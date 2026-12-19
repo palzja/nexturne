@@ -24,6 +24,8 @@
     <string name="go_to_artist">Go to artist</string>
     <string name="queue">Queue</string>
     <string name="now_playing">Now playing</string>
+    <string name="vinyl_landscape">Rotate to landscape</string>
+    <string name="vinyl_portrait">Return to portrait</string>
     <string name="see_all">See all</string>
 
     <string name="load_failed">Couldn\'t load</string>

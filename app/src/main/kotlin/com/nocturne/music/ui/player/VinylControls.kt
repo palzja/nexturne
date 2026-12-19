@@ -18,12 +18,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +42,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import com.nocturne.music.AppGraph
 import com.nocturne.music.R
 import com.nocturne.music.core.feature.LocalPlayerSheet
@@ -54,14 +60,35 @@ internal fun VinylControls(
     item: MediaItem?,
     ink: PlayerInk,
     compact: Boolean,
+    landscape: Boolean,
+    onToggleOrientation: (() -> Unit)?,
     onMore: (MenuAnchor?) -> Unit,
     title: @Composable () -> Unit,
     lyricLine: @Composable () -> Unit,
     footer: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val liked = rememberLiked(graph, item)
     val position = rememberPositionState(player, paused = LocalPlayerSheet.current?.hidden)
-    val canRestart by remember(position) { derivedStateOf { position.value > 3_000L } }
+    val controller = player.controller
+    var positionChanges by remember(controller) { mutableIntStateOf(0) }
+    DisposableEffect(controller) {
+        val listener = object : Player.Listener {
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                positionChanges++
+            }
+        }
+        controller?.addListener(listener)
+        onDispose { controller?.removeListener(listener) }
+    }
+    val currentPosition = remember(position, controller) {
+        derivedStateOf {
+            val sampled = position.value
+            // A paused seek does not restart the position sampler, but the times and Previous still update.
+            (if (positionChanges > 0) player.positionMs() else sampled).coerceAtLeast(0L)
+        }
+    }
+    val canRestart by remember(currentPosition) { derivedStateOf { currentPosition.value > 3_000L } }
     val ready = item != null && player.controller != null
     val canPrevious = ready && (player.hasPreviousNow() || canRestart)
     val canNext = ready && player.hasNextNow()
@@ -134,48 +161,108 @@ internal fun VinylControls(
             onClick = { player.next() },
         )
     }
+    val orientationButton: @Composable () -> Unit = {
+        VinylRailButton(
+            icon = if (landscape) AuIcons.FullscreenExit else AuIcons.Fullscreen,
+            label = stringResource(if (landscape) R.string.vinyl_portrait else R.string.vinyl_landscape),
+            ink = ink,
+            enabled = onToggleOrientation != null,
+            onClick = { onToggleOrientation?.invoke() },
+        )
+    }
 
-    Column(Modifier.fillMaxWidth()) {
-        // Five 48 dp targets plus four 2 dp gaps need 248 dp without overlapping touches.
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(if (compact) 156.dp else 248.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Column(
-                Modifier.weight(1f).fillMaxHeight().padding(end = 16.dp, bottom = 4.dp),
-                verticalArrangement = Arrangement.Bottom,
-            ) {
+    Column(modifier.fillMaxWidth()) {
+        if (landscape) {
+            // The landscape pane scrolls as a whole; no fixed-height rail squeezes the credits.
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 CompositionLocalProvider(LocalContentColor provides ink.ink, LocalTextStyle provides Au.type.item) {
                     title()
                 }
-                CompositionLocalProvider(LocalContentColor provides ink.sub, LocalTextStyle provides Au.type.label) {
+                CompositionLocalProvider(LocalContentColor provides ink.ink, LocalTextStyle provides Au.type.label) {
                     lyricLine()
                 }
+                VinylTimeRow(currentPosition, player.durationMs, ink)
             }
-            if (compact) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+            Spacer(Modifier.height(8.dp))
+            // Six 48 dp targets and five 4 dp gaps occupy 308 dp, without overlapping touches.
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                previousButton()
+                playButton()
+                nextButton()
+                likeButton()
+                menuButton()
+                orientationButton()
+            }
+        } else {
+            // Six 48 dp targets plus five 2 dp gaps need 298 dp without overlapping touches.
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(if (compact) 156.dp else 298.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().padding(end = 16.dp, bottom = 4.dp),
+                    verticalArrangement = Arrangement.Bottom,
+                ) {
+                    // Credits stay below the overlapping disc; the three lyric lines fill the lower-left area.
+                    CompositionLocalProvider(LocalContentColor provides ink.ink, LocalTextStyle provides Au.type.item) {
+                        title()
+                    }
+                    Spacer(Modifier.height(if (compact) 2.dp else 12.dp))
+                    Box(Modifier.weight(1f, fill = false).fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
+                        CompositionLocalProvider(LocalContentColor provides ink.ink, LocalTextStyle provides Au.type.label) {
+                            lyricLine()
+                        }
+                    }
+                    Spacer(Modifier.height(if (compact) 2.dp else 10.dp))
+                    VinylTimeRow(currentPosition, player.durationMs, ink)
+                }
+                if (compact) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            orientationButton()
+                            menuButton()
+                            likeButton()
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            previousButton()
+                            playButton()
+                            nextButton()
+                        }
+                    }
+                } else {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        orientationButton()
                         menuButton()
                         likeButton()
                         previousButton()
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         playButton()
                         nextButton()
                     }
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    menuButton()
-                    likeButton()
-                    previousButton()
-                    playButton()
-                    nextButton()
                 }
             }
         }
         Spacer(Modifier.height(8.dp))
         footer()
+    }
+}
+
+/** Read only rounded seconds, so the credits and controls do not recompose on each 100 ms position tick. */
+@Composable
+private fun VinylTimeRow(position: State<Long>, duration: Long, ink: PlayerInk) {
+    val times by remember(position, duration) {
+        derivedStateOf {
+            val elapsedSeconds = position.value / 1_000L
+            val remainingSeconds = if (duration > 0L) (duration - position.value).coerceAtLeast(0L) / 1_000L else null
+            elapsedSeconds to remainingSeconds
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(formatTime(times.first * 1_000L), style = Au.type.caption, color = ink.sub)
+        times.second?.let { Text("-" + formatTime(it * 1_000L), style = Au.type.caption, color = ink.sub) }
     }
 }
 

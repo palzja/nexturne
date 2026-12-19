@@ -132,6 +132,7 @@ import com.nocturne.music.feature.appearance.LookPrefs
 import com.nocturne.music.feature.appearance.NowPlayingLayout
 import com.nocturne.music.feature.appearance.NowPlayingPrefs
 import com.nocturne.music.feature.appearance.SliderStyle
+import com.nocturne.music.feature.lyrics.VinylLyricPreview
 import com.nocturne.music.graph
 import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.ui.components.Toasts
@@ -200,6 +201,7 @@ fun FullPlayer(
     val fullCoverPref by prefs.state(LookPrefs.FullScreenCover)
     val sliderStyle by prefs.state(LookPrefs.Slider)
     val keepOn by prefs.state(LookPrefs.KeepScreenOn)
+    val nowPlayingLayout by prefs.state(NowPlayingPrefs.Layout)
     val hideStatusInFull by prefs.state(com.nocturne.music.feature.lyrics.LyricsPrefs.HideStatusBar)
 
     // the cover <-> lyrics motion (7D.2): the wanted state, its progress and the flying picture
@@ -221,6 +223,9 @@ fun FullPlayer(
     // the player stays composed after closing (hidden): each opening still starts like a fresh one, with the cover
     // shown and the queue and menu closed
     val sheetView = LocalPlayerSheet.current
+    val vinylOrientation = rememberVinylOrientation(
+        enabled = nowPlayingLayout == NowPlayingLayout.VINYL && !hideThumb && sheetView?.hidden?.value != true,
+    )
     LaunchedEffect(sheetView) {
         val hidden = sheetView?.hidden ?: return@LaunchedEffect
         snapshotFlow { hidden.value }.collect { h ->
@@ -256,14 +261,26 @@ fun FullPlayer(
             .draggable(dragState, Orientation.Vertical, onDragStopped = { v -> sheet.release(-v) }),
     ) {
         if (landscape) {
-            LandscapePlayer(player, graph, sheet, item, ink, sliderStyle, glass, hideThumb, showLyrics, lyricsSlot, open, onCollapse, onMore, { morph.toggle() })
+            LandscapePlayer(
+                player, graph, sheet, item, ink, sliderStyle, glass, hideThumb, showLyrics, lyricsSlot,
+                open, { vinylOrientation.cleanup(); onCollapse() }, onMore, { morph.toggle() }, vinylOrientation.toggle,
+            )
         } else {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     CoverLayer(player, sheet, item, hideThumb, fullBleed, ink, morph)
                     if (lyricsSlot != null && com.nocturne.music.feature.performance.PerfHooks.lyricsComposed(showLyrics)) LyricsLayer(player, lyricsSlot, morph)
                 }
-                Controls(player, graph, item, ink, sliderStyle, glass, showLyrics, lyricsFull, open, onCollapse, onMore = onMore, lyricsSlot != null, toggleLyrics = { morph.toggle() }, morph = morph)
+                Controls(
+                    player, graph, item, ink, sliderStyle, glass, showLyrics, lyricsFull, open,
+                    onCollapse = { vinylOrientation.cleanup(); onCollapse() },
+                    onMore = onMore,
+                    hasLyrics = lyricsSlot != null,
+                    toggleLyrics = { morph.toggle() },
+                    morph = morph,
+                    landscape = landscape,
+                    onToggleOrientation = vinylOrientation.toggle,
+                )
                 Spacer(Modifier.height(dockSpace + if (lyricsFull) 0.dp else navInset))
             }
             // the cover flying between its place and the title row's small cover
@@ -874,6 +891,8 @@ private fun ColumnScope.Controls(
     toggleLyrics: () -> Unit,
     morph: LyricsMorph? = null,
     volume: Boolean = true,
+    landscape: Boolean = false,
+    onToggleOrientation: (() -> Unit)? = null,
 ) {
     val layout by graph.prefs.state(NowPlayingPrefs.Layout)
     val hideThumbnail by graph.prefs.state(LookPrefs.HideThumbnail)
@@ -885,17 +904,15 @@ private fun ColumnScope.Controls(
             item = item,
             ink = ink,
             compact = config.orientation == Configuration.ORIENTATION_LANDSCAPE || config.screenHeightDp < 620,
+            landscape = landscape,
+            onToggleOrientation = onToggleOrientation,
             onMore = onMore,
             title = {
                 TitleBlock(player, graph, item, ink, glass, false, open, onCollapse, onMore, morph,
                     showActions = false, horizontalPadding = 0.dp)
             },
             lyricLine = {
-                if (morph != null) {
-                    SmallLineSlot(player, morph, hasLyrics, toggleLyrics, horizontalPadding = 0.dp)
-                } else if (hasLyrics) {
-                    PlayerSlots.lyricLine?.invoke(player, toggleLyrics, Modifier.fillMaxWidth())
-                }
+                VinylLyricPreview(player, toggleLyrics, compact = landscape || config.screenHeightDp < 620)
             },
             footer = {
                 if (volume) VolumeRow(player, ink, ios = sliderStyle == SliderStyle.IOS)
@@ -1448,11 +1465,13 @@ private fun LandscapePlayer(
     onCollapse: () -> Unit,
     onMore: (MenuAnchor?) -> Unit,
     toggleLyrics: () -> Unit,
+    onToggleOrientation: (() -> Unit)?,
 ) {
     val density = LocalDensity.current
     val status = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
     val nav = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val vertical = maxOf(status, nav)
+    val layout by graph.prefs.state(NowPlayingPrefs.Layout)
     // with the lyrics open the controls keep 0.8 of the lyrics' width (was 0.65: the song's title in the compact header
     // was cut to a few letters on a phone held sideways)
     val controlsWeight by animateFloatAsState(if (showLyrics) 0.8f else 1f, label = "weight")
@@ -1475,7 +1494,8 @@ private fun LandscapePlayer(
                     if (issue != null) {
                         PlaybackErrorView(player, issue, ink, Modifier.fillMaxSize().padding(32.dp))
                     } else {
-                        val side = (minOf(maxWidth, maxHeight) - 40.dp).coerceAtLeast(0.dp)
+                        val frame = if (layout == NowPlayingLayout.VINYL) 0.dp else 40.dp
+                        val side = (minOf(maxWidth, maxHeight) - frame).coerceAtLeast(0.dp)
                         Box(Modifier.size(side + 40.dp), contentAlignment = Alignment.Center) {
                             CoverPager(player, sheet, item, hideThumb, fullBleed = false, side = side)
                         }
@@ -1485,7 +1505,10 @@ private fun LandscapePlayer(
         }
         Column(Modifier.weight(controlsWeight).fillMaxHeight().padding(top = status)) {
             Spacer(Modifier.weight(1f))
-            Controls(player, graph, item, ink, sliderStyle, glass, showLyrics, false, open, onCollapse, onMore, lyricsSlot != null, toggleLyrics, volume = volume)
+            Controls(
+                player, graph, item, ink, sliderStyle, glass, showLyrics, false, open, onCollapse, onMore,
+                lyricsSlot != null, toggleLyrics, volume = volume, landscape = true, onToggleOrientation = onToggleOrientation,
+            )
             Spacer(Modifier.weight(1f))
         }
     }

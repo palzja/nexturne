@@ -1,5 +1,6 @@
 package com.nocturne.music.ui.player
 
+import android.content.res.Configuration
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -84,6 +86,7 @@ fun VinylStage(
     positionMs: () -> Long = { 0L },
     durationMs: Long = 0L,
     onSeek: ((Long) -> Unit)? = null,
+    landscape: Boolean = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE,
 ) {
     val c = Au.colors
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -133,7 +136,7 @@ fun VinylStage(
     Box(modifier) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val density = LocalDensity.current
-            val geometry = with(density) { RecordGeometry(Size(maxWidth.toPx(), maxHeight.toPx())) }
+            val geometry = with(density) { RecordGeometry(Size(maxWidth.toPx(), maxHeight.toPx()), landscape) }
             val radiusDp = with(density) { geometry.radius.toDp() }
             val left = with(density) { (geometry.center.x - geometry.radius).toDp() }
             val top = with(density) { (geometry.center.y - geometry.radius).toDp() }
@@ -142,7 +145,7 @@ fun VinylStage(
             // Soft resting shadow under the disc.
             Box(
                 Modifier.fillMaxSize().drawWithCache {
-                    val g = RecordGeometry(size)
+                    val g = RecordGeometry(size, landscape)
                     val at = g.center + Offset(g.radius * 0.024f, g.radius * 0.057f)
                     val outer = (g.radius * 1.16f).coerceAtLeast(1f)
                     val shadow = Brush.radialGradient(
@@ -211,7 +214,7 @@ fun VinylStage(
             // Static plinth mount, cue lever and gimbal base of the tonearm.
             Box(
                 Modifier.fillMaxSize().drawWithCache {
-                    val g = RecordGeometry(size)
+                    val g = RecordGeometry(size, landscape)
                     val u = g.unit
                     val mountSize = Size(u * 0.148f, u * 0.248f)
                     val mount = g.pivot - Offset(mountSize.width * 0.5f, mountSize.height * 0.34f)
@@ -271,13 +274,13 @@ fun VinylStage(
                             }
                         } else Modifier.semantics { contentDescription = "Vinyl record" },
                     )
-                    .pointerInput(durationMs, onSeek) {
+                    .pointerInput(durationMs, onSeek, landscape) {
                     val seek = onSeek ?: return@pointerInput
                     if (durationMs <= 0L) return@pointerInput
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        val g = RecordGeometry(Size(size.width.toFloat(), size.height.toFloat()))
-                        if ((down.position - g.center).getDistance() > g.radius * 1.04f) return@awaitEachGesture
+                        val g = RecordGeometry(Size(size.width.toFloat(), size.height.toFloat()), landscape)
+                        if (!g.containsVisibleRecord(down.position)) return@awaitEachGesture
 
                         var from = shownLatest
                         var last = down.position
@@ -306,7 +309,7 @@ fun VinylStage(
                     }
                 },
             ) {
-                val g = RecordGeometry(size)
+                val g = RecordGeometry(size, landscape)
                 if (g.radius <= 1f) return@Canvas
                 val u = g.unit
                 val raised = maxOf(pauseLift, seekLift)
@@ -340,31 +343,49 @@ fun VinylStage(
     }
 }
 
-private const val RECORD_WIDTH_FRACTION = 0.703f
-private const val RECORD_HEIGHT_FRACTION = 0.446f
+private const val RECORD_WIDTH_FRACTION = 0.78f
+private const val RECORD_HEIGHT_FRACTION = 0.49f
+// Keep the existing arm's proportions when enlarging the wax, independent of the layout's width cap.
+private const val RECORD_ARM_UNIT_FRACTION = 0.703f
+private const val LANDSCAPE_RECORD_WIDTH_FRACTION = 0.44f
+private const val LANDSCAPE_RECORD_HEIGHT_FRACTION = 0.46f
 
 /**
  * Disc/arm layout for one stage size: the disc sits left, the arm pivot top-right, and [reach] is the arm length in the
  * same unit space as [unit] so the stylus [tip] lands on the groove ring for any progress between 0 and 1.
+ * Portrait is an oversized left-clipped close-up; landscape keeps the whole disc inside its own pane.
  */
-private class RecordGeometry(size: Size) {
-    val radius = minOf(size.width * RECORD_WIDTH_FRACTION, size.height * RECORD_HEIGHT_FRACTION)
-    val unit = radius / RECORD_WIDTH_FRACTION
-    val reach = (radius * 1.39f).coerceAtLeast(1f)
+internal class RecordGeometry(private val size: Size, landscape: Boolean = false) {
+    val radius = if (landscape) {
+        minOf(size.width * LANDSCAPE_RECORD_WIDTH_FRACTION, size.height * LANDSCAPE_RECORD_HEIGHT_FRACTION)
+    } else {
+        minOf(size.width * RECORD_WIDTH_FRACTION, size.height * RECORD_HEIGHT_FRACTION)
+    }
+    val unit = radius / RECORD_ARM_UNIT_FRACTION
+    val reach = (radius * if (landscape) 1.24f else 1.39f).coerceAtLeast(1f)
     val outer = radius * 0.952f
     val inner = radius * 0.565f
     val center: Offset
     val pivot: Offset
 
     init {
-        pivot = Offset(
-            size.width * 0.895f,
-            maxOf(size.width * 0.125f, unit * 0.088f).coerceAtMost(radius * 1.6f),
-        )
-        val vertical = radius - pivot.y
-        val maxDistance = (reach + inner - radius * 0.02f).coerceAtLeast(0f)
-        val maxHorizontal = sqrt((maxDistance * maxDistance - vertical * vertical).coerceAtLeast(0f))
-        center = Offset(maxOf(size.width * 0.163f, pivot.x - maxHorizontal), radius)
+        if (landscape) {
+            center = Offset(size.width * 0.46f, size.height * 0.50f)
+            pivot = Offset(
+                (center.x + radius * 1.11f).coerceAtMost(size.width - unit * 0.09f),
+                (center.y - radius * 0.62f).coerceAtLeast(unit * 0.13f),
+            )
+        } else {
+            pivot = Offset(
+                size.width * 0.895f,
+                maxOf(size.width * 0.125f, unit * 0.088f).coerceAtMost(radius * 1.6f),
+            )
+            val vertical = radius - pivot.y
+            // On short panes move the disc just enough right for the real stylus to reach the inner groove.
+            val maxDistance = (reach + inner - radius * 0.02f).coerceAtLeast(0f)
+            val maxHorizontal = sqrt((maxDistance * maxDistance - vertical * vertical).coerceAtLeast(0f))
+            center = Offset(maxOf(size.width * 0.163f, pivot.x - maxHorizontal), radius)
+        }
     }
 
     private val distance = (center - pivot).getDistance()
@@ -378,6 +399,10 @@ private class RecordGeometry(size: Size) {
     }
 
     fun tip(progress: Float): Offset = polar(pivot, reach, angle(progress))
+
+    fun containsVisibleRecord(point: Offset): Boolean = radius > 1f &&
+        point.x in 0f..size.width && point.y in 0f..size.height &&
+        (point - center).getDistance() <= radius
 
     fun fraction(angle: Float): Float {
         val point = polar(pivot, reach, angle.coerceIn(angle(0f), angle(1f)))
