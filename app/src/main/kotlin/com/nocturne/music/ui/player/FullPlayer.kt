@@ -555,7 +555,7 @@ private fun Header(player: PlayerConnection, ink: Color, overCover: Boolean) {
                     ),
                 color = color,
                 maxLines = 1,
-                if (hidden) Modifier else Modifier.basicMarquee().padding(end = 8.dp),
+                modifier = if (hidden) Modifier else Modifier.basicMarquee().padding(end = 8.dp),
             )
         }
     }
