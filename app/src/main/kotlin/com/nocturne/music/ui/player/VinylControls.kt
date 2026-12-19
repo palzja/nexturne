@@ -30,9 +30,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
@@ -110,38 +117,35 @@ internal fun VinylControls(
     }
     val playIcon = when {
         player.endedNow() -> AuIcons.Replay
-        player.isPlaying -> AuIcons.Pause
-        else -> AuIcons.Play
+        player.isPlaying -> VinylGlyphs.Pause
+        else -> VinylGlyphs.Play
     }
     val menuButton: @Composable () -> Unit = {
         VinylRailButton(
-            icon = AuIcons.MoreHoriz,
+            icon = Icons.Rounded.MoreHoriz,
             label = stringResource(R.string.look_player_menu),
             ink = ink,
             enabled = item != null,
-            subtle = true,
             modifier = Modifier.onGloballyPositioned { moreBox[0] = it },
             onClick = more,
         )
     }
     val likeButton: @Composable () -> Unit = {
         VinylRailButton(
-            icon = if (liked) AuIcons.HeartFilled else AuIcons.Heart,
+            icon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
             label = stringResource(R.string.look_like),
             ink = ink,
             enabled = item != null,
-            subtle = true,
             selected = liked,
             onClick = { if (item != null) toggleLike(graph, item, !liked) },
         )
     }
     val previousButton: @Composable () -> Unit = {
         VinylRailButton(
-            icon = AuIcons.Previous,
+            icon = VinylGlyphs.Previous,
             label = stringResource(R.string.look_previous),
             ink = ink,
             enabled = canPrevious,
-            compactCircle = true,
             onClick = { player.previous() },
         )
     }
@@ -157,21 +161,19 @@ internal fun VinylControls(
     }
     val nextButton: @Composable () -> Unit = {
         VinylRailButton(
-            icon = AuIcons.Next,
+            icon = VinylGlyphs.Next,
             label = stringResource(R.string.look_next),
             ink = ink,
             enabled = canNext,
-            compactCircle = true,
             onClick = { player.next() },
         )
     }
     val orientationButton: @Composable () -> Unit = {
         VinylRailButton(
-            icon = if (landscape) AuIcons.FullscreenExit else AuIcons.Fullscreen,
+            icon = Icons.Rounded.ScreenRotation,
             label = stringResource(if (landscape) R.string.vinyl_portrait else R.string.vinyl_landscape),
             ink = ink,
             enabled = onToggleOrientation != null,
-            subtle = true,
             onClick = { onToggleOrientation?.invoke() },
         )
     }
@@ -281,34 +283,16 @@ private fun VinylRailButton(
     modifier: Modifier = Modifier,
     selected: Boolean? = null,
     prominent: Boolean = false,
-    subtle: Boolean = false,
-    compactCircle: Boolean = false,
     onClick: () -> Unit,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val active = selected == true
     val discColor = when {
-        prominent -> ink.button.copy(alpha = if (enabled) 0.96f else 0.30f)
-        active -> ink.button.copy(alpha = 0.16f)
-        subtle -> Color.Transparent
-        else -> ink.button.copy(alpha = if (enabled) 0.12f else 0.05f)
+        prominent -> ink.button.copy(alpha = if (enabled) 0.94f else 0.30f)
+        active -> ink.button.copy(alpha = 0.22f)
+        else -> ink.button.copy(alpha = if (enabled) 0.13f else 0.05f)
     }
-    val iconTint = when {
-        prominent -> ink.onButton
-        active -> ink.button
-        subtle -> ink.ink.copy(alpha = 0.68f)
-        else -> ink.button
-    }
-    val visual = when {
-        prominent -> 48.dp
-        compactCircle -> 40.dp
-        else -> 34.dp
-    }
-    val glyph = when {
-        prominent -> 26.dp
-        compactCircle -> 22.dp
-        else -> 20.dp
-    }
+    val iconTint = if (prominent) ink.onButton else ink.button
     Box(
         modifier
             .size(48.dp)
@@ -326,7 +310,7 @@ private fun VinylRailButton(
     ) {
         Box(
             Modifier
-                .size(visual)
+                .size(if (prominent) 44.dp else 42.dp)
                 .background(discColor, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
@@ -334,8 +318,48 @@ private fun VinylRailButton(
                 icon,
                 label,
                 tint = iconTint.copy(alpha = if (enabled) iconTint.alpha else iconTint.alpha * 0.38f),
-                modifier = Modifier.size(glyph),
+                modifier = Modifier.size(if (prominent) 24.dp else 22.dp),
             )
         }
+    }
+}
+
+/** Rounded filled transport glyphs matching the ReChord player (960 viewport, soft corners). */
+private object VinylGlyphs {
+    private fun glyph(name: String, pathData: String): ImageVector =
+        ImageVector.Builder(name, 24.dp, 24.dp, 960f, 960f)
+            .addPath(pathData = addPathNodes(pathData), fill = SolidColor(Color.Black))
+            .build()
+
+    val Play: ImageVector by lazy {
+        glyph(
+            "vinyl_play",
+            "M406.6,242.0 L699.6,433.1 A56,56 0 0 1 699.6,526.9 L406.6,718.0 A56,56 0 0 1 320.0,671.0 " +
+                "L320.0,289.0 A56,56 0 0 1 406.6,242.0 Z",
+        )
+    }
+    val Pause: ImageVector by lazy {
+        glyph(
+            "vinyl_pause",
+            "M325,240 L405,240 A40,40 0 0 1 445,280 L445,680 A40,40 0 0 1 405,720 L325,720 A40,40 0 0 1 285,680 " +
+                "L285,280 A40,40 0 0 1 325,240 Z M555,240 L635,240 A40,40 0 0 1 675,280 L675,680 A40,40 0 0 1 635,720 " +
+                "L555,720 A40,40 0 0 1 515,680 L515,280 A40,40 0 0 1 555,240 Z",
+        )
+    }
+    val Next: ImageVector by lazy {
+        glyph(
+            "vinyl_next",
+            "M144.5,207.9 L462.0,434.4 A56,56 0 0 1 462.0,525.6 L144.5,752.1 A56,56 0 0 1 55.9,706.5 L55.9,253.5 " +
+                "A56,56 0 0 1 144.5,207.9 Z M563.7,207.9 L881.3,434.4 A56,56 0 0 1 881.3,525.6 L563.7,752.1 " +
+                "A56,56 0 0 1 475.2,706.5 L475.2,253.5 A56,56 0 0 1 563.7,207.9 Z",
+        )
+    }
+    val Previous: ImageVector by lazy {
+        glyph(
+            "vinyl_previous",
+            "M814.2,207.9 L496.7,434.4 A56,56 0 0 0 496.7,525.6 L814.2,752.1 A56,56 0 0 0 902.7,706.5 L902.7,253.5 " +
+                "A56,56 0 0 0 814.2,207.9 Z M398.3,207.9 L80.7,434.4 A56,56 0 0 0 80.7,525.6 L398.3,752.1 " +
+                "A56,56 0 0 0 486.8,706.5 L486.8,253.5 A56,56 0 0 0 398.3,207.9 Z",
+        )
     }
 }
