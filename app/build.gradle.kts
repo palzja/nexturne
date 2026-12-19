@@ -41,6 +41,11 @@ licensee {
     allowDependency("com.github.TeamNewPipe", "nanojson", "e9d656ddb49a412a5a0a5d5ef20ca7ef09549996") { because("Apache-2.0 (mmastrac/nanojson), the licence of the fork NewPipeExtractor uses") }
     allowDependency("org.mozilla", "rhino", "1.8.1") { because("MPL-2.0, LICENSE of mozilla/rhino") }
     allowDependency("org.mozilla", "rhino-engine", "1.8.1") { because("MPL-2.0, LICENSE of mozilla/rhino") }
+    // jsoup's POM names its licence by URL only (https://jsoup.org/license), which licensee cannot map to an SPDX id;
+    // jsr305 is named the same long way round. Both are permissive and listed with their real licence in
+    // licenses/components.json.
+    allowDependency("org.jsoup", "jsoup", "1.22.2") { because("MIT, LICENSE of jhy/jsoup at 1.22.2") }
+    allowDependency("com.google.code.findbugs", "jsr305", "3.0.2") { because("Apache-2.0, POM of com.google.code.findbugs:jsr305") }
     // SLF4J (brought along by Ktor's OkHttp engine): MIT, but its POM names the licence by URL only.
     allowDependency("org.slf4j", "slf4j-api", "2.0.19") { because("MIT, LICENSE.md of qos.ch/slf4j at v2.0.19") }
     listOf("material-color-utilities", "material-color-utilities-android").forEach {
