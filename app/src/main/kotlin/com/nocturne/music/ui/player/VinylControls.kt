@@ -1,7 +1,6 @@
 package com.nocturne.music.ui.player
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -279,24 +278,44 @@ private fun VinylRailButton(
     onClick: () -> Unit,
 ) {
     val interactions = remember { MutableInteractionSource() }
-    val tint = if (selected == true) ink.button else ink.ink
+    val active = selected == true
+    val iconTint = when {
+        prominent -> ink.onButton
+        active -> ink.button
+        else -> ink.ink
+    }
+    val discColor = when {
+        prominent -> ink.button.copy(alpha = if (enabled) 0.96f else 0.32f)
+        active -> ink.button.copy(alpha = 0.16f)
+        else -> ink.ink.copy(alpha = if (enabled) 0.08f else 0.05f)
+    }
     Box(
         modifier
             .size(48.dp)
             .pressScale(interactions, normal = 0.9f)
             .clip(CircleShape)
-            .background(ink.ink.copy(alpha = if (prominent) 0.18f else 0.10f))
-            .border(1.dp, ink.ink.copy(alpha = 0.12f), CircleShape)
-            .semantics { if (selected != null) this.selected = selected }
             .clickable(
                 interactionSource = interactions,
                 indication = ripple(),
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick,
-            ),
+            )
+            .semantics { if (selected != null) this.selected = selected },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, label, tint = tint.copy(alpha = if (enabled) tint.alpha else tint.alpha * 0.38f), modifier = Modifier.size(if (prominent) 28.dp else 24.dp))
+        Box(
+            Modifier
+                .size(if (prominent) 46.dp else 42.dp)
+                .background(discColor, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                label,
+                tint = iconTint.copy(alpha = if (enabled) iconTint.alpha else iconTint.alpha * 0.38f),
+                modifier = Modifier.size(if (prominent) 26.dp else 22.dp),
+            )
+        }
     }
 }

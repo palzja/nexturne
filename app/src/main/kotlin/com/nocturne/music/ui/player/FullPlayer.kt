@@ -96,6 +96,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
@@ -266,8 +267,18 @@ fun FullPlayer(
                 open, { vinylOrientation.cleanup(); onCollapse() }, onMore, { morph.toggle() }, vinylOrientation.toggle,
             )
         } else {
+            val vinylStretch = if (nowPlayingLayout == NowPlayingLayout.VINYL && fullBleed) 112.dp else 0.dp
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))) {
-                Box(Modifier.weight(1f).fillMaxWidth()) {
+                Box(
+                    Modifier.weight(1f).fillMaxWidth().then(
+                        if (vinylStretch > 0.dp) Modifier.layout { measurable, constraints ->
+                            // Give the vinyl stage the empty band above the credits without moving the controls.
+                            val height = constraints.maxHeight + vinylStretch.roundToPx()
+                            val placeable = measurable.measure(constraints.copy(maxHeight = height))
+                            layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
+                        } else Modifier,
+                    ),
+                ) {
                     CoverLayer(player, sheet, item, hideThumb, fullBleed, ink, morph)
                     if (lyricsSlot != null && com.nocturne.music.feature.performance.PerfHooks.lyricsComposed(showLyrics)) LyricsLayer(player, lyricsSlot, morph)
                 }
@@ -544,7 +555,7 @@ private fun Header(player: PlayerConnection, ink: Color, overCover: Boolean) {
                     ),
                 color = color,
                 maxLines = 1,
-                modifier = if (hidden) Modifier else Modifier.basicMarquee(),
+                if (hidden) Modifier else Modifier.basicMarquee().padding(end = 8.dp),
             )
         }
     }

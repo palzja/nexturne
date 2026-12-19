@@ -129,8 +129,8 @@ fun VinylStage(
         label = "vinylPauseLift",
     )
     val seekLift by animateFloatAsState(if (scrub != null) 1f else 0f, tween(180), label = "vinylSeekLift")
-    val waxBase = Color(0xFF17181A)
-    val waxTint = lerp(waxBase, Color.White, 0.44f)
+    val waxBase = Color(0xFF111214)
+    val waxTint = lerp(waxBase, Color.White, 0.52f)
     val waxAccent = if (c.neutral) Color(0xFFE7D3A3) else c.accent
 
     Box(modifier) {
@@ -313,6 +313,32 @@ fun VinylStage(
                 if (g.radius <= 1f) return@Canvas
                 val u = g.unit
                 val raised = maxOf(pauseLift, seekLift)
+                // Needle-tip light arc: a soft dynamic glint that follows the stylus over the grooves.
+                run {
+                    val tip = g.tip(shownLatest)
+                    val activeRadius = (tip - g.center).getDistance()
+                    if (activeRadius > 1f) {
+                        val tipAngle = degrees(atan2(tip.y - g.center.y, tip.x - g.center.x))
+                        val glint = Brush.sweepGradient(
+                            0f to Color.Transparent,
+                            0.034f to Color.White.copy(alpha = if (raised > 0.5f) 0.44f else 0.22f),
+                            0.073f to Color.Transparent,
+                            1f to Color.Transparent,
+                            center = g.center,
+                        )
+                        rotate(tipAngle - 12f, g.center) {
+                            drawArc(
+                                glint,
+                                0f,
+                                26f,
+                                false,
+                                g.center - Offset(activeRadius, activeRadius),
+                                Size(activeRadius * 2f, activeRadius * 2f),
+                                style = Stroke((if (raised > 0.5f) 2.dp else 1.dp).toPx()),
+                            )
+                        }
+                    }
+                }
                 val swing = degrees(g.angle(shownLatest))
                 val dim = 0.28f
                 val shift = u * (0.014f + 0.018f * raised)
@@ -427,10 +453,10 @@ private fun buildGrooveOverlayCache(center: Offset, radius: Float, finePeriodPx:
         0.00f to Color.Transparent,
         0.10f to Color.Black.copy(alpha = 0.24f),
         0.22f to Color.Transparent,
-        0.34f to Color.White.copy(alpha = 0.20f),
+        0.34f to Color.White.copy(alpha = 0.27f),
         0.44f to Color.Transparent,
         0.64f to Color.Black.copy(alpha = 0.18f),
-        0.82f to Color.White.copy(alpha = 0.16f),
+        0.82f to Color.White.copy(alpha = 0.24f),
         0.92f to Color.Transparent,
         1.00f to Color.Transparent,
         center = center,
@@ -483,7 +509,7 @@ private fun DrawScope.drawGrooveOverlay(
     val sheenStroke = Stroke(sheenStrokePx)
     for (i in 0..5) {
         val gap = 0.585f + i * 0.064f
-        drawCircle(Color.Black.copy(alpha = 0.30f * grooveAlpha), r * gap, c, style = gapStroke)
+        drawCircle(Color.Black.copy(alpha = 0.42f * grooveAlpha), r * gap, c, style = gapStroke)
         drawCircle(cache.sheen, r * (gap + 0.004f), c, alpha = grooveAlpha, style = sheenStroke)
     }
     drawCircle(Color.Black.copy(alpha = 0.42f * grooveAlpha), r * 0.534f, c, style = Stroke(r * 0.042f))
