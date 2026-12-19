@@ -21,6 +21,7 @@
     <string name="spotify_code_email">Spotify email</string>
     <string name="spotify_code_field">Verification code</string>
     <string name="spotify_code_sent_to">The code went to %1$s. Check your inbox (and the spam folder).</string>
+    <string name="spotify_code_change_email">Change email</string>
     <string name="spotify_code_send">Send code</string>
     <string name="spotify_code_verify">Sign in</string>
     <string name="spotify_code_email_invalid">Enter a valid email address.</string>

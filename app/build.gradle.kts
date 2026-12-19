@@ -322,6 +322,8 @@ dependencies {
     implementation("androidx.compose.material3:material3:1.5.0-alpha28")
 
     implementation("androidx.media3:media3-exoplayer:1.10.1")
+    // video mode: an HLS fallback for pictures whose progressive MP4 cannot be sought (segment-based, no sidx math)
+    implementation("androidx.media3:media3-exoplayer-hls:1.10.1")
     implementation("androidx.media3:media3-session:1.10.1")
     implementation("androidx.media3:media3-datasource-okhttp:1.10.1")
     // Spotify's own sign-in (login5, client token) and library services speak protobuf (Apache-2.0)

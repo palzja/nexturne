@@ -1,5 +1,6 @@
 package com.nocturne.music.ui.player
 
+import android.util.Log
 import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.Animatable
@@ -40,12 +41,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -59,6 +58,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.ParserException
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -68,18 +68,19 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import coil3.compose.AsyncImage
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.nocturne.engine.stream.VideoPick
 import com.nocturne.music.AppGraph
 import com.nocturne.music.R
 import com.nocturne.music.feature.canvas.CanvasHooks
 import com.nocturne.music.feature.playback.PlaybackPrefs
 import com.nocturne.music.graph
+import com.nocturne.music.playback.InnerTubeXStreams
 import com.nocturne.music.playback.PlayerConnection
-import com.nocturne.music.playback.RangedDataSource
 import com.nocturne.music.playback.VideoFinder
 import com.nocturne.music.playback.VideoLookup
+import com.nocturne.music.playback.VideoSource
 import com.nocturne.music.playback.VideoTarget
 import com.nocturne.music.playback.isVideoSong
 import com.nocturne.music.ui.components.Toasts
@@ -87,9 +88,11 @@ import com.nocturne.music.ui.theme.Au
 import com.nocturne.music.ui.theme.GlassKind
 import com.nocturne.music.ui.theme.glass
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -245,11 +248,41 @@ private fun androidx.compose.foundation.layout.RowScope.PillLabel(text: String, 
     }
 }
 
-/** A resolved video stream: the picture's address and the identity its bytes must wear, and how song time maps to it. */
-private class VideoStream(val pick: VideoPick, val target: VideoTarget)
+/**
+ * A resolved picture: its address, the headers its bytes must wear, the client that minted it, and whether the
+ * address is an HLS playlist (a ladder of renditions) instead of one progressive file.
+ */
+private class Picture(
+    val url: String,
+    val hls: Boolean,
+    val height: Int,
+    val headers: Map<String, String>,
+    /** InnerTubeX's profile id, or the engine client's name: a refusal benches exactly this one. */
+    val profileId: String,
+)
+
+/** A resolved video stream: the picture, how song time maps to it, and the height it was asked at. */
+private class VideoStream(val picture: Picture, val target: VideoTarget, val cap: Int)
+
+private const val TAG = "NocturneVideo"
 
 /** googlevideo's ways of saying it no longer honours an address; asking the same client again cannot help. */
 private val REFUSAL_CODES = setOf(403, 404, 410)
+
+/** How many attempts a picture gets before video mode gives up on the song. */
+private const val MAX_ATTEMPTS = 2
+
+/** Past this the picture jumps to the sound; under it only its rate is nudged. */
+private const val SEEK_DRIFT_MS = 2_000L
+
+/** No second drift seek inside this, however far the picture is: a seek here re-opens the stream. */
+private const val SEEK_COOLDOWN_MS = 10_000L
+
+/** Drift under this is in sync: the rate is not rewritten on every tick for it. */
+private const val IGNORE_DRIFT_MS = 40L
+
+/** A picture unready this long while the sound plays counts as stalled. */
+private const val STALL_MS = 20_000L
 
 /** [error] is googlevideo refusing the address being read, not a decoder or a network failure. */
 private fun isRefusal(error: PlaybackException): Boolean =
@@ -258,13 +291,47 @@ private fun isRefusal(error: PlaybackException): Boolean =
         .any { it.responseCode in REFUSAL_CODES }
 
 /**
- * The video over the current cover while video mode is on: the blurred cover (scale 1.3) on black under a black 22 %
- * veil, and the whole picture letterboxed (16:9 until known) between (status bar + 72 dp) and 56 dp above the bottom;
- * it fades in 300 ms after the first frame. The video player exists only while this is on screen and the app is in
- * front; in the background it pauses and is released after 3 s, and it is rebuilt at the audio position on return.
- * Its bytes are fetched as the client that minted the address; when googlevideo refuses that address mid-stream
- * (403/404/410) the next client is asked instead of the same URL. A song without a usable video turns back to Audio
- * with a short message.
+ * [error] is the container itself: the extractor could not enter the file it was handed (Build 18's
+ * "Skipping atom with length > 2147483647"), or a playlist did not parse. A fresh address of the same kind cannot
+ * help — the other kind of answer can.
+ */
+private fun isContainerError(error: PlaybackException): Boolean =
+    error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
+        error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED ||
+        generateSequence<Throwable>(error) { it.cause }.any { it is ParserException }
+
+/** A picture minted by InnerTubeX: the headers it returns already name the client that minted it. */
+private fun innerTubePicture(source: VideoSource): Picture =
+    Picture(source.url, source.hls, source.height, source.headers, source.profileId)
+
+/**
+ * The engine's own answer, kept from Build 18 as the last fallback. Its address was minted by one of the engine's
+ * clients, which carry no headers of their own, so the bytes wear that client's agent plus the identity dressing the
+ * engine's clients expect (no agent is ever invented for the InnerTubeX path — see the player below).
+ */
+private fun enginePicture(pick: VideoPick): Picture =
+    Picture(
+        url = pick.url,
+        hls = false,
+        height = pick.format.height,
+        headers =
+            mapOf(
+                "User-Agent" to pick.userAgent,
+                "Accept-Encoding" to "identity",
+                "Origin" to "https://www.youtube.com",
+                "Referer" to "https://www.youtube.com/",
+            ),
+        profileId = pick.clientName,
+    )
+
+/**
+ * The video over the current cover while video mode is on: solid black (so the song's cover is never seen under or
+ * around the picture), and the whole picture letterboxed (16:9 until known) between (status bar + 72 dp) and 56 dp
+ * above the bottom; it fades in 300 ms after the first frame. The video player exists only while this is on screen and
+ * the app is in front; in the background it pauses and is released after 3 s, and it is rebuilt at the audio position on
+ * return. Its bytes are fetched as the client that minted the address; when googlevideo refuses that address mid-stream
+ * (403/404/410) the next client is asked instead, and when the container will not parse the HLS answer of the same
+ * video is asked once. A song without a usable video turns back to Audio with a short message.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -287,6 +354,9 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
     var attempt by remember(item.mediaId) { mutableIntStateOf(0) }
     // clients whose addresses googlevideo refused for this song: each gets one fresh address, then the next client
     val refused = remember(item.mediaId) { HashSet<String>() }
+    // a progressive answer whose container would not parse: ask for the HLS ladder instead, once per song
+    var hlsTried by remember(item.mediaId) { mutableStateOf(false) }
+    var preferHls by remember(item.mediaId) { mutableStateOf(false) }
     var view by remember { mutableStateOf<TextureView?>(null) }
     var size by remember { mutableStateOf(VideoSize.UNKNOWN) }
     // a frame has been drawn by this player (the fade may still be waiting for the picture to reach the sound)
@@ -327,8 +397,9 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
     }
 
     /**
-     * Drops the picture and its fade, then resolves a fresh address: the next client after a refusal, or a fresh mint
-     * of the same one. The fade starts at 0 again so a new stream cannot pop in at the old picture's place.
+     * Drops the picture and its fade, then resolves again: the next client after a refusal, the HLS ladder after a
+     * container error, or a fresh mint of the same answer. The fade starts at 0 again so a new stream cannot pop in at
+     * the old picture's place.
      */
     fun retry() {
         stream = null
@@ -349,18 +420,36 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
                 giveUp(missing = true)
                 return@LaunchedEffect
             }
-            // never ask a client that already refused this song: the engine moves on to the next one
-            val found = graph.youtube.videoStream(target.videoId, VideoFinder.maxHeight(context, graph), refused.toSet())
-            if (found == null) {
-                giveUp(missing = true)
+            val cap = VideoFinder.maxHeight(context, graph)
+            // never ask a client that already refused this song: the resolver moves on to the next one
+            val skip = refused.toSet()
+            // InnerTubeX is the address the phone can actually play (the engine's Apple clients are refused on some
+            // networks): its progressive answer first, then its HLS ladder — and straight to HLS once a progressive
+            // container proved unparseable for this song. On IO, as the audio path resolves.
+            val minted =
+                withContext(Dispatchers.IO) {
+                    if (preferHls) {
+                        InnerTubeXStreams.resolveVideo(target.videoId, cap, allowHls = true, skipClients = skip)
+                    } else {
+                        InnerTubeXStreams.resolveVideo(target.videoId, cap, allowHls = false, skipClients = skip)
+                            ?: InnerTubeXStreams.resolveVideo(target.videoId, cap, allowHls = true, skipClients = skip)
+                    }
+                }
+            val picture =
+                minted?.let(::innerTubePicture)
+                    ?: graph.youtube.videoStream(target.videoId, cap, skip)?.let(::enginePicture)
+            if (picture == null) {
+                // nothing asked had a picture: a first attempt means the song has none, a later one that it failed
+                giveUp(missing = attempt == 0)
             } else {
-                stream = VideoStream(found, target)
+                if (picture.hls) Log.i(TAG, "video of ${target.videoId}: hls answered ${picture.height}")
+                stream = VideoStream(picture, target, cap)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            android.util.Log.w("NocturneVideo", "video stream of ${item.mediaId} failed", e)
-            if (attempt < 2) {
+            Log.w(TAG, "video stream of ${item.mediaId} failed", e)
+            if (attempt < MAX_ATTEMPTS) {
                 delay(if (attempt == 0) 1_000 else 3_000)
                 attempt++
             } else {
@@ -381,38 +470,44 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
     if (s == null || !alive) return
     val exo =
         remember(s) {
-            // the bytes under the identity of the client that minted the address: googlevideo compares the request
-            // that fetches against the client named in the URL (c=/cver=), and a mismatch gets a throttled trickle or
-            // a 403 — the audio path dresses as the browser the web clients ask for, this one as its own mint
-            val http =
-                OkHttpDataSource.Factory(graph.http)
-                    .setUserAgent(s.pick.userAgent)
-                    .setDefaultRequestProperties(
-                        mapOf(
-                            "Accept-Encoding" to "identity",
-                            "Origin" to "https://www.youtube.com",
-                            "Referer" to "https://www.youtube.com/",
-                        ),
-                    )
-            // video buffer 10-25 s, start after 0.5 s (1 s after a stall): a cushion to catch up with, no byte cap
-            val load =
-                DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(10_000, 25_000, 500, 1_000)
-                    .build()
-            ExoPlayer.Builder(context.applicationContext)
-                .setMediaSourceFactory(DefaultMediaSourceFactory(RangedDataSource.Factory(http)))
-                .setLoadControl(load)
-                .build()
+            // The bytes under the identity the mint bound to the address: googlevideo compares the fetch against the
+            // client named in the URL (c=/cver=), and a mismatch gets a throttled trickle or a 403. InnerTubeX returns
+            // exactly that identity in the headers of its answer; when they name no User-Agent the address does not
+            // care, and OkHttp's own default is used — no agent is invented here.
+            val http = OkHttpDataSource.Factory(graph.http).setDefaultRequestProperties(s.picture.headers)
+            // Plain media3 sources, no custom range window: the answer is either one progressive file or a whole
+            // playlist, and media3's own extractors know how to enter both.
+            val media = MediaItem.fromUri(s.picture.url)
+            val source =
+                if (s.picture.hls) HlsMediaSource.Factory(http).createMediaSource(media)
+                else ProgressiveMediaSource.Factory(http).createMediaSource(media)
+            val builder = ExoPlayer.Builder(context.applicationContext)
+            if (!s.picture.hls) {
+                // progressive buffer 10-25 s, start after 0.5 s (1 s after a stall): a cushion to catch up with.
+                // A playlist keeps media3's own load control.
+                builder.setLoadControl(
+                    DefaultLoadControl.Builder()
+                        .setBufferDurationsMs(10_000, 25_000, 500, 1_000)
+                        .build(),
+                )
+            }
+            builder.build()
                 .apply {
                     volume = 0f
-                    trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
+                    trackSelectionParameters =
+                        trackSelectionParameters.buildUpon()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                            .apply {
+                                // a playlist lists every rendition up to 4K: hold it to the height asked for. One
+                                // progressive file is already the height asked for, so nothing is constrained there.
+                                if (s.picture.hls) setMaxVideoSize(Int.MAX_VALUE, s.cap) else clearVideoSizeConstraints()
+                            }
+                            .build()
                     setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT)
-                    // always from the start of the stream: the file is a fragmented DASH mp4 whose index (sidx) only
-                    // becomes usable once the start has been read. Opening it already inside the file (a mid-stream
-                    // first load) lands inside an mdat atom and ExoPlayer then fails with
-                    // ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ("Skipping atom with length > 2147483647").
-                    // The first sound-synced seek happens in the keep-in-step loop below, after STATE_READY.
-                    setMediaItem(MediaItem.fromUri(s.pick.url))
+                    // Open where the sound already is. Opening at byte 0 and then seeking to the sound is exactly
+                    // the mid-file entry the extractor of Build 18 could not survive (an unknown atom with a bogus
+                    // 32-bit length), and the picture has nothing to show at 0 anyway.
+                    setMediaSource(source, s.target.videoMs(player.positionMs()))
                     prepare()
                 }
         }
@@ -420,7 +515,7 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
         val l =
             object : Player.Listener {
                 override fun onRenderedFirstFrame() {
-                    // the stream starts at its own beginning; the picture only counts once it is at the sound's place
+                    // the picture only counts once it is at the sound's place, not merely drawn somewhere
                     framed = true
                     if (abs(exo.currentPosition - s.target.videoMs(player.positionMs())) > 1_500) return
                     VideoMode.busy = false
@@ -432,18 +527,27 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
-                    android.util.Log.w("NocturneVideo", "video player of ${item.mediaId} failed: ${error.errorCodeName}", error)
-                    // a refusal of this address: the client that minted it is done for this song, so the next client is
-                    // asked instead of handing the same URL back; anything else gets a fresh address once or twice
-                    if (isRefusal(error) && refused.add(s.pick.clientName)) {
-                        val exhausted = refused.containsAll(graph.youtube.videoClients)
-                        val why = if (exhausted) "no client left" else "asking the next client"
-                        android.util.Log.w("NocturneVideo", "video of ${item.mediaId}: ${s.pick.clientName} refused, $why")
-                        if (!exhausted && attempt < 2) retry() else giveUp(missing = false)
-                    } else if (attempt < 2) {
-                        retry()
-                    } else {
-                        giveUp(missing = false)
+                    Log.w(TAG, "video player of ${item.mediaId} failed: ${error.errorCodeName}", error)
+                    val profile = s.picture.profileId
+                    when {
+                        // a refusal of this address: the client that minted it is done for this song, so the next
+                        // client is asked instead of handing the same URL back
+                        isRefusal(error) -> {
+                            refused.add(profile)
+                            Log.w(TAG, "video of ${item.mediaId}: $profile refused, asking the next client")
+                            if (attempt < MAX_ATTEMPTS) retry() else giveUp(missing = false)
+                        }
+                        // the container will not parse: another progressive mint would fail the same way, so the HLS
+                        // ladder of the same video is asked for (once per song)
+                        isContainerError(error) && !s.picture.hls && !hlsTried -> {
+                            Log.w(TAG, "video of ${item.mediaId}: container error, switching to hls")
+                            hlsTried = true
+                            preferHls = true
+                            retry()
+                        }
+                        // anything else gets a fresh address once or twice; then the song keeps its sound only
+                        attempt < MAX_ATTEMPTS -> retry()
+                        else -> giveUp(missing = false)
                     }
                 }
             }
@@ -465,6 +569,8 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
             exo.seekTo(positionMs.coerceAtLeast(0L))
             lastSeekAt = System.currentTimeMillis()
             seekStartedAt = lastSeekAt
+            // the re-buffer a seek causes is the seek, not a stall of its own
+            waitingSince = 0L
         }
 
         while (isActive) {
@@ -490,15 +596,15 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
             val atEnd = dur != null && want >= dur - 200
             exo.playWhenReady = playing && !atEnd
             when {
-                // a stream still loading has nothing to sync against and is no stall; a seek on it would reopen the
-                // fragmented DASH mp4 inside itself, where the parser reads garbage
+                // a stream still loading has nothing to sync against and is no stall; seeking it would throw away
+                // what it is fetching
                 buffering -> waitingSince = 0L
                 !ready -> {
-                    // a picture that stays unready for 20 s while the audio plays counts as stalled
+                    // a picture that stays unready for this long while the audio plays counts as stalled
                     if (playing) {
                         if (waitingSince == 0L) waitingSince = now
-                        if (now - waitingSince > 20_000) {
-                            android.util.Log.w("NocturneVideo", "video of ${item.mediaId} stalled")
+                        if (now - waitingSince > STALL_MS) {
+                            Log.w(TAG, "video of ${item.mediaId} stalled")
                             giveUp(missing = false)
                             break
                         }
@@ -509,25 +615,24 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
                 atEnd -> if (dur != null && exo.currentPosition < dur - 400) seek(dur - 200)
                 !playing -> {
                     waitingSince = 0L
+                    // paused: the exact frame, so a scrub shows where it lands
                     if (abs(exo.currentPosition - want) > 250) seek(want)
                     if (exo.playbackParameters.speed != base) exo.playbackParameters = PlaybackParameters(base)
                 }
                 else -> {
                     waitingSince = 0L
                     val err = exo.currentPosition - want
-                    when {
-                        // too far gone for a nudge: seek, once per cooldown, aiming where the sound will have got to
-                        // by the time the seek has landed
-                        abs(err) > 300 -> {
-                            if (now - lastSeekAt > 900) seek(want + seekLeadMs)
-                            if (exo.playbackParameters.speed != base) exo.playbackParameters = PlaybackParameters(base)
-                        }
-                        // small drift is caught by the rate, up to 15 % faster or slower, never by a jump
-                        abs(err) > 100 -> {
-                            val nudge = (-err / 650f).coerceIn(-0.15f, 0.15f)
-                            exo.playbackParameters = PlaybackParameters(base * (1f + nudge))
-                        }
-                        exo.playbackParameters.speed != base -> exo.playbackParameters = PlaybackParameters(base)
+                    if (abs(err) >= SEEK_DRIFT_MS) {
+                        // too far to wait out and no longer a nudge's job: jump, at most once per cooldown, aiming
+                        // where the sound will have got to by the time the seek has landed
+                        if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(want + seekLeadMs)
+                        if (exo.playbackParameters.speed != base) exo.playbackParameters = PlaybackParameters(base)
+                    } else if (abs(err) > IGNORE_DRIFT_MS) {
+                        // everything closer than a jump is caught by the rate, up to 15 % faster or slower
+                        val nudge = (-err / 650f).coerceIn(-0.15f, 0.15f)
+                        exo.playbackParameters = PlaybackParameters(base * (1f + nudge))
+                    } else if (exo.playbackParameters.speed != base) {
+                        exo.playbackParameters = PlaybackParameters(base)
                     }
                 }
             }
@@ -542,9 +647,9 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
     }
 
     Box(modifier.graphicsLayer { this.alpha = alpha.value }) {
+        // solid black behind the picture: nothing of the song's cover may show around or under a video that is on
+        // screen (while it is still loading the whole layer stays transparent, so the cover is what the user sees)
         Box(Modifier.fillMaxSize().background(Color.Black))
-        AsyncImage(item.mediaMetadata.artworkUri, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.3f; scaleY = 1.3f }.blur(40.dp))
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // inside the square cover card: the whole card; over the full-screen cover: between the header and the pill
             val fullScreen = abs((maxHeight - maxWidth).value) > 4f

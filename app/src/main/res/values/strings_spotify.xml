@@ -21,6 +21,7 @@
     <string name="spotify_code_email">Email Spotify</string>
     <string name="spotify_code_field">Kode verifikasi</string>
     <string name="spotify_code_sent_to">Kode dikirim ke %1$s. Cek kotak masuk (dan folder spam).</string>
+    <string name="spotify_code_change_email">Ganti email</string>
     <string name="spotify_code_send">Kirim kode</string>
     <string name="spotify_code_verify">Masuk</string>
     <string name="spotify_code_email_invalid">Masukkan alamat email yang benar.</string>
