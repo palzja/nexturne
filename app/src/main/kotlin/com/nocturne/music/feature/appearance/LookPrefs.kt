@@ -18,7 +18,7 @@ enum class Shade { OFF, SOFT, STRONG }
 
 enum class MiniPlayerBackground { THEME, TRANSPARENT, BLUR, GRADIENT, BLACK }
 
-enum class PlayerBackground { THEME, GRADIENT, BLUR }
+enum class PlayerBackground { THEME, GRADIENT, BLUR, MESH }
 
 enum class PlayerButtonColors { DEFAULT, PRIMARY, TERTIARY }
 
@@ -86,6 +86,9 @@ object LookPrefs {
     val HideThumbnail = Pref.bool("look_hide_player_thumbnail", false)
     val FullScreenCover = Pref.bool("look_full_screen_cover", true)
     val CropArt = Pref.bool("look_crop_album_art", true)
+
+    /** Continuous-curvature corners on covers and cards instead of plain arcs (off by default: the app draws arcs). */
+    val SquircleCovers = Pref.bool("look_squircle_covers", false)
     val ButtonColors = Pref.enum("look_player_button_colors", PlayerButtonColors.DEFAULT)
     // iOS is the default (owner, 1 Dec 2026); a style someone picked before is kept (the key is stored then)
     val Slider = Pref.enum("look_slider_style", SliderStyle.IOS)

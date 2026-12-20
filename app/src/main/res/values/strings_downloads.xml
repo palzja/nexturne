@@ -47,4 +47,9 @@
     <string name="downloads_save_needs_android10">Perlu Android 10 atau yang lebih baru</string>
     <string name="downloads_save_failed">Gagal menyimpan lagu. Coba lagi.</string>
     <string name="downloads_saved_to">Disimpan di %1$s</string>
+    <string name="downloads_list_title">Daftar unduhan</string>
+    <string name="downloads_list_cancel_all">Batalkan semua</string>
+    <string name="downloads_list_queued">Menunggu</string>
+    <string name="downloads_list_done">Selesai</string>
+    <string name="downloads_list_empty">Belum ada unduhan.</string>
 </resources>

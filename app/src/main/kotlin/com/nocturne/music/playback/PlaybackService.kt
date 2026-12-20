@@ -174,6 +174,9 @@ class PlaybackService : MediaLibraryService() {
     private lateinit var outputs: OutputWatch
     private lateinit var sleep: SleepController
     private lateinit var crossfader: Crossfader
+
+    /** Warms the next song's stream; it never touches a player's volume. */
+    private lateinit var readAhead: ReadAhead
     private lateinit var episodes: EpisodePositions
     private lateinit var quality: QualityWatch
     private var liked = false
@@ -223,6 +226,7 @@ class PlaybackService : MediaLibraryService() {
         outputs = OutputWatch(this, g.prefs, { exo }) { publishOutput() }
         sleep = SleepController(g.prefs, scope, { exo }, mixer)
         crossfader = Crossfader(g.prefs, scope, { exo }, { buildPlayer(main = false) }, mixer) { sleep.endOfSong || PlaybackHub.sleepState.value is SleepState.EndOfSong }
+        readAhead = ReadAhead(g, scope)
         crossfaderReady = true
         quality = QualityWatch(this, g, scope)
         attach(exo)
@@ -530,15 +534,25 @@ class PlaybackService : MediaLibraryService() {
     /** Tells the address cache about the current and next songs; lookups for other songs are cancelled. */
     private fun describeAround() {
         val ids = HashSet<String>()
+        var currentId: String? = null
+        var nextId: String? = null
         for (i in listOf(exo.currentMediaItemIndex, exo.nextMediaItemIndex)) {
             if (i == C.INDEX_UNSET || i !in 0 until exo.mediaItemCount) continue
             val it = exo.getMediaItemAt(i)
             ids += it.mediaId
+            if (i == exo.currentMediaItemIndex) currentId = it.mediaId else nextId = it.mediaId
             val m = it.mediaMetadata
             val names = m.extras?.getString(EXTRA_ARTIST_NAMES)?.split('\u001F') ?: m.artist?.toString()?.split(", ").orEmpty()
             graph.streams.describe(it.mediaId, m.title?.toString().orEmpty(), names.filter { n -> n.isNotBlank() }, it.durationSec)
         }
         graph.streams.retainOnly(ids)
+        // a phone file's own ReplayGain tag: parsed off the main thread, read from a map by the audio thread
+        for (id in listOfNotNull(currentId, nextId)) {
+            val path = runCatching { com.nocturne.music.feature.downloads.DownloadsPlugin.localUriOf(graph, id) }.getOrNull()
+            scope.launch { com.nocturne.music.feature.sound.TagGain.resolve(this@PlaybackService, id, path) }
+        }
+        // after retainOnly, so the warm-up for the next song is not cancelled by it
+        readAhead.onCurrent(currentId, nextId)
     }
 
     private fun setAppVolume(v: Float) {
@@ -1069,6 +1083,7 @@ class PlaybackService : MediaLibraryService() {
         tracker?.flush()
         for (p in plugins) runCatching { p.onPlayerReleased() }
         PlaybackHub.service = null
+        runCatching { readAhead.stop() }
         runCatching { crossfader.stop() }
         runCatching { systemVolume.stop() }
         runCatching { outputs.stop() }

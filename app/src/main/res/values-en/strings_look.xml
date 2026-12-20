@@ -115,6 +115,7 @@
     <string name="look_bg_transparent">Transparent</string>
     <string name="look_bg_blur">Blur</string>
     <string name="look_bg_gradient">Gradient</string>
+    <string name="look_bg_mesh">Mesh</string>
     <string name="look_bg_black">Pure black</string>
     <string name="look_hide_thumbnail">Hide cover</string>
     <string name="look_full_cover">Full-screen cover</string>
@@ -226,6 +227,8 @@
     <string name="look_dynamic_icon_colors_desc">The home screen icon follows your phone\'s theme colours</string>
     <string name="look_hide_thumbnail_desc">Shows the Nocturne logo instead</string>
     <string name="look_crop_art_desc">Makes video thumbnails square</string>
+    <string name="look_squircle_covers">Squircle corners on covers</string>
+    <string name="look_squircle_covers_desc">Continuous-curvature corners instead of plain arcs. Applies to covers and cards.</string>
     <string name="look_mode_system_a11y">System mode</string>
     <string name="look_mode_light_a11y">Light mode</string>
     <string name="look_mode_dark_a11y">Dark mode</string>

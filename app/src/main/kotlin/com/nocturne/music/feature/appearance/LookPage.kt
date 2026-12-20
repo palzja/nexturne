@@ -169,11 +169,12 @@ internal object LookPage {
             }
             SettingsSection(R.string.look_group_player) {
                 ChoiceRow(prefs, LookPrefs.PlayerBg, R.string.look_player_background, PlayerBackground.entries.filter { it != PlayerBackground.BLUR || Build.VERSION.SDK_INT >= 31 }, {
-                    stringResource(when (it) { PlayerBackground.THEME -> R.string.look_bg_theme; PlayerBackground.GRADIENT -> R.string.look_bg_gradient; PlayerBackground.BLUR -> R.string.look_bg_blur })
+                    stringResource(when (it) { PlayerBackground.THEME -> R.string.look_bg_theme; PlayerBackground.GRADIENT -> R.string.look_bg_gradient; PlayerBackground.BLUR -> R.string.look_bg_blur; PlayerBackground.MESH -> R.string.look_bg_mesh })
                 }, icon = AuIcons.Gradient)
                 SwitchRow(prefs, LookPrefs.HideThumbnail, R.string.look_hide_thumbnail, R.string.look_hide_thumbnail_desc, icon = AuIcons.HideImage)
                 SwitchRow(prefs, LookPrefs.FullScreenCover, R.string.look_full_cover, icon = AuIcons.Fullscreen)
                 SwitchRow(prefs, LookPrefs.CropArt, R.string.look_crop_art, R.string.look_crop_art_desc, icon = AuIcons.Crop)
+                SwitchRow(prefs, LookPrefs.SquircleCovers, R.string.look_squircle_covers, R.string.look_squircle_covers_desc, icon = AuIcons.Crop)
                 ChoiceRow(prefs, LookPrefs.ButtonColors, R.string.look_button_colors, PlayerButtonColors.entries, {
                     stringResource(when (it) { PlayerButtonColors.DEFAULT -> R.string.look_buttons_default; PlayerButtonColors.PRIMARY -> R.string.look_buttons_primary; PlayerButtonColors.TERTIARY -> R.string.look_buttons_tertiary })
                 }, icon = AuIcons.Palette)

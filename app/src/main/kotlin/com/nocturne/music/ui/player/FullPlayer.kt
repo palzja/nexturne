@@ -484,9 +484,23 @@ fun PlayerBackgroundLayer(player: PlayerConnection, sheet: PlayerSheetState) {
     val glass = Au.look.glass
     val item = player.current
     val slot = PlayerSlots.background
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val bg = context.graph.prefs.state(LookPrefs.PlayerBg)
     Box(Modifier.fillMaxSize().background(c.background)) {
         if (slot != null) {
             slot(item, Modifier.fillMaxSize())
+            return@Box
+        }
+        // the "Latar pemutar" choice the settings page has always offered; MESH is the one wired so far
+        if (bg.value == com.nocturne.music.feature.appearance.PlayerBackground.MESH) {
+            // the cover's stable colour (filled by the app root); the accent and the surface keep it from reading as
+            // a flat tint when the cover has no colour worth taking
+            com.nocturne.music.feature.appearance.MeshBackdrop(
+                colors = listOfNotNull(com.nocturne.music.ui.theme.CoverColor.current, c.accent, c.surface),
+                base = c.background,
+                animate = !com.nocturne.music.ui.theme.GlassDevice.animationsOff(context),
+                alpha = if (sheet.progress.value > 0.02f) 1f else 0f,
+            )
             return@Box
         }
         if (!glass) return@Box

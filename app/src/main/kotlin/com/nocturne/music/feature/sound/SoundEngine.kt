@@ -60,14 +60,20 @@ object SoundEngine {
     fun loudnessOf(mediaId: String): Double? = loudness[mediaId]
 
     /**
-     * Normalization gain for [mediaId] in dB, or 0 when the song plays untouched (normalization off, phone files, no
-     * loudness value). Measured = YouTube's relative loudness value - 7 (the perceptual value is not given by the
-     * clients in use); gain = target - measured, limited to -15 ... +6 dB.
+     * Normalization gain for [mediaId] in dB, or 0 when the song plays untouched. Measured = YouTube's relative
+     * loudness value - 7 (the perceptual value is not given by the clients in use); gain = target - measured,
+     * limited to -15 ... +6 dB.
+     *
+     * A ReplayGain value the file itself declares ([TagGain]) is added on top, and it applies with normalization off
+     * too: a phone file usually has no YouTube loudness value at all, so its own tag is the only source it has. The
+     * limiter after this stage keeps the sum safe, and the window matches the one TagGain enforces per file.
      */
     fun gainDb(mediaId: String?): Double {
-        if (!normalizationActive() || mediaId == null) return 0.0
-        val db = loudness[mediaId] ?: return 0.0
-        val measured = db - 7.0
-        return (targetLufs - measured).coerceIn(-15.0, 6.0)
+        if (mediaId == null) return 0.0
+        val normalized =
+            if (!normalizationActive()) 0.0
+            else loudness[mediaId]?.let { db -> (targetLufs - (db - 7.0)).coerceIn(-15.0, 6.0) } ?: 0.0
+        val tag = TagGain.of(mediaId) ?: return normalized
+        return (normalized + tag).coerceIn(-24.0, 6.0)
     }
 }

@@ -114,6 +114,7 @@
     <string name="look_bg_transparent">Transparan</string>
     <string name="look_bg_blur">Buram</string>
     <string name="look_bg_gradient">Gradien</string>
+    <string name="look_bg_mesh">Mesh</string>
     <string name="look_bg_black">Hitam pekat</string>
     <string name="look_hide_thumbnail">Sembunyikan sampul</string>
     <string name="look_full_cover">Sampul layar penuh</string>
@@ -225,6 +226,8 @@
     <string name="look_dynamic_icon_colors_desc">Ikon di layar utama ikut warna tema ponsel</string>
     <string name="look_hide_thumbnail_desc">Logo Nocturne tampil sebagai gantinya</string>
     <string name="look_crop_art_desc">Thumbnail video jadi persegi</string>
+    <string name="look_squircle_covers">Sudut squircle pada cover</string>
+    <string name="look_squircle_covers_desc">Sudut melengkung menerus, bukan busur biasa. Berlaku di cover dan kartu.</string>
     <string name="look_mode_system_a11y">Mode sistem</string>
     <string name="look_mode_light_a11y">Mode terang</string>
     <string name="look_mode_dark_a11y">Mode gelap</string>

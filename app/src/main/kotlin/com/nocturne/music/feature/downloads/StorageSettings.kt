@@ -57,6 +57,7 @@ internal object StorageSettings {
     val entries =
         com.nocturne.music.core.feature.settingsEntries {
             group(R.string.settings_sec_downloads) {
+                row(R.string.downloads_list_title)
                 row(R.string.downloads_downloaded_songs)
                 row(R.string.playback_auto_download_like)
                 row(R.string.downloads_wifi_only)
@@ -112,6 +113,7 @@ private fun StorageGroups(s: SettingsScope) {
     val fmt = { bytes: Long -> Formatter.formatShortFileSize(context, bytes) }
 
     SettingsSection(R.string.settings_sec_downloads) {
+        ActionRow(R.string.downloads_list_title, icon = AuIcons.Drive) { s.screen.open(com.nocturne.music.ui.nav.Route.Settings(DownloadsModule.PAGE)) }
         InfoRow(stringResource(R.string.downloads_downloaded_songs), icon = AuIcons.Drive, value = fmt(sizes.downloads))
         SwitchRow(prefs, com.nocturne.music.feature.playback.PlaybackPrefs.AutoDownloadOnLike, R.string.playback_auto_download_like, icon = AuIcons.Download)
         SwitchRow(

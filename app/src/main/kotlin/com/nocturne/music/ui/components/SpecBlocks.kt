@@ -118,9 +118,10 @@ private val Pill = RoundedCornerShape(50)
 
 /** A cover image cropped to fill (fitted when "Pangkas sampul album" is off); nothing behind it while it loads. */
 @Composable
-fun SpecCover(url: String?, modifier: Modifier, radius: Dp = 8.dp, shape: Shape = RoundedCornerShape(radius)) {
+fun SpecCover(url: String?, modifier: Modifier, radius: Dp = 8.dp, shape: Shape? = null) {
     val crop = LocalContext.current.graph.prefs.now(LookPrefs.CropArt)
-    Box(modifier.clip(shape)) {
+    // a caller's own shape (a circle for artists) wins; otherwise the squircle switch decides
+    Box(modifier.clip(shape ?: coverShape(radius))) {
         if (url != null) AsyncImage(url, null, contentScale = if (crop) ContentScale.Crop else ContentScale.Fit, modifier = Modifier.fillMaxSize())
     }
 }

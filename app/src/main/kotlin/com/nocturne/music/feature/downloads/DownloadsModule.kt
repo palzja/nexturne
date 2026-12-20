@@ -57,6 +57,22 @@ object DownloadsModule {
     internal const val IMAGE_PREFS = "downloads_images"
     internal const val IMAGE_KEY = "image_cache_max_mb"
 
+    /** Screen id of the download list; it is opened from its own row in "Data", not from a hub row. */
+    const val PAGE = "downloads_list"
+
+    /** The download list page (one entry, shown under Data, found by the settings search too). */
+    fun settingsPages(): List<com.nocturne.music.core.feature.SettingsPage> =
+        listOf(
+            com.nocturne.music.core.feature.SettingsPage(
+                id = PAGE,
+                group = com.nocturne.music.core.feature.SettingsGroup.DATA,
+                title = com.nocturne.music.R.string.downloads_list_title,
+                icon = com.nocturne.music.ui.icons.AuIcons.Drive,
+                order = 20,
+                rows = listOf(com.nocturne.music.R.string.downloads_list_title),
+            ) { DownloadsScreen(it.screen) },
+        )
+
     internal fun mirrorImageLimit(context: Context, mb: Int) {
         runCatching { context.getSharedPreferences(IMAGE_PREFS, Context.MODE_PRIVATE).edit().putInt(IMAGE_KEY, mb).apply() }
     }

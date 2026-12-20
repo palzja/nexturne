@@ -48,4 +48,9 @@
     <string name="downloads_save_needs_android10">Needs Android 10 or newer</string>
     <string name="downloads_save_failed">Couldn\'t save the song. Try again.</string>
     <string name="downloads_saved_to">Saved to %1$s</string>
+    <string name="downloads_list_title">Download list</string>
+    <string name="downloads_list_cancel_all">Cancel all</string>
+    <string name="downloads_list_queued">Waiting</string>
+    <string name="downloads_list_done">Done</string>
+    <string name="downloads_list_empty">No downloads yet.</string>
 </resources>

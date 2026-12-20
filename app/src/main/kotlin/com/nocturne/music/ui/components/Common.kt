@@ -85,9 +85,9 @@ class ItemActions(
 
 /** A cover from YouTube thumbnails (cropped, no placeholder colour while it loads, spec 1.4.1). */
 @Composable
-fun Artwork(thumbnails: List<Thumbnail>, size: Dp, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(8.dp), px: Int = 360) {
+fun Artwork(thumbnails: List<Thumbnail>, size: Dp, modifier: Modifier = Modifier, shape: Shape? = null, px: Int = 360) {
     val url = thumbnails.pick(px / 3)?.sized(px)
-    Box(modifier.size(size).clip(shape)) {
+    Box(modifier.size(size).clip(shape ?: coverShape(8.dp))) {
         if (url != null) AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
     }
 }

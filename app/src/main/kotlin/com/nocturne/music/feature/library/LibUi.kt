@@ -137,13 +137,13 @@ fun tileColor(seed: String?): Color {
  * [round] is ignored: artists are rounded squares in the old app, with the caller's corner radius.
  */
 @Composable
-fun CoverImage(url: String?, modifier: Modifier, shape: Shape = RoundedCornerShape(8.dp), @Suppress("UNUSED_PARAMETER") seed: String? = url, @Suppress("UNUSED_PARAMETER") round: Boolean = false) {
+fun CoverImage(url: String?, modifier: Modifier, shape: Shape? = null, @Suppress("UNUSED_PARAMETER") seed: String? = url, @Suppress("UNUSED_PARAMETER") round: Boolean = false) {
     SpecCover(url, modifier, shape = shape)
 }
 
 /** A playlist cover (spec 1.4.4): one picture, or the 2 x 2 mosaic from two covers on; none = the type glyph. */
 @Composable
-fun MosaicCover(urls: List<String>, modifier: Modifier, shape: Shape = RoundedCornerShape(8.dp), @Suppress("UNUSED_PARAMETER") seed: String?, kind: CollageKind = CollageKind.PLAYLIST, radius: androidx.compose.ui.unit.Dp = 8.dp) {
+fun MosaicCover(urls: List<String>, modifier: Modifier, shape: Shape? = null, @Suppress("UNUSED_PARAMETER") seed: String?, kind: CollageKind = CollageKind.PLAYLIST, radius: androidx.compose.ui.unit.Dp = 8.dp) {
     if (urls.size == 1) SpecCover(urls[0], modifier, shape = shape) else PlaylistCollage(urls, modifier, radius = radius, kind = kind)
 }
 
