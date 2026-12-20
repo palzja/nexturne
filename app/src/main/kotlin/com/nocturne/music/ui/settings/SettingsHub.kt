@@ -238,10 +238,20 @@ fun SettingsHub(scope: ScreenScope, route: Route.Settings) {
                 }
             } else {
                 item(key = "account") {
-                    // "Akun & sinkron": the two tiles and, while signed in, the YouTube Music group
+                    // "Akun & sinkron": the two tiles, then every other page filed under Accounts (Scrobbling) - generated
+                    // from the page list, so a new Accounts page needs no change here
                     Column {
                         Box(Modifier.padding(horizontal = 16.dp)) { GroupTitle(stringResource(R.string.settings_part_account)) }
                         com.nocturne.music.feature.account.AccountBlock(scope)
+                        val extra = pages.filter { it.group == com.nocturne.music.core.feature.SettingsGroup.ACCOUNT && it.id != "account" && it.id != "spotify" }
+                        if (extra.isNotEmpty()) {
+                            Column(Modifier.padding(horizontal = 16.dp)) {
+                                Spacer(Modifier.height(16.dp))
+                                com.nocturne.music.ui.settings.SettingsCard {
+                                    extra.forEach { p -> HubRow(p.id, HubRules.titleOf(p)) { scope.open(Route.Settings(p.id)) } }
+                                }
+                            }
+                        }
                     }
                 }
                 HubRules.lists.forEachIndexed { listIndex, ids ->

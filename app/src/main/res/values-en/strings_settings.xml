@@ -15,7 +15,7 @@
     <string name="settings_cap_lyrics">Sources, look, translation</string>
     <string name="settings_cap_island">Style, content, position, widget</string>
     <string name="settings_cap_data">Downloads, cache, backup, history</string>
-    <string name="settings_cap_about">Version, updates, licences</string>
+    <string name="settings_cap_about">Version and licences</string>
 
     <!-- group titles of the pages -->
     <string name="settings_sec_language">Language</string>
