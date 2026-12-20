@@ -658,7 +658,7 @@ object TagGain {
      * The stream owns the descriptor ([ParcelFileDescriptor.AutoCloseInputStream]), so it is the only thing closed:
      * closing both would close the same fd twice, which on Android can close whatever recycled the number.
      */
-    private class ChannelSource private constructor(
+    private class ChannelSource(
         private val stream: ParcelFileDescriptor.AutoCloseInputStream,
         private val channel: FileChannel,
     ) : RandomSource {
