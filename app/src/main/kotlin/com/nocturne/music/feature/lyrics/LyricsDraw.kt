@@ -158,7 +158,7 @@ class SweepPainter(private val edgePx: Float) {
      * A right-to-left or Indic line is left to the word plan of [drawWords] (which already lights word by word), so the
      * per-word split of the body is never replaced here.
      */
-    fun DrawScope.drawWordStaggered(
+    internal fun DrawScope.drawWordStaggered(
         layout: TextLayoutResult,
         along: Float,
         words: StyleWords,
