@@ -241,6 +241,12 @@ android {
         // this fork starts its own lineage but must stay above the version it replaces.
         versionCode = 55
         versionName = "1.21.0"
+
+        // One ABI only: every device this app targets is 64-bit (Play has required a 64-bit build since 2019), and the
+        // bundled ONNX Runtime is the single biggest thing in the APK, measured on Build 20: libonnxruntime.so was
+        // 12.3 MB compressed for arm64-v8a and 11.1 MB for armeabi-v7a. Shipping the 32-bit copy bought nothing and
+        // cost a fifth of the download. A 32-bit-only phone can no longer install this build.
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     buildTypes {
