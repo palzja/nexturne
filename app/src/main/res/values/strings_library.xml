@@ -125,7 +125,6 @@
     <string name="library_add_end">Akhir playlist</string>
     <string name="library_set_top_length">Jumlah lagu di Top kamu</string>
     <string name="library_save">Simpan</string>
-    <string name="library_sort_custom">Urutan sendiri</string>
     <string name="library_order_title">Atur urutan</string>
-    <string name="library_order_hint">Pakai panah untuk memindahkan lagu. Urutan ini yang dipakai saat memilih Urutan sendiri.</string>
+    <string name="library_order_hint">Pakai panah untuk memindahkan lagu. Urutan ini yang dipakai saat memilih Urutan khusus.</string>
 </resources>

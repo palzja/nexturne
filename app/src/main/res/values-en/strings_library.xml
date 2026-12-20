@@ -132,7 +132,6 @@
     <string name="library_add_end">End of playlist</string>
     <string name="library_set_top_length">Songs in your top list</string>
     <string name="library_save">Save</string>
-    <string name="library_sort_custom">Custom order</string>
     <string name="library_order_title">Edit order</string>
     <string name="library_order_hint">Use the arrows to move a song. This is the order Custom order shows.</string>
 </resources>
