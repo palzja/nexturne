@@ -18,6 +18,8 @@ internal object RestorableSettings {
             "profile_share_stats",
             // the launcher icon is a component switch, not only a setting
             "look_launcher_icon",
+            // a ListenBrainz token is a credential: a restore never writes it (Secrets.isSecret agrees)
+            "scrobble_listenbrainz_token",
             // markers of this phone: update notices, scans, history clearing, generated lists
             "update_notified_code", "privacy_history_cleared_at", "you_cleared_up_to_day", "you_stats_playlists_built_at", "local_last_scan_at", "local_permission_asked",
         )
@@ -63,7 +65,7 @@ internal object RestorableSettings {
             "playback_stop_on_task_clear", "player_keep_screen_on",
             "playlists_add_dialog_desc", "playlists_add_dialog_sort", "playlists_add_position", "playlists_edit_locked", "playlists_entry_desc",
             "playlists_entry_sort", "playlists_swipe_to_remove", "poster_video_fps", "poster_video_height", "privacy_pause_listen_history",
-            "privacy_pause_search_history", "search_source", "sound_eq_enabled", "sound_loudness_level", "sound_normalization",
+            "privacy_pause_search_history", "scrobble_listenbrainz", "search_source", "sound_eq_enabled", "sound_loudness_level", "sound_normalization",
             "sound_pitch_semitones", "sound_skip_silence", "sound_style", "sound_tempo", "update_notify", "you_streak_on_home",
             "you_streak_recoveries",
         )

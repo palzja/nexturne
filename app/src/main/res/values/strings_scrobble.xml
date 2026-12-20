@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ListenBrainz scrobbling -->
+    <string name="scrobble_title">Scrobbling</string>
+    <string name="scrobble_switch">Kirim lagu yang diputar ke ListenBrainz</string>
+    <string name="scrobble_token">Token ListenBrainz</string>
+    <string name="scrobble_token_not_set">Belum diatur</string>
+    <string name="scrobble_token_saved">Tersimpan</string>
+    <string name="scrobble_token_checking">Memeriksa</string>
+    <string name="scrobble_token_refused">Token tidak dikenali</string>
+    <string name="scrobble_check">Periksa</string>
+    <string name="scrobble_save">Simpan</string>
+    <string name="scrobble_note">Scrobble hanya dikirim ke ListenBrainz. Nocturne tetap menyimpan riwayat pemutaran sendiri.</string>
+</resources>

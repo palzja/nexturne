@@ -1,8 +1,10 @@
 package com.nocturne.music.feature.sound
 
+import android.content.ContentResolver
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -13,6 +15,8 @@ import kotlinx.coroutines.async
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -70,19 +74,22 @@ object TagGain {
     /**
      * The track gain in dB the file itself declares, or null.
      *
-     * Background threads only: this opens and parses the file. Accepts a bare absolute path or a `file://` URI, and
-     * never throws - a broken or foreign file simply reads as null.
+     * Background threads only: this opens and parses the file. Accepts a bare absolute path or a `file://` URI. A
+     * `content://` URI returns null here because opening one needs a [Context], which this entry point does not take;
+     * [resolve] is the entry point for those. Never throws - a broken or foreign file simply reads as null.
      */
     fun read(path: String): Double? {
+        if (path.trim().startsWith("content://", ignoreCase = true)) return null
         val file = fileOf(path) ?: return null
-        return readFile(file)
+        return parseClosed(FileSource.open(file), file.name, file.extension.lowercase())
     }
 
     /**
      * Parses [path] off the caller's thread, caches the answer per media id and returns it.
      *
-     * A path already resolved returns at once. Repeats for a media id that is still parsing share that parse. The
-     * [context] is only there for the platform extractor fallback.
+     * A path already resolved returns at once. Repeats for a media id that is still parsing share that parse. [path]
+     * may be a bare absolute path, a `file://` URI or a `content://` URI; the [context] is what opens the last of those,
+     * and what the platform extractor fallback needs.
      */
     suspend fun resolve(context: Context, mediaId: String, path: String?): Double? {
         gains[mediaId]?.let { return it }
@@ -120,19 +127,36 @@ object TagGain {
     private fun load(context: Context, path: String?): Double? {
         val raw = path?.trim().orEmpty()
         if (raw.isEmpty()) return null
-        if (raw.startsWith("content://", ignoreCase = true)) {
-            // A content URI hides the real file behind a provider. Those songs are played through the platform
-            // extractor, which exposes no ReplayGain, and copying the audio out to read a tag is not worth it.
-            return null
-        }
+        // A content URI is the library's normal shape: MediaStore hands one out for every scanned phone song, and a
+        // provider descriptor can be seeked just like a file, so those are parsed like any other.
+        if (raw.startsWith("content://", ignoreCase = true)) return contentGain(context, raw)
         val file = fileOf(raw) ?: return null
-        readFile(file)?.let { return it }
-        return platformGain(context, file)
+        parseClosed(FileSource.open(file), file.name, file.extension.lowercase())?.let { return it }
+        return platformGain(context, Uri.fromFile(file), file.absolutePath)
     }
 
-    private fun readFile(file: File): Double? = runCatching { parseFile(file) }
-        .onFailure { Log.w(TAG, "tag read failed for " + file.name + ": " + it.javaClass.simpleName) }
-        .getOrNull()
+    /** The content URI route: a provider descriptor where it is seekable, a capped copy where it is not. */
+    private fun contentGain(context: Context, uri: String): Double? {
+        val parsed = runCatching { Uri.parse(uri) }.getOrNull() ?: return null
+        parseClosed(openContent(context.contentResolver, parsed), parsed.lastPathSegment ?: uri, "")?.let { return it }
+        return platformGain(context, parsed, null)
+    }
+
+    /**
+     * Parses what [source] holds and closes it again, whatever happens. The one place that closes a source, so an early
+     * return inside the parser cannot leave a descriptor open.
+     */
+    private fun parseClosed(source: RandomSource?, name: String, ext: String): Double? {
+        if (source == null) return null
+        return try {
+            parseSource(source, ext)
+        } catch (t: Throwable) {
+            Log.w(TAG, "tag read failed for " + name + ": " + t.javaClass.simpleName)
+            null
+        } finally {
+            runCatching { source.close() }
+        }
+    }
 
     /**
      * The local file [path] names, or null. Both `file:///abs/path` and a bare `/abs/path` map to a [File]; a remote
@@ -152,28 +176,24 @@ object TagGain {
     }
 
     /**
-     * Sniffs the container from its first bytes and falls back to the extension for files whose header is not at
-     * offset 0 or is damaged.
+     * Sniffs the container from its first bytes and falls back to the extension [ext] (empty when the name is unknown,
+     * as it is for a MediaStore URI) for files whose header is not at offset 0 or is damaged.
      */
-    private fun parseFile(file: File): Double? {
-        RandomAccessFile(file, "r").use { f ->
-            val head = readAt(f, 0, 12) ?: return null
-            val total = f.length()
-            val ext = file.extension.lowercase()
-            val gain = when {
-                head.ascii(0, 4) == "fLaC" -> flacGain(f, total)
-                head.ascii(0, 4) == "OggS" -> oggGain(f, total)
-                head.ascii(0, 3) == "ID3" -> id3Gain(f, total)
-                head.ascii(4, 4) == "ftyp" -> mp4Gain(f, total)
-                ext == "mp4" || ext == "m4a" || ext == "m4b" -> mp4Gain(f, total)
-                ext == "mp3" || ext == "aac" -> id3Gain(f, total)
-                ext == "flac" -> flacGain(f, total)
-                ext == "ogg" || ext == "oga" || ext == "opus" -> oggGain(f, total)
-                else -> null
-            }
-            if (gain != null) return gain
+    private fun parseSource(f: RandomSource, ext: String): Double? {
+        val head = readAt(f, 0, 12) ?: return null
+        val total = f.length()
+        val gain = when {
+            head.ascii(0, 4) == "fLaC" -> flacGain(f, total)
+            head.ascii(0, 4) == "OggS" -> oggGain(f, total)
+            head.ascii(0, 3) == "ID3" -> id3Gain(f, total)
+            head.ascii(4, 4) == "ftyp" -> mp4Gain(f, total)
+            ext == "mp4" || ext == "m4a" || ext == "m4b" -> mp4Gain(f, total)
+            ext == "mp3" || ext == "aac" -> id3Gain(f, total)
+            ext == "flac" -> flacGain(f, total)
+            ext == "ogg" || ext == "oga" || ext == "opus" -> oggGain(f, total)
+            else -> null
         }
-        return null
+        return gain
     }
 
     // ---------------------------------------------------------------- tag value
@@ -209,7 +229,7 @@ object TagGain {
      * worth un-escaping. Frames are walked by their own size field, so an unknown frame type is simply stepped over,
      * and walking stops at padding, which is where the recorded frames end.
      */
-    private fun id3Gain(f: RandomAccessFile, fileLen: Long): Double? {
+    private fun id3Gain(f: RandomSource, fileLen: Long): Double? {
         val header = readAt(f, 0, 10) ?: return null
         if (header.ascii(0, 3) != "ID3") return null
         val major = header[3].toInt() and 0xFF
@@ -242,12 +262,18 @@ object TagGain {
             var at = pos + 10
             var len = size
             if (v4) {
-                // A data length indicator sits before the payload; frame-level unsynchronisation hides it entirely
+                // Optional bytes in front of the payload, in the order the spec fixes: grouping identity, then the
+                // data length indicator. Compressed or encrypted payloads cannot be decoded here, and an
+                // unsynchronised one would have to be un-escaped first, so those frames are stepped over.
+                if (formatFlags and 0x40 != 0) {
+                    at += 1
+                    len -= 1
+                }
                 if (formatFlags and 0x01 != 0) {
                     at += 4
                     len -= 4
                 }
-                if (formatFlags and 0x02 != 0) {
+                if (formatFlags and 0x0E != 0) {
                     pos = at + len
                     continue
                 }
@@ -327,7 +353,7 @@ object TagGain {
     // ---------------------------------------------------------------- FLAC
 
     /** "fLaC" marker, then metadata blocks; block type 4 is the Vorbis comment block holding the tags. */
-    private fun flacGain(f: RandomAccessFile, fileLen: Long): Double? {
+    private fun flacGain(f: RandomSource, fileLen: Long): Double? {
         val marker = readAt(f, 0, 4) ?: return null
         if (marker.ascii(0, 4) != "fLaC") return null
         var pos = 4L
@@ -340,8 +366,10 @@ object TagGain {
                 ((head[2].toInt() and 0xFF) shl 8) or
                 (head[3].toInt() and 0xFF)
             if (type == 4) {
-                val block = readAt(f, pos + 4, len) ?: return null
-                vorbisGain(block, 0, block.size)?.let { return it }
+                // A comment block that cannot be read whole is skipped rather than fatal: later blocks could still
+                // hold a usable tag, and this object never fails loudly on a damaged file.
+                val block = readAt(f, pos + 4, len)
+                if (block != null) vorbisGain(block, 0, block.size)?.let { return it }
             }
             pos += 4 + len
             blocks++
@@ -362,7 +390,7 @@ object TagGain {
         if (p < 0 || end > b.size || p + 4 > end) return null
         val vendorLen = le32(b, p)
         p += 4
-        if (vendorLen < 0 || p.toLong() + vendorLen > end) return null
+        if (vendorLen < 0 || p.toLong() + vendorLen > end.toLong()) return null
         p += vendorLen
         if (p + 4 > end) return null
         val count = le32(b, p)
@@ -375,7 +403,7 @@ object TagGain {
         while (i < count && p + 4 <= end) {
             val len = le32(b, p)
             p += 4
-            if (len < 0 || p.toLong() + len > end) return null
+            if (len < 0 || p.toLong() + len > end.toLong()) return null
             val eq = indexOf(b, p, p + len, '=')
             if (eq > p) {
                 val key = String(b, p, eq - p, Charsets.ISO_8859_1).uppercase()
@@ -402,7 +430,7 @@ object TagGain {
      * table. Only the first few packets are looked at: the identifying and comment headers are packet one and two in
      * both Vorbis and Opus, so the loop gives up long before the audio.
      */
-    private fun oggGain(f: RandomAccessFile, fileLen: Long): Double? {
+    private fun oggGain(f: RandomSource, fileLen: Long): Double? {
         var pos = 0L
         var pages = 0
         var packets = 0
@@ -453,9 +481,9 @@ object TagGain {
      * ISO base media file. The freeform ReplayGain atoms sit under `moov` -> `udta` -> `meta` -> `ilst` (or `moov` ->
      * `meta` -> `ilst`), so only that chain is descended into; every box is read by seeking, never by loading the file.
      */
-    private fun mp4Gain(f: RandomAccessFile, fileLen: Long): Double? = ilstGain(f, 0, fileLen, 0)
+    private fun mp4Gain(f: RandomSource, fileLen: Long): Double? = ilstGain(f, 0, fileLen, 0)
 
-    private fun ilstGain(f: RandomAccessFile, start: Long, limit: Long, depth: Int): Double? {
+    private fun ilstGain(f: RandomSource, start: Long, limit: Long, depth: Int): Double? {
         if (depth > 8) return null
         var pos = start
         var boxes = 0
@@ -479,7 +507,7 @@ object TagGain {
      * The `ilst` children are one box per tag, named by the tag. ReplayGain is a freeform `----` item whose `mean` and
      * `name` children identify it and whose `data` child holds the text.
      */
-    private fun freeformGain(f: RandomAccessFile, ilst: Box): Double? {
+    private fun freeformGain(f: RandomSource, ilst: Box): Double? {
         var pos = ilst.dataStart
         var track: String? = null
         var album: String? = null
@@ -500,7 +528,7 @@ object TagGain {
         return pickGain(track, album)
     }
 
-    private fun freeformValue(f: RandomAccessFile, item: Box): Pair<String, String>? {
+    private fun freeformValue(f: RandomSource, item: Box): Pair<String, String>? {
         var pos = item.dataStart
         var mean: String? = null
         var name: String? = null
@@ -524,7 +552,7 @@ object TagGain {
     }
 
     /** Text of a box that carries a header before its payload (four bytes for mean/name, eight for data). */
-    private fun boxText(f: RandomAccessFile, box: Box, skip: Int): String? {
+    private fun boxText(f: RandomSource, box: Box, skip: Int): String? {
         val len = box.end - box.dataStart - skip
         if (len <= 0) return null
         val b = readAt(f, box.dataStart + skip, len.coerceAtMost(MAX_TEXT.toLong()).toInt()) ?: return null
@@ -532,7 +560,7 @@ object TagGain {
     }
 
     /** One box header at [pos], bounded by [limit]; null when the size field cannot describe a real box. */
-    private fun boxAt(f: RandomAccessFile, pos: Long, limit: Long): Box? {
+    private fun boxAt(f: RandomSource, pos: Long, limit: Long): Box? {
         val head = readAt(f, pos, 8) ?: return null
         val type = head.ascii(4, 4)
         if (type.isEmpty() || type.any { it.code < 0x20 }) return null
@@ -562,14 +590,15 @@ object TagGain {
      * the rest answer nothing. The method is looked up once, and every retriever call is wrapped, because the platform
      * extractor throws freely on odd files.
      */
-    private fun platformGain(context: Context, file: File): Double? {
+    private fun platformGain(context: Context, uri: Uri, path: String?): Double? {
         val extract = platformExtract ?: return null
         return runCatching {
             val retriever = MediaMetadataRetriever()
             try {
-                if (runCatching { retriever.setDataSource(context, Uri.fromFile(file)) }.isFailure) {
-                    retriever.setDataSource(file.absolutePath)
-                }
+                // The Context route is the only one that opens a content URI; a plain path is handed over directly
+                // when that fails, because a resolver does not always resolve a file scheme.
+                val fromUri = runCatching { retriever.setDataSource(context, uri) }.isSuccess
+                if (!fromUri && path != null) retriever.setDataSource(path)
                 parseGain(extract.invoke(retriever, PLATFORM_KEY) as? String)
             } finally {
                 runCatching { retriever.release() }
@@ -582,16 +611,136 @@ object TagGain {
             .getOrNull()
     }
 
-    // ---------------------------------------------------------------- bytes
+    // ---------------------------------------------------------------- IO layer
 
-    private fun readAt(f: RandomAccessFile, pos: Long, len: Int): ByteArray? {
+    /**
+     * Bytes that can be seeked and read without being held in memory. Three ways to reach the same file: a path the app
+     * opens itself, a content provider's descriptor for a MediaStore URI, and the whole array only when a provider
+     * cannot seek.
+     */
+    private interface RandomSource {
+        fun length(): Long
+
+        /** The [len] bytes at [pos], or null when they are not all there or the read fails. */
+        fun readAt(pos: Long, len: Int): ByteArray?
+
+        fun close()
+    }
+
+    /** A file the app opens itself: every download, and any path that is not a provider URI. */
+    private class FileSource private constructor(private val raf: RandomAccessFile) : RandomSource {
+        override fun length(): Long = runCatching { raf.length() }.getOrDefault(0L)
+
+        override fun readAt(pos: Long, len: Int): ByteArray? {
+            if (len <= 0 || len > MAX_READ) return null
+            if (pos < 0 || pos > length() - len) return null
+            return runCatching {
+                raf.seek(pos)
+                val out = ByteArray(len)
+                raf.readFully(out)
+                out
+            }.getOrNull()
+        }
+
+        override fun close() {
+            runCatching { raf.close() }
+        }
+
+        companion object {
+            fun open(file: File): FileSource? = runCatching { FileSource(RandomAccessFile(file, "r")) }.getOrNull()
+        }
+    }
+
+    /**
+     * A content provider's descriptor, read through its channel: [FileChannel.position] is the seek, so a MediaStore
+     * file on an ordinary volume is read in place and a 200 MB FLAC costs a few kilobytes of IO.
+     *
+     * The stream owns the descriptor ([ParcelFileDescriptor.AutoCloseInputStream]), so it is the only thing closed:
+     * closing both would close the same fd twice, which on Android can close whatever recycled the number.
+     */
+    private class ChannelSource private constructor(
+        private val stream: ParcelFileDescriptor.AutoCloseInputStream,
+        private val channel: FileChannel,
+    ) : RandomSource {
+        override fun length(): Long = runCatching { channel.size() }.getOrDefault(0L)
+
+        override fun readAt(pos: Long, len: Int): ByteArray? {
+            if (len <= 0 || len > MAX_READ) return null
+            if (pos < 0 || pos > length() - len) return null
+            return runCatching {
+                channel.position(pos)
+                val buffer = ByteBuffer.allocate(len)
+                while (buffer.hasRemaining()) {
+                    if (channel.read(buffer) <= 0) return null
+                }
+                buffer.array()
+            }.getOrNull()
+        }
+
+        override fun close() {
+            runCatching { stream.close() }
+        }
+    }
+
+    /** Bytes already in memory, used only when a provider handed out something that cannot seek. */
+    private class MemorySource(private val data: ByteArray) : RandomSource {
+        override fun length(): Long = data.size.toLong()
+
+        override fun readAt(pos: Long, len: Int): ByteArray? {
+            if (len <= 0 || len > MAX_READ) return null
+            if (pos < 0 || pos + len > data.size.toLong()) return null
+            val from = pos.toInt()
+            return data.copyOfRange(from, from + len)
+        }
+
+        override fun close() {
+            // nothing to release: the bytes are a plain array
+        }
+    }
+
+    /**
+     * Opens the descriptor behind [uri]. A provider may hand out a pipe rather than a file, in which case seeking throws
+     * and nothing is left but a capped copy in memory; a slow answer is better than a wrong one, and MediaStore files on
+     * an ordinary volume take the seekable route.
+     */
+    private fun openContent(resolver: ContentResolver, uri: Uri): RandomSource? {
+        val pfd = runCatching { resolver.openFileDescriptor(uri, "r") }.getOrNull()
+        if (pfd != null) {
+            val stream = runCatching { ParcelFileDescriptor.AutoCloseInputStream(pfd) }.getOrNull()
+            if (stream != null) {
+                val channel = stream.channel
+                val seekable = runCatching {
+                    channel.position(0)
+                    channel.size()
+                }.isSuccess
+                if (seekable) return ChannelSource(stream, channel)
+                // Closing the stream closes the descriptor it owns, so nothing is left open here.
+                runCatching { stream.close() }
+            } else {
+                runCatching { pfd.close() }
+            }
+        }
+        return openInMemory(resolver, uri)
+    }
+
+    /** The rare path: the whole file as one array, at most [MAX_READ] bytes, or nothing. */
+    private fun openInMemory(resolver: ContentResolver, uri: Uri): RandomSource? = runCatching {
+        resolver.openInputStream(uri)?.use { input ->
+            val out = ByteArrayOutputStream()
+            val chunk = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(chunk)
+                if (n < 0) break
+                out.write(chunk, 0, n)
+                if (out.size() > MAX_READ) return null
+            }
+            MemorySource(out.toByteArray())
+        }
+    }.getOrNull()
+
+    private fun readAt(f: RandomSource, pos: Long, len: Int): ByteArray? {
         if (len <= 0 || len > MAX_READ || pos < 0) return null
-        val size = runCatching { f.length() }.getOrDefault(0L)
-        if (pos > size - len) return null
-        f.seek(pos)
-        val out = ByteArray(len)
-        f.readFully(out)
-        return out
+        return f.readAt(pos, len)
     }
 
     private fun ByteArray.ascii(at: Int, len: Int): String =

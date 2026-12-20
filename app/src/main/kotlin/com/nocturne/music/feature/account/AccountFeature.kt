@@ -33,5 +33,5 @@ object AccountFeature : Feature {
     override fun screens(): Map<String, FeatureScreen> = AccountScreens.all
 
     // no settings page of its own: the old app had none (the merge rows live on the backup page)
-    override fun settingsPages(): List<SettingsPage> = emptyList()
+    override fun settingsPages(): List<SettingsPage> = listOf(com.nocturne.music.feature.scrobble.ScrobbleSettingsPage)
 }

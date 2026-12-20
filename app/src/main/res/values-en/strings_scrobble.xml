@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ListenBrainz scrobbling -->
+    <string name="scrobble_title">Scrobbling</string>
+    <string name="scrobble_switch">Send the songs you play to ListenBrainz</string>
+    <string name="scrobble_token">ListenBrainz token</string>
+    <string name="scrobble_token_not_set">Not set</string>
+    <string name="scrobble_token_saved">Saved</string>
+    <string name="scrobble_token_checking">Checking</string>
+    <string name="scrobble_token_refused">Token not recognised</string>
+    <string name="scrobble_check">Check</string>
+    <string name="scrobble_save">Save</string>
+    <string name="scrobble_note">Scrobbles go to ListenBrainz only. Nocturne keeps its own play history either way.</string>
+</resources>

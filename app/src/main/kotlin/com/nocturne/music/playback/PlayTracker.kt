@@ -79,6 +79,13 @@ class PlayTracker(private val player: Player, private val graph: AppGraph, priva
                 graph.db.songs().addPlay(done.mediaId, ms, at)
             }
         }
+        // ListenBrainz gets the same listen, on its own coroutine so a slow service cannot hold up the history write.
+        // The 30 s rule and "pause listening history" were already applied above, which is why this sits after them.
+        if (com.nocturne.music.feature.scrobble.ListenBrainz.active(graph)) {
+            scope.launch(Dispatchers.IO) {
+                com.nocturne.music.feature.scrobble.ListenBrainz.submit(graph, done.mediaId, at, ms)
+            }
+        }
     }
 
     /** Keeps the song's details in the database so history and statistics can show it. */
