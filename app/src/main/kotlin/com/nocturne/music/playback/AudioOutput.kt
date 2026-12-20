@@ -10,6 +10,7 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.media3.common.Player
 import com.nocturne.music.core.settings.Prefs
@@ -18,13 +19,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.pow
 
 /**
- * Effective volume = app volume x system-bar trim x sleep fade x duck (FEATURES 14.11); crossfade gains are applied on
- * top for each of the two players. 0 % is silence.
+ * Effective volume = app volume x system-bar trim x sleep fade x duck x transport fade (FEATURES 14.11); crossfade
+ * gains are applied on top for each of the two players. 0 % is silence.
  */
 internal class VolumeMixer(private val onChange: () -> Unit) {
     var app = 1f
@@ -48,7 +51,188 @@ internal class VolumeMixer(private val onChange: () -> Unit) {
             onChange()
         }
 
-    val base: Float get() = app * trim * sleepFade * duck
+    /**
+     * The transport fade (a play, pause or skip does not start or stop the sound with a step): 1 while nothing ramps,
+     * a short cosine ramp between 0 and 1 while one does. One more factor, never a replacement - it multiplies the
+     * app volume, the trim, the sleep fade and the duck like they multiply each other.
+     */
+    var transport = 1f
+        set(v) {
+            field = v.coerceIn(0f, 1f)
+            onChange()
+        }
+
+    val base: Float get() = app * trim * sleepFade * duck * transport
+}
+
+/**
+ * The transport fade. Play, pause and skip used to write the sound on and off with a step, which clicks on a phone
+ * speaker and over Bluetooth; here a short cosine ramp of [VolumeMixer.transport] rides *inside* the mixer's base, so
+ * it composes with the app volume, the system-bar trim, the sleep fade and the duck instead of writing ExoPlayer.volume
+ * from a third place. 140 ms down before a pause takes effect, 160 ms up once the sound really flows; a skip cuts at
+ * once (a seek gains no latency) and rises from there. Exactly 1 when nothing is ramping, so a song that is only
+ * playing is never quieter than it was.
+ *
+ * A crossfade in progress owns the gain path: [ownedElsewhere] then pins the factor at 1 and transport commands commit
+ * with no ramp, so only the crossfader shapes a blend. The sleep timer pauses by setting playWhenReady on its own, so
+ * its 60 s fade is never ramped a second time, and every external resume (audio focus returning, a Bluetooth device
+ * connecting, a rebuilt player) starts at unity instead of being left silent.
+ */
+internal class TransportFade(
+    private val mixer: VolumeMixer,
+    private val scope: CoroutineScope,
+    private val playing: () -> Boolean,
+    private val ownedElsewhere: () -> Boolean,
+) {
+    private enum class Mode { NONE, UP, DOWN }
+
+    private var mode = Mode.NONE
+    private var job: Job? = null
+    private var pausePending: (() -> Unit)? = null
+
+    /** Nothing of this fade is on the gain path: no ramp running and the factor at unity. */
+    val settled: Boolean get() = mode == Mode.NONE && mixer.transport >= 1f
+
+    /** A pause is fading out: a crossfade must not start underneath it. */
+    val pausing: Boolean get() = mode == Mode.DOWN && pausePending != null
+
+    /** A blend is taking over the gain path: pin the factor at unity and drop any ramp or pending pause. */
+    fun claim() {
+        job?.cancel()
+        job = null
+        pausePending = null
+        settle(1f)
+    }
+
+    /**
+     * Sound is starting: silent for the first sample, then up. A pause that is still fading out is called back - the
+     * user's newest intent is play - and if the sound is already flowing it only rises from where it is, so a second
+     * play tap can never dip the volume.
+     */
+    fun start() {
+        pausePending = null
+        job?.cancel()
+        job = null
+        if (ownedElsewhere()) return settle(1f)
+        val from = mixer.transport
+        if (playing() && from > MIN_LEVEL) {
+            rise((START_MS.toFloat() * (1f - from)).toLong(), holdForSound = false)
+            return
+        }
+        mixer.transport = 0f
+        rise(START_MS, holdForSound = true)
+    }
+
+    /**
+     * Sound is stopping: down over [STOP_MS] (scaled by how far up it is), then [commit] - the pause itself. A second
+     * pause commits at once, and a player that is already silent commits with no ramp at all, so no click and no dead
+     * air are added where there was nothing to fade.
+     */
+    fun stop(commit: () -> Unit) {
+        if (ownedElsewhere()) {
+            settle(1f)
+            commit()
+            return
+        }
+        val pending = pausePending
+        pausePending = null
+        job?.cancel()
+        job = null
+        mode = Mode.NONE
+        if (pending != null) {
+            // a second pause tap: finish the fade now instead of waiting for it
+            commit()
+            settle(1f)
+            return
+        }
+        val from = mixer.transport
+        if (from <= MIN_LEVEL) {
+            settle(1f)
+            commit()
+            return
+        }
+        mode = Mode.DOWN
+        pausePending = commit
+        job =
+            scope.launch {
+                ramp(from, 0f, (STOP_MS.toFloat() * from).toLong()) {
+                    // the pause lands while the player is already silent; the factor then returns to unity so that a
+                    // later resume (focus gain, a Bluetooth device connecting) can never be silent
+                    val c = pausePending
+                    pausePending = null
+                    c?.invoke()
+                    settle(1f)
+                }
+            }
+    }
+
+    /** A skip: the sound stops at once so the seek gains no latency, and the next song fades in from silence. */
+    fun skip() {
+        if (ownedElsewhere()) return settle(1f)
+        val pending = pausePending
+        pausePending = null
+        job?.cancel()
+        job = null
+        mode = Mode.NONE
+        if (pending != null) {
+            // the user asked to pause just before the skip: honour it, the skip itself stays silent
+            pending.invoke()
+            settle(1f)
+            return
+        }
+        mixer.transport = 0f
+        rise(START_MS, holdForSound = true)
+    }
+
+    private fun rise(ms: Long, holdForSound: Boolean) {
+        mode = Mode.UP
+        job =
+            scope.launch {
+                if (holdForSound) {
+                    // wait (silently - nothing is flowing yet) until the player really plays, but never forever
+                    val until = SystemClock.elapsedRealtime() + HOLD_MS
+                    while (!playing() && SystemClock.elapsedRealtime() < until) delay(POLL_MS)
+                    if (mode != Mode.UP) return@launch
+                }
+                ramp(mixer.transport, 1f, ms) { settle(1f) }
+            }
+    }
+
+    /** Cosine ease from [from] to [to] over [ms], step by step on the app thread; writes [VolumeMixer.transport]. */
+    private suspend fun ramp(from: Float, to: Float, ms: Long, onDone: () -> Unit) {
+        val start = SystemClock.elapsedRealtime()
+        val span = ms.coerceAtLeast(STEP_MS)
+        while (true) {
+            val p = ((SystemClock.elapsedRealtime() - start).toFloat() / span).coerceIn(0f, 1f)
+            mixer.transport = from + (to - from) * (0.5f - 0.5f * cos(p * PI).toFloat())
+            if (p >= 1f) break
+            delay(STEP_MS)
+        }
+        onDone()
+    }
+
+    /** Ends any ramp and parks the factor at [value] (no ramp); the caller has already cancelled the job it owns. */
+    private fun settle(value: Float) {
+        mode = Mode.NONE
+        mixer.transport = value
+    }
+
+    private companion object {
+        const val STEP_MS = 16L
+        const val POLL_MS = 10L
+        const val STOP_MS = 140L
+        const val START_MS = 160L
+
+        /**
+         * Longest wait for the sound to really flow before rising anyway. The wait is silence either way (nothing is
+         * playing yet), so it can never delay or mute audible sound - it only makes sure the fade-in is still running
+         * when a slow network stream finally starts.
+         */
+        const val HOLD_MS = 1_200L
+
+        /** Below this the player is silent already: a "fade" would only add dead air. */
+        const val MIN_LEVEL = 0.01f
+    }
 }
 
 /**

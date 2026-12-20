@@ -571,6 +571,7 @@ class PlaybackService : MediaLibraryService() {
             user()
             if (exo.playbackState == Player.STATE_ENDED) exo.seekTo(queue.firstInPlayOrder(), 0)
             if (exo.playbackState == Player.STATE_IDLE && exo.mediaItemCount > 0) exo.prepare()
+            crossfader.transportStart()
             super.play()
         }
 
@@ -578,7 +579,8 @@ class PlaybackService : MediaLibraryService() {
             PlaybackHub.user(UserCommand.PAUSE)
             user()
             focus.onUserPause()
-            super.pause()
+            // the sound leaves before the player does: a step pause clicks on a speaker and on Bluetooth
+            crossfader.transportStop { exo.playWhenReady = false }
         }
 
         override fun setPlayWhenReady(playWhenReady: Boolean) = if (playWhenReady) play() else pause()
@@ -617,12 +619,14 @@ class PlaybackService : MediaLibraryService() {
         override fun seekToPrevious() {
             PlaybackHub.user(UserCommand.SKIP)
             userSeek()
+            crossfader.transportSkip()
             super.seekToPrevious()
         }
 
         override fun seekToPreviousMediaItem() {
             PlaybackHub.user(UserCommand.SKIP)
             userSeek()
+            crossfader.transportSkip()
             super.seekToPreviousMediaItem()
         }
 
@@ -631,6 +635,7 @@ class PlaybackService : MediaLibraryService() {
             PlaybackHub.user(UserCommand.SKIP)
             userSeek()
             val start = exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED
+            crossfader.transportSkip()
             super.seekToNext()
             if (start) {
                 exo.prepare()
@@ -642,6 +647,7 @@ class PlaybackService : MediaLibraryService() {
             PlaybackHub.user(UserCommand.SKIP)
             userSeek()
             val start = exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED
+            crossfader.transportSkip()
             super.seekToNextMediaItem()
             if (start) {
                 exo.prepare()
@@ -839,6 +845,7 @@ class PlaybackService : MediaLibraryService() {
                 PlaybackHub.user(UserCommand.SKIP)
                 guard.onUserAction()
                 if (exo.hasNextMediaItem()) {
+                    crossfader.transportSkip()
                     exo.seekToNextMediaItem()
                     exo.prepare()
                     exo.play()
