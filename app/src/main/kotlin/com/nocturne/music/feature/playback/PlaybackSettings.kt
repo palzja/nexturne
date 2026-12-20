@@ -101,8 +101,6 @@ internal val PlaybackSettingsPage =
                     row(R.string.playback_pause_on_mute)
                     row(R.string.playback_keep_playing_games)
                     row(R.string.look_keep_screen_on)
-                    row(R.string.playback_video_mode)
-                    row(R.string.playback_video_autoplay)
                 }
             },
         content = { PlaybackSettingsContent(it) },
@@ -202,8 +200,6 @@ private fun PlaybackSettingsContent(scope: SettingsScope) {
             SwitchRow(prefs, PlaybackPrefs.PauseOnMute, R.string.playback_pause_on_mute, icon = AuIcons.VolumeOff)
             SwitchRow(prefs, PlaybackPrefs.KeepPlayingNextToGames, R.string.playback_keep_playing_games, icon = AuIcons.Play)
             SwitchRow(prefs, LookPrefs.KeepScreenOn, R.string.look_keep_screen_on, icon = AuIcons.Screenshot)
-            SwitchRow(prefs, PlaybackPrefs.VideoMode, R.string.playback_video_mode, icon = AuIcons.SlowVideo)
-            SwitchRow(prefs, PlaybackPrefs.VideoAutoplay, R.string.playback_video_autoplay, icon = AuIcons.SlowVideo)
         }
         Spacer(Modifier.height(16.dp))
     }

@@ -30,11 +30,8 @@ import kotlinx.serialization.json.put
 import java.io.File
 import java.security.MessageDigest
 
-/** Seams other features set (video mode, the app's data saver); the defaults keep animated covers working alone. */
+/** Seams other features set (the app's own data saver); the defaults keep animated covers working alone. */
 object CanvasHooks {
-    /** Video mode is showing a video for the current song: animated covers step aside (one decoder at a time). */
-    val videoModeActive = MutableStateFlow(false)
-
     /** Ambient mode is on screen (the full player's clip pauses behind it). */
     val ambientVisible = MutableStateFlow(false)
 

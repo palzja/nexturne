@@ -59,8 +59,6 @@ import com.nocturne.music.ui.settings.SettingsRow
 import com.nocturne.music.ui.settings.SettingsCard
 import com.nocturne.music.ui.settings.GroupTitle
 import com.nocturne.music.ui.icons.AuIcons
-import com.nocturne.music.playback.VideoLookup
-import com.nocturne.music.playback.VideoFinder
 import com.nocturne.music.playback.PlaybackHub
 import com.nocturne.music.feature.sound.SoundPrefs
 import com.nocturne.music.feature.library.LocalIds
@@ -229,16 +227,6 @@ internal fun DetailsDialog(graph: AppGraph, player: PlayerConnection, song: Song
     val loudness = format?.loudnessDb ?: stream?.loudnessDb
     val level by graph.prefs.state(SoundPrefs.Loudness)
     val volume by player.appVolume.collectAsState()
-    val lookup = VideoFinder.lookups[song.id]
-    val videoMode =
-        stringResource(
-            when {
-                song.isVideo || lookup == VideoLookup.FOUND -> R.string.menus_d_video_found
-                lookup == VideoLookup.SEARCHING -> R.string.menus_d_video_checking
-                lookup == VideoLookup.NONE -> R.string.menus_d_video_none
-                else -> R.string.menus_d_video_unchecked
-            },
-        )
 
     @Composable
     fun Info(icon: ImageVector?, label: String, value: String?) {
@@ -258,7 +246,6 @@ internal fun DetailsDialog(graph: AppGraph, player: PlayerConnection, song: Song
                 Info(AuIcons.Music, stringResource(R.string.menus_d_title), song.title)
                 Info(AuIcons.User, stringResource(R.string.menus_d_artists), song.artistNames.ifBlank { null })
                 Info(AuIcons.Bookmark, stringResource(R.string.menus_d_id), song.id)
-                Info(AuIcons.Play, stringResource(R.string.menus_d_video_mode), videoMode)
             }
             Spacer(Modifier.height(8.dp))
             GroupTitle(stringResource(R.string.menus_d_info))

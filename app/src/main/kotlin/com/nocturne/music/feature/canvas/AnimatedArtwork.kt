@@ -70,8 +70,7 @@ private fun MotionLayer(item: MediaItem, owner: String) {
     val prefs = context.graph.prefs
     val enabled = com.nocturne.music.feature.performance.PerfMode.current.animatedCovers
     val spotifyOn by prefs.state(CanvasPrefs.Spotify)
-    val video by CanvasHooks.videoModeActive.collectAsState()
-    if (!enabled || video) return
+    if (!enabled) return
     if (AnimatedCovers.songOf(item) == null) return // podcast episodes, phone files
 
     val connected by SpotifyFeature.connected.collectAsState()

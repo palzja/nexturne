@@ -36,18 +36,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import java.util.concurrent.ConcurrentHashMap
 
-/** A picture for video mode: its address, the headers its bytes need, and whether it is an HLS playlist. */
-data class VideoSource(
-    val url: String,
-    val mimeType: String,
-    val width: Int,
-    val height: Int,
-    val headers: Map<String, String>,
-    /** InnerTubeX's catalogue id for the client that minted [url]; what a refusal has to bench. */
-    val profileId: String,
-    val hls: Boolean,
-)
-
 /**
  * Stream resolution through InnerTubeX (Metrolist Group, GPL-3.0): the live-benchmarked client catalogue, its cipher
  * tiers, and BotGuard PoTokens minted in a hidden WebView. This is the address mint the phone can rely on — the one
@@ -56,9 +44,6 @@ data class VideoSource(
  * The mint produces one best audio [AudioFormat] (like ReChord did). It is asked first, the engine's clients are the
  * fallback. Every byte is later dressed with the same browser agent and identity encoding, plus any headers the mint
  * bound to the address ([AudioFormat.headers]).
- *
- * Video mode asks the same stack for a picture ([resolveVideo]): one video-only address, or an HLS playlist when the
- * progressive answer is a file this phone cannot enter mid-way.
  */
 object InnerTubeXStreams {
     private const val TAG = "NocturneITX"
@@ -233,89 +218,6 @@ object InnerTubeXStreams {
             null
         }
     }
-
-    /**
-     * Mints one video-only picture for [videoId], at most [maxHeight] tall, as the web player's videoDeck does.
-     *
-     * The request is dressed exactly like [resolve] (cookie, visitor, locale), and the answer is the picture's own
-     * address, not the audio's: [ContentHints] asked for video is what makes InnerTubeX rank the video-capable clients
-     * and hand back `videoUrl`. `AudioQuality.LOW` only sizes the audio resolved alongside, which video mode drops —
-     * the main player already has the sound.
-     *
-     * [allowHls] is the second ask: InnerTubeX then offers a playlist ladder, which is what rescues a video whose
-     * progressive answer is one fragmented mp4 this phone's extractor cannot enter at a spot inside the file.
-     *
-     * [skipClients] are profiles already refused this picture; the caller keeps that set (the bench below is the
-     * audio's). Null when nothing was answered — a refusal is never thrown, so the caller can bench that client and
-     * ask the next one.
-     */
-    suspend fun resolveVideo(
-        videoId: String,
-        maxHeight: Int,
-        allowHls: Boolean = false,
-        skipClients: Set<String> = emptySet(),
-    ): VideoSource? {
-        val itx = innerTube ?: return null
-        val ex = extractor ?: return null
-        val src = source?.invoke() ?: return null
-        return try {
-            itx.cookie = src.cookie
-            itx.visitorData = src.visitorData()
-            itx.locale = YouTubeLocale(gl = src.locale.gl, hl = src.locale.hl)
-            val stream =
-                ex.extract(
-                    videoId = videoId,
-                    hints =
-                        ContentHints(wantVideo = true, maxVideoHeight = maxHeight)
-                            .withStreamCapabilities(allowHls = allowHls, allowSabr = false, allowBoundedRange = true),
-                    excludedClients = excludedFor(videoId) + skipClients,
-                    audioQuality = AudioQuality.LOW,
-                    clientPlaybackNonce = generateClientPlaybackNonce(),
-                ) ?: return null
-            check(stream.sabrBootstrap == null) { "SABR is not supported by this playback engine" }
-            val url = stream.videoUrl
-            if (url.isNullOrBlank()) {
-                Log.d(TAG, "video $videoId: ${stream.profileId} had no picture (allowHls=$allowHls)")
-                return null
-            }
-            // a live broadcast's URL is a window that ends within seconds: no picture beats a frozen one
-            if (isLiveWindow(url)) {
-                Log.d(TAG, "video $videoId: ${stream.profileId} offered a live window")
-                return null
-            }
-            val mime = stream.videoMimeType
-            val hls = isHls(url, mime)
-            val width = stream.videoWidth ?: 0
-            val height = stream.videoHeight ?: 0
-            Log.d(
-                TAG,
-                "video $videoId: ${width}x$height ${mime.orEmpty()} via ${stream.profileId}" +
-                    (if (hls) " (hls)" else ""),
-            )
-            VideoSource(
-                url = url,
-                // a playlist is a playlist whatever the client called it: the player picks its source by this
-                mimeType = if (hls) "application/x-mpegURL" else mime.orEmpty(),
-                width = width,
-                height = height,
-                headers = stream.headers ?: emptyMap(),
-                profileId = stream.profileId,
-                hls = hls,
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "resolveVideo $videoId failed: ${e.message}")
-            null
-        }
-    }
-
-    /** Whether [url] / [mimeType] points at an HLS playlist (`HlsMediaSource`) rather than one progressive file. */
-    private fun isHls(url: String, mimeType: String?): Boolean =
-        mimeType.equals("application/x-mpegURL", ignoreCase = true) || url.contains(".m3u8", ignoreCase = true)
-
-    /** A live stream's address is a short window (`live=1`), not a file a player may seek inside. */
-    private fun isLiveWindow(url: String): Boolean = url.toHttpUrlOrNull()?.queryParameter("live") == "1"
 
     /** A stable synthetic itag by container, so cached bytes stay pinned to one format (the real itag is not exposed). */
     private fun audioItagOf(mime: String, bitrate: Int?): Int =

@@ -82,7 +82,6 @@
     <string name="menus_d_general">General</string>
     <string name="menus_d_info">Information</string>
     <string name="menus_d_description">Description</string>
-    <string name="menus_d_video_mode">Video mode</string>
     <string name="menus_d_client">Stream client</string>
     <string name="menus_d_codec">Codec</string>
     <string name="menus_d_level">Loudness level</string>
@@ -96,10 +95,6 @@
     <string name="menus_d_stereo">Stereo</string>
     <string name="menus_d_channels_n">%1$d channels</string>
     <string name="menus_d_location">File location</string>
-    <string name="menus_d_video_unchecked">not checked yet</string>
-    <string name="menus_d_video_checking">checking</string>
-    <string name="menus_d_video_found">video found</string>
-    <string name="menus_d_video_none">no video</string>
     <string name="menus_d_loading">Loading</string>
     <string name="menus_yes">Yes</string>
     <string name="menus_no">No</string>

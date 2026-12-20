@@ -95,8 +95,6 @@
     <string name="playback_persistent_shuffle_desc">Saat memutar lagu atau playlist lain</string>
     <string name="playback_shuffle_list_first_desc">Lagu serupa menyusul setelah playlist atau album selesai</string>
     <string name="playback_no_duplicates_desc">Lagu yang sudah ada dipindahkan, tidak ditambah lagi</string>
-    <string name="playback_video_mode">Mode video</string>
-    <string name="playback_video_autoplay">Putar hasil Video sebagai video</string>
     <string name="playback_button_repeat_off">Ulangi nonaktif</string>
     <string name="playback_button_repeat_one">Ulangi satu lagu</string>
     <string name="playback_button_repeat_all">Ulangi semua</string>

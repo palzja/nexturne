@@ -29,21 +29,5 @@
 -keep class com.atilika.kuromoji.** { *; }
 -dontwarn com.atilika.kuromoji.**
 
-# NewPipeExtractor (video mode's second extractor) and the pieces it drives: R8 cannot see the extractor's service
-# catalogue, its per-service class lookups, or nanojson/jsoup parsing by name, so they are kept whole like InnerTubeX.
-# Rhino compiles and runs YouTube's player JavaScript and binds Java classes into it reflectively; its desktop-only
-# paths (JSR-223, java.beans, dynalink) name classes Android does not ship — R8 reports them as missing.
--keep class org.schabi.newpipe.** { *; }
--dontwarn org.schabi.newpipe.**
--keep class com.grack.nanojson.** { *; }
--keep class org.jsoup.** { *; }
--keep class org.mozilla.javascript.** { *; }
--keep class org.mozilla.classfile.** { *; }
--dontwarn org.mozilla.javascript.**
--dontwarn java.beans.**
--dontwarn java.lang.management.**
--dontwarn javax.script.**
--dontwarn jdk.dynalink.**
-
 # ZXing (PC sync QR) is plain Java with nothing reflective: R8 keeps only the QR reader the scanner calls (the other
 # barcode formats were kept whole before, about ... of dex for nothing).

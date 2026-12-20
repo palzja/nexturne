@@ -89,8 +89,6 @@
     <string name="playback_tempo">Tempo</string>
     <string name="playback_pitch">Pitch</string>
     <string name="playback_semitones">%1$s semitones</string>
-    <string name="playback_video_mode">Video mode</string>
-    <string name="playback_video_autoplay">Play Video results as video</string>
     <string name="playback_data_saver_desc">Low quality, no animated covers. Downloads stay the same.</string>
     <string name="playback_crossfade_skip_gapless_desc">For albums whose tracks flow together</string>
     <string name="playback_auto_radio_desc">Songs from Search and Home lead into similar songs</string>

@@ -6,15 +6,5 @@
     <string name="core_error_code">Code: %1$s</string>
     <string name="core_error_line">Playback failed</string>
     <string name="core_queue_removed_title">%1$s removed from the queue</string>
-    <string name="core_audio">Audio</string>
-    <string name="core_video">Video</string>
-    <string name="core_video_missing">No video for this song</string>
-    <string name="core_video_failed">Can\'t play the video. Switched to audio.</string>
-    <string name="core_video_quality">Video quality</string>
-    <string name="core_video_quality_open">Choose video quality</string>
-    <string name="core_video_quality_auto">Automatic</string>
-    <string name="core_video_quality_auto_desc">Up to %1$dp · by device and network</string>
-    <string name="core_video_quality_unavailable">Not available for this video</string>
-    <string name="core_video_quality_no_height">This video has no %1$s</string>
     <string name="core_resync">Sync again</string>
 </resources>

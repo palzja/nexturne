@@ -328,8 +328,8 @@ fun FullPlayer(
  * The cover area as a layer of its own (portrait): always at its resting size (the lyrics' extra height is taken away
  * again), so the lyrics opening never measures it again; its picture hands over to the flying picture and the rest
  * fades (see [LyricsMorph]); not placed while the lyrics are fully open. Inside it the sheet looks "moving" while the
- * lyrics move or show (the animated cover pauses and fades with the picture, video mode's picture is made only at rest)
- * and "hidden" while they are fully open (the clip is parked, the video dropped, nothing ticks).
+ * lyrics move or show (the animated cover pauses and fades with the picture) and "hidden" while they are fully open
+ * (the clip is parked, nothing ticks).
  */
 @Composable
 private fun CoverLayer(player: PlayerConnection, sheet: PlayerSheetState, item: MediaItem?, hideThumb: Boolean, fullBleed: Boolean, ink: PlayerInk, morph: LyricsMorph) {
@@ -564,14 +564,13 @@ private fun Header(player: PlayerConnection, ink: Color, overCover: Boolean) {
 /**
  * The cover area (7B.5): full-bleed (full width x the whole area, square corners, smoothstep bottom fade, the status
  * scrim and the white header over it) or the card (32 dp Kaca card with a 28 dp black 45 % shadow and a glass rim; Datar
- * framed print). Swiping changes the song (play order, one page per fling), double tap seeks 5 s, the Audio | Video
- * pill sits at the bottom centre, the error view replaces everything when playback failed.
+ * framed print). Swiping changes the song (play order, one page per fling), double tap seeks 5 s, the error view
+ * replaces everything when playback failed.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CoverArea(player: PlayerConnection, sheet: PlayerSheetState, item: MediaItem?, hideThumb: Boolean, fullBleed: Boolean, ink: PlayerInk, morph: LyricsMorph) {
     val issue = rememberIssue(player)
-    val layout by LocalContext.current.graph.prefs.state(NowPlayingPrefs.Layout)
     // the picture flies to the lyrics only when there is one on screen
     androidx.compose.runtime.SideEffect { morph.flightAllowed = !hideThumb && issue == null }
     if (issue != null) {
@@ -587,7 +586,6 @@ private fun CoverArea(player: PlayerConnection, sheet: PlayerSheetState, item: M
             CoverPager(player, sheet, item, hideThumb, fullBleed = true, side = null, morph = morph)
             // the status scrim and the header over this cover are drawn above the flying picture (FullBleedTop)
             androidx.compose.runtime.SideEffect { morph.coverAspect = aspect }
-            if (layout != NowPlayingLayout.VINYL) VideoPill(player, overCover = false, modifier = Modifier.align(Alignment.BottomCenter))
         } else {
             Column(Modifier.fillMaxSize()) {
                 Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
@@ -595,7 +593,6 @@ private fun CoverArea(player: PlayerConnection, sheet: PlayerSheetState, item: M
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     val side = minOf(maxWidth - 40.dp, maxHeight - 8.dp).coerceAtLeast(0.dp)
                     CoverPager(player, sheet, item, hideThumb, fullBleed = false, side = side, morph = morph)
-                    if (!hideThumb && layout != NowPlayingLayout.VINYL) VideoPill(player, overCover = true, modifier = Modifier.align(Alignment.BottomCenter))
                 }
             }
         }
@@ -800,7 +797,7 @@ internal fun Modifier.fadeBottom(): Modifier =
 
 /**
  * One cover picture: centre-cropped, settling from 1.03 to 1 in 220 ms when it changes, the loader cross-fading 180 ms;
- * the animated cover (or the video) over the current one; the logo card when the thumbnail is hidden.
+ * the animated cover over the current one; the logo card when the thumbnail is hidden.
  */
 @Composable
 private fun CoverImage(player: PlayerConnection, item: MediaItem?, hideThumb: Boolean, current: Boolean, modifier: Modifier, morph: LyricsMorph? = null) {
@@ -857,10 +854,7 @@ private fun CoverImage(player: PlayerConnection, item: MediaItem?, hideThumb: Bo
                     durationMs = player.durationMs.toLong(),
                     onSeek = { player.seekTo(it) },
                 )
-            } else if (!(current && VideoMode.pictureShown)) {
-                // a video's frame is on screen (VideoMode.pictureShown), so the still cover under it is dropped for that
-                // time — the way ReChord's player drops its artwork once the picture renders. Both in one box is what
-                // makes a letterboxed video look smeared over its own cover.
+            } else {
                 val artwork = PlayerSlots.artwork
                 if (current && artwork != null) {
                     artwork(item, Modifier.fillMaxSize())
@@ -868,22 +862,8 @@ private fun CoverImage(player: PlayerConnection, item: MediaItem?, hideThumb: Bo
                     AsyncImage(request, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
             }
-            if (current) RestingVideoLayer(player, item)
         }
     }
-}
-
-/**
- * Video mode's picture over the current cover, made only once the sheet rests open (its player, stream lookup and
- * decoder never start while the sheet moves; the still cover shows meanwhile) and dropped while the player is hidden.
- */
-@Composable
-private fun RestingVideoLayer(player: PlayerConnection, item: MediaItem?) {
-    val sheet = LocalPlayerSheet.current
-    if (sheet?.hidden?.value == true) return
-    val made = remember(item?.mediaId) { booleanArrayOf(false) }
-    if (sheet == null || sheet.atRest.value) made[0] = true
-    if (made[0]) VideoLayer(player, item, Modifier.fillMaxSize())
 }
 
 /** Vinyl uses credits beside a vertical action rail; Default and lyrics retain the seek/times/transport stack. */

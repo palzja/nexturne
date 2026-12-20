@@ -133,22 +133,4 @@ class LiveTest {
             assertTrue(many.size == 3)
             println("details: ${yt.songDetails("E7kHvjvU6JY")?.views} views")
         }
-
-    /** Video mode: an audio track's music video by search, and its video-only stream answering a range request. */
-    @Test
-    fun musicVideoOfASong() =
-        runBlocking {
-            for (q in listOf("tulus hati hati di jalan", "rick astley never gonna give you up", "dewa 19 kangen")) {
-                val song = yt.search(q, SearchFilter.SONGS).shelves.first().items.filterIsInstance<Track>().first { !it.isVideo }
-                val pick = yt.findMusicVideo(song)
-                println("$q -> ${song.videoId} ${song.title} (${song.durationSec}s): video ${pick?.track?.videoId} '${pick?.track?.title}' by ${pick?.track?.artistNames} (${pick?.track?.durationSec}s, score ${pick?.score}, lead ${pick?.offsetMs})")
-                if (pick == null) continue
-                val (format, ua) = assertNotNull(yt.videoStream(pick.track.videoId))
-                println("  video stream: itag ${format.itag} ${format.mimeType} ${format.width}x${format.height}")
-                val req = Request.Builder().url(format.url + "&range=0-65535").header("User-Agent", ua).build()
-                val code = yt.innerTube.http.newCall(req).execute().use { it.code }
-                println("  range answer: $code")
-                assertTrue(code == 200 || code == 206)
-            }
-        }
 }

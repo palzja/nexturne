@@ -224,10 +224,6 @@ private fun SearchPage(model: SearchModel, actions: ItemActions, bottomPadding: 
                         p.toggle()
                     } else {
                         val target = if (preferAudio && t.isVideo && model.chip != ResultChip.VIDEOS) SearchModel.matchingSong(t, list.filter { !it.isVideo }) ?: t else t
-                        // "Putar video otomatis dari hasil Video": a Videos-filter result opens in video once
-                        if (model.chip == ResultChip.VIDEOS && target.isVideo && graph.prefs.now(com.nocturne.music.feature.playback.PlaybackPrefs.VideoAutoplay)) {
-                            com.nocturne.music.ui.player.VideoMode.requestOnce(target.videoId)
-                        }
                         actions.onPlay(target, if (target === t) list else listOf(target))
                     }
                 },

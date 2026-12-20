@@ -50,7 +50,6 @@ import com.nocturne.music.playback.PlaybackHub
 import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.playback.QualityUpgrade
 import com.nocturne.music.playback.SleepState
-import com.nocturne.music.playback.isVideoSong
 import com.nocturne.music.ui.components.Toasts
 import com.nocturne.music.ui.icons.CustomIcons
 import com.nocturne.music.ui.icons.AuIcons
@@ -166,7 +165,6 @@ private fun PlayerMenu(
     val track = item.toTrack()
     val liked = rememberLiked(graph, item)
     val download by remember(item.mediaId) { graph.db.downloads().observe(item.mediaId) }.collectAsState(initial = null)
-    val video = VideoMode.isVideo(item.mediaId, item.isVideoSong)
     var details by remember(item.mediaId) { mutableStateOf(false) }
     if (details) DetailsDialog(graph, player, track.toEntity()) { details = false }
     // lyrics offset: the dialog and its storage already exist, the menu only had no way in
@@ -291,7 +289,7 @@ private fun PlayerMenu(
             }
         }
 
-        // Aksi lagu yang dulu hanya ada di menu panjang: suka, antrean, unduh, video, rincian
+        // Aksi lagu yang dulu hanya ada di menu panjang: suka, antrean, unduh, rincian
         MenuSectionBreak()
         AuMenuItem(
             stringResource(if (liked) R.string.menus_unlike else R.string.menus_like),
@@ -315,10 +313,6 @@ private fun PlayerMenu(
                 onCancel = { Downloads.cancel(context, graph, listOf(item.mediaId)) },
                 onRemove = { Downloads.remove(context, graph, listOf(item.mediaId)) },
             )
-            AuMenuItem(stringResource(R.string.menus_d_video_mode), onClick = {
-                onDismiss()
-                VideoMode.choose(graph, item.mediaId, !video)
-            }, icon = AuIcons.Video)
             AuMenuItem(stringResource(R.string.menus_details), onClick = { details = true }, icon = AuIcons.Info)
             if (item.mediaId in pins) {
                 AuMenuItem(stringResource(R.string.menus_upgrade_quality), onClick = {

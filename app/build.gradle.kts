@@ -34,17 +34,8 @@ licensee {
     allowDependency("com.github.MetrolistGroup.innertubex", "innertubex-android", "v0.13.2") { because("GPL-3.0, LICENSE of MetrolistGroup/innertubex at v0.13.2") }
     allowDependency("com.github.MetrolistGroup.quackjs", "quackjs", "0.1.4") { because("GPL-3.0, LICENSE of MetrolistGroup/quackjs at 0.1.4") }
     allowDependency("com.github.MetrolistGroup.quackjs", "quackjs-android", "0.1.4") { because("GPL-3.0, LICENSE of MetrolistGroup/quackjs at 0.1.4") }
-    // Video mode's second extractor (NewPipeExtractor, GPL-3.0) and the two libraries it drives the player JavaScript
-    // with: Rhino is MPL-2.0 (file-level copyleft, not on the permissive list) and nanojson's fork names no licence id
-    // at all. licenses/components.json carries the texts.
-    allowDependency("com.github.TeamNewPipe", "NewPipeExtractor", "v0.26.3") { because("GPL-3.0, LICENSE of TeamNewPipe/NewPipeExtractor at v0.26.3") }
-    allowDependency("com.github.TeamNewPipe", "nanojson", "e9d656ddb49a412a5a0a5d5ef20ca7ef09549996") { because("Apache-2.0 (mmastrac/nanojson), the licence of the fork NewPipeExtractor uses") }
-    allowDependency("org.mozilla", "rhino", "1.8.1") { because("MPL-2.0, LICENSE of mozilla/rhino") }
-    allowDependency("org.mozilla", "rhino-engine", "1.8.1") { because("MPL-2.0, LICENSE of mozilla/rhino") }
-    // jsoup's POM names its licence by URL only (https://jsoup.org/license), which licensee cannot map to an SPDX id;
-    // jsr305 is named the same long way round. Both are permissive and listed with their real licence in
-    // licenses/components.json.
-    allowDependency("org.jsoup", "jsoup", "1.22.2") { because("MIT, LICENSE of jhy/jsoup at 1.22.2") }
+    // jsr305's POM names its licence the long way round (Apache-2.0 with a URL), which licensee cannot map to an SPDX
+    // id; it is permissive and listed with its real licence in licenses/components.json.
     allowDependency("com.google.code.findbugs", "jsr305", "3.0.2") { because("Apache-2.0, POM of com.google.code.findbugs:jsr305") }
     // SLF4J (brought along by Ktor's OkHttp engine): MIT, but its POM names the licence by URL only.
     allowDependency("org.slf4j", "slf4j-api", "2.0.19") { because("MIT, LICENSE.md of qos.ch/slf4j at v2.0.19") }
@@ -325,10 +316,6 @@ dependencies {
     // InnerTubeX (GPL-3.0): YouTube stream resolution with player-cipher + PoToken for the web clients, the same mint
     // ReChord uses. Ktor client (Apache-2.0) is its networking layer; it reuses the app's OkHttpClient.
     implementation("com.github.MetrolistGroup.innertubex:innertubex-android:v0.13.2")
-    // Video mode's second extractor: NewPipe works the watch page itself and solves YouTube's signature and `n`
-    // throttling there, so it still answers when the stream catalogue (InnerTubeX, the engine's Apple clients) has no
-    // usable picture for a video. It brings nanojson, jsoup, jsr305, protobuf-javalite, rhino and rhino-engine with it.
-    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.26.3")
     implementation("io.ktor:ktor-client-core:3.6.0")
     implementation("io.ktor:ktor-client-okhttp:3.6.0")
     implementation("io.ktor:ktor-client-content-negotiation:3.6.0")
@@ -344,8 +331,6 @@ dependencies {
     implementation("androidx.compose.material3:material3:1.5.0-alpha28")
 
     implementation("androidx.media3:media3-exoplayer:1.10.1")
-    // video mode: an HLS fallback for pictures whose progressive MP4 cannot be sought (segment-based, no sidx math)
-    implementation("androidx.media3:media3-exoplayer-hls:1.10.1")
     implementation("androidx.media3:media3-session:1.10.1")
     implementation("androidx.media3:media3-datasource-okhttp:1.10.1")
     // Spotify's own sign-in (login5, client token) and library services speak protobuf (Apache-2.0)

@@ -7,15 +7,5 @@
     <string name="core_error_code">Kode: %1$s</string>
     <string name="core_error_line">Gagal memutar</string>
     <string name="core_queue_removed_title">%1$s dihapus dari antrean</string>
-    <string name="core_audio">Audio</string>
-    <string name="core_video">Video</string>
-    <string name="core_video_missing">Video lagu ini tidak tersedia</string>
-    <string name="core_video_failed">Video tidak bisa diputar. Beralih ke audio.</string>
-    <string name="core_video_quality">Kualitas video</string>
-    <string name="core_video_quality_open">Pilih kualitas video</string>
-    <string name="core_video_quality_auto">Otomatis</string>
-    <string name="core_video_quality_auto_desc">Hingga %1$dp · sesuai perangkat dan jaringan</string>
-    <string name="core_video_quality_unavailable">Tidak tersedia untuk video ini</string>
-    <string name="core_video_quality_no_height">Video ini tidak punya kualitas %1$s</string>
     <string name="core_resync">Sinkron ulang</string>
 </resources>

@@ -63,15 +63,6 @@ object PlaybackPrefs {
     val ResumeOnBluetooth = Pref.bool("playback_resume_bluetooth", false)
     val KeepPlayingNextToGames = Pref.bool("playback_keep_playing_games", false)
 
-    /** "Mode video" (old Lainnya group, default on): the player can switch to the music video. */
-    val VideoMode = Pref.bool("playback_video_mode", true)
-
-    /** "Putar video otomatis dari hasil Video" (default on). */
-    val VideoAutoplay = Pref.bool("playback_video_autoplay", true)
-
-    /** The Audio | Video pill's last choice, used for songs not chosen yet (true = Video; starts as Audio). */
-    val VideoDefault = Pref.bool("playback_video_default", false)
-
     // Audio output (b67): "Presisi keluaran" and "Utamakan DAC USB"
     val OutputPrecision = Pref.enum("output_precision", com.nocturne.music.playback.OutputPrecision.PCM16)
     val PreferUsbDac = Pref.bool("output_prefer_usb_dac", false)

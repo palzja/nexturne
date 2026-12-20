@@ -47,7 +47,7 @@
     <string name="menus_unknown_podcast">Podcast tanpa nama</string>
     <string name="menus_refetch">Muat ulang</string>
     <string name="menus_details">Rincian</string>
-    <string name="menus_more">Lainnya…</string>
+    <string name="menus_more">Lainnyaâ€¦</string>
     <string name="menus_make_poster">Buat poster</string>
     <string name="menus_export">Ekspor playlist</string>
     <string name="menus_subscribe">Ikuti</string>
@@ -87,7 +87,6 @@
     <string name="menus_d_general">Umum</string>
     <string name="menus_d_info">Informasi</string>
     <string name="menus_d_description">Deskripsi</string>
-    <string name="menus_d_video_mode">Mode video</string>
     <string name="menus_d_client">Klien stream</string>
     <string name="menus_d_codec">Kodek</string>
     <string name="menus_d_level">Tingkat kelantangan</string>
@@ -101,10 +100,6 @@
     <string name="menus_d_stereo">Stereo</string>
     <string name="menus_d_channels_n">%1$d saluran</string>
     <string name="menus_d_location">Lokasi file</string>
-    <string name="menus_d_video_unchecked">belum diperiksa</string>
-    <string name="menus_d_video_checking">sedang diperiksa</string>
-    <string name="menus_d_video_found">ada video</string>
-    <string name="menus_d_video_none">tidak ada video</string>
     <string name="menus_d_loading">Memuat</string>
     <string name="menus_yes">Ya</string>
     <string name="menus_no">Tidak</string>
