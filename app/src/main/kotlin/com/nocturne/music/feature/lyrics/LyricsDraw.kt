@@ -31,8 +31,7 @@ class SweepPainter(private val edgePx: Float) {
     private val rtlEdge = Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = 0f, endX = edgePx)
     private var bounds = Rect.Zero
 
-    /** The band of one visual line, reused for the offscreen layer of a style (no Rect per frame). */
-    private val band = Rect(0f, 0f, 0f, 0f)
+    /** The layer bounds of one visual line: [Rect] has no setters, so a fresh one is built where it is used. */
 
     /** Room around the letters of a run, so a glyph that leans past its advance is not shaved (1 dp at a 14 dp edge). */
     private val runPad = edgePx / 6f
@@ -197,11 +196,8 @@ class SweepPainter(private val edgePx: Float) {
             cum += len
             drawRuns(layout, words, style, t, px, line, lineStart, lineEnd, x, full, dim, lit = false)
             if (x <= left) continue
-            band.left = -edgePx
-            band.top = top - up
-            band.right = right + edgePx
-            band.bottom = bottom
-            canvas.saveLayer(band, layerPaint)
+            // one small Rect per lit visual line - at most two are ever visible - because Compose's Rect has no setters
+            canvas.saveLayer(Rect(-edgePx, top - up, right + edgePx, bottom), layerPaint)
             drawRuns(layout, words, style, t, px, line, lineStart, lineEnd, x, full, dim, lit = true)
             if (!whole) {
                 translate(left = x - edgePx, top = top) { drawRect(ltrEdge, size = Size(edgePx, bottom - top), blendMode = BlendMode.DstOut) }
