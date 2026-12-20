@@ -88,6 +88,12 @@
     <string name="lyrics_position_left">Kiri</string>
     <string name="lyrics_position_center">Tengah</string>
     <string name="lyrics_position_right">Kanan</string>
+    <string name="lyrics_style">Gaya animasi lirik</string>
+    <string name="lyrics_style_plain">Biasa</string>
+    <string name="lyrics_style_rise">Naik dan berpendar</string>
+    <string name="lyrics_style_lift">Kata terangkat</string>
+    <string name="lyrics_style_wave">Ombak</string>
+    <string name="lyrics_style_sample">Nyanyikan lagu ini bersamaku</string>
     <string name="lyrics_text_size">Ukuran teks</string>
     <string name="lyrics_line_spacing">Spasi baris</string>
     <string name="lyrics_blur">Buramkan baris lain</string>

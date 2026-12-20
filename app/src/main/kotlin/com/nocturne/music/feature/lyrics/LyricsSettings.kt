@@ -92,6 +92,7 @@ object LyricsSettings {
                         row(R.string.lyrics_text_size)
                         row(R.string.lyrics_line_spacing)
                         row(R.string.lyrics_position)
+                        row(R.string.lyrics_style)
                         row(R.string.lyrics_blur)
                         row(R.string.lyrics_agent_positions, R.string.lyrics_agent_desc)
                         row(R.string.lyrics_tap_seek)
@@ -162,6 +163,7 @@ object LyricsSettings {
         SwitchRow(prefs, LyricsPrefs.TapToSeek, R.string.lyrics_tap_seek, icon = AuIcons.Lyrics)
         SwitchRow(prefs, LyricsPrefs.AutoScroll, R.string.lyrics_auto_scroll, icon = AuIcons.Lyrics)
         SwitchRow(prefs, LyricsPrefs.HideStatusBar, R.string.lyrics_hide_status, icon = AuIcons.Lyrics)
+        LyricsStyleRow()
     }
 
     /** "Lirik di layar kunci" and, while it is on, the "Izin layar kunci" row. */

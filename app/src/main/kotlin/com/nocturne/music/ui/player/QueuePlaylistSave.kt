@@ -14,23 +14,37 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The queue's own songs, as "save the queue as a playlist" takes them: the rows of the list the queue was started from,
- * in the order the queue list shows, each song once.
+ * The queue's own songs, as "save the queue as a playlist" takes them: the rows of the list the queue was started from
+ * plus the songs the user added by hand, in the order the queue list shows, each song once.
  *
- * The autoplay and radio tail is left out. [QueueController] appends those rows after the list with
- * [QueueController.ORIGIN_ADDED] (QueueController.kt: `startRadioAfterCurrent`, `loadMore`, `appendFiltered`), while the
- * list the user started keeps [QueueController.ORIGIN_LIST] (`setQueue`). The last row that is not "added" is therefore
- * the end of what the user queued; a row without any origin (a queue restored from an older build) counts as the list.
- * A song that appears twice in that part keeps its first place; [playOrder] is the queue's play order, so the playlist
- * follows the list as the sheet shows it (shuffled when shuffle is on).
+ * [QueueController] tags every queue row with its origin: [QueueController.ORIGIN_LIST] for the list the queue was
+ * started from (`setQueue`, `fillShuffledPlaylist`, the next pages of a playlist), [QueueController.ORIGIN_ADDED] for a
+ * song the user put in by hand ("Play next", "Add to queue"), and [QueueController.ORIGIN_AUTO] for a song the app
+ * appended on its own (a radio, autoplay, the endless extension). Only [QueueController.ORIGIN_AUTO] rows are left out,
+ * so a queue whose radio already started still saves what the user picked, in place and in order - a hand-added song
+ * that sits after the autoplay tail is part of the playlist, not part of the tail.
+ *
+ * A queue restored from an older build has rows with only the two old values, or none: its "added" rows may as well be
+ * the old radio tail as a hand-add, so the older rule stands - the save ends at the last row that is not "added" - and
+ * such a queue saves exactly what it saved before, never more. A row without any origin counts as the list.
+ *
+ * [playOrder] is the queue's play order, so the playlist follows the list as the sheet shows it (shuffled when shuffle
+ * is on). A song that appears twice keeps its first place.
  */
 internal fun queuePlaylistSongs(queue: List<MediaItem>, playOrder: List<Int>): List<MediaItem> {
     if (queue.isEmpty()) return emptyList()
-    // the queue holds nothing but rows the player added by itself (an autoplay-only queue): there is nothing to save
-    val end = queue.indexOfLast { originOf(it) != QueueController.ORIGIN_ADDED }
-    if (end < 0) return emptyList()
+    val keep =
+        if (queue.any { originOf(it) == QueueController.ORIGIN_AUTO }) {
+            // this queue knows which rows the app appended itself: every other row is the user's, wherever it sits
+            queue.indices.filterTo(HashSet<Int>(queue.size)) { originOf(queue[it]) != QueueController.ORIGIN_AUTO }
+        } else {
+            // an older queue (or one whose tail has not started): the save ends at the last row that is not "added"
+            val end = queue.indexOfLast { originOf(it) != QueueController.ORIGIN_ADDED }
+            if (end < 0) return emptyList()
+            (0..end).toHashSet()
+        }
     val order = if (playOrder.size == queue.size && playOrder.toSet().size == queue.size) playOrder else queue.indices.toList()
-    return order.filter { it in 0..end }.map { queue[it] }.distinctBy { it.mediaId }
+    return order.filter { it in keep }.map { queue[it] }.distinctBy { it.mediaId }
 }
 
 private fun originOf(item: MediaItem): String? = item.mediaMetadata.extras?.getString(EXTRA_ORIGIN)

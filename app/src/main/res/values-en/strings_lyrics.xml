@@ -88,6 +88,12 @@
     <string name="lyrics_position_left">Left</string>
     <string name="lyrics_position_center">Center</string>
     <string name="lyrics_position_right">Right</string>
+    <string name="lyrics_style">Lyrics animation</string>
+    <string name="lyrics_style_plain">Plain</string>
+    <string name="lyrics_style_rise">Rise and glow</string>
+    <string name="lyrics_style_lift">Word lift</string>
+    <string name="lyrics_style_wave">Wave</string>
+    <string name="lyrics_style_sample">Sing this song along with me</string>
     <string name="lyrics_text_size">Text size</string>
     <string name="lyrics_line_spacing">Line spacing</string>
     <string name="lyrics_blur">Blur other lines</string>

@@ -48,7 +48,7 @@ internal object RestorableSettings {
             "look_slider_style", "look_slim_bar", "look_swipe_songs", "look_swipe_to_change_song", "look_theme_mode", "lyrics_agent_positions",
             "lyrics_auto_scroll", "lyrics_blur_other_lines", "lyrics_hide_status_bar", "lyrics_interval_dots", "lyrics_line_spacing",
             "lyrics_lock_screen", "lyrics_roman_as_main", "lyrics_roman_languages", "lyrics_roman_line_by_line", "lyrics_small_line",
-            "lyrics_source_order", "lyrics_sources_off", "lyrics_tap_to_seek", "lyrics_text_position", "lyrics_text_size",
+            "lyrics_source_order", "lyrics_sources_off", "lyrics_style", "lyrics_tap_to_seek", "lyrics_text_position", "lyrics_text_size",
             "lyrics_tr_deepl_formality", "lyrics_tr_language", "lyrics_tr_mode", "pages_artist_songs_descending", "pages_artist_songs_sort",
             "perf_custom_animated_covers", "perf_custom_full_images", "perf_custom_glass_blur", "perf_custom_glass_lens", "perf_custom_high_refresh",
             "perf_custom_lyric_blur", "perf_custom_prepare_screens", "perf_custom_smooth_motion", "perf_custom_video_1080", "perf_level",

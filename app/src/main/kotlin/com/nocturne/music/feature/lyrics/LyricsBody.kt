@@ -239,6 +239,9 @@ internal class RowCache {
 
     /** Per-word / per-letter plan of the line (null = the plain sweep). */
     var letters: LetterLine? = null
+
+    /** The words of the line with their times, for the per-word styles (null = the line has none). */
+    var styleWords: StyleWords? = null
 }
 
 /** Opacity, scale and blur (dp) a row aims for. */
@@ -250,7 +253,7 @@ internal class LyricsBodyModel(
     val look: LyricsLook,
     val ticker: LyricsTicker,
     val measurer: TextMeasurer,
-    density: Density,
+    private val density: Density,
     val canBlur: Boolean,
 ) {
     val timeline = lyrics.timeline
@@ -282,6 +285,13 @@ internal class LyricsBodyModel(
     val limitBottomPx = with(density) { 150.dp.toPx() }
     val blurUnitPx = with(density) { 0.8.dp.toPx() }
     private val risePx = with(density) { 18.dp.toPx() }
+
+    /**
+     * Px sizes of a lyrics style, worked out once for the view so that a frame reads no dp (see [LyricsStyle]). With the
+     * animations off (Performa, the system setting) every style draws as [LyricsStyle.PLAIN]. [glow] says whether the
+     * halo of a style may be drawn: it is one blurred text pass, the cost the app's own lyric-blur switch governs.
+     */
+    fun stylePxOf(style: LyricsStyle, glow: Boolean): LyricsStylePx = if (!look.animations) LyricsStylePx.NONE else style.px(density, glow = glow, ink = look.ink)
 
     private val trim = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
 
@@ -507,6 +517,22 @@ internal class LyricsBodyModel(
 
     fun appearRise(share: Float): Float = (1f - share) * risePx
 
+    /**
+     * How far (px) row [row] sits above its place at [t] for [LyricsStyle.RISE] ([stylePx] carries the distance): the
+     * sung line rises over 360 ms as it starts and goes back down over 260 ms after it ends. Only the line being sung is
+     * ever off the page, so the rows around it keep stepping back in depth exactly as they did; a gap row and an
+     * unsynced line never move.
+     */
+    fun rowRise(row: Row, t: Long, stylePx: LyricsStylePx): Float {
+        if (stylePx.rise <= 0f || !synced || row.gap) return 0f
+        val line = if (row.bgRow && row.parent >= 0) row.parent else row.line
+        if (line !in lines.indices) return 0f
+        val l = lines[line]
+        if (l.startMs < 0) return 0f
+        val end = if (l.hasPieces) l.endMs else timeline.activeEnd[line]
+        return riseOf(t, l.startMs, maxOf(end, l.startMs), stylePx.rise)
+    }
+
     /** The wave (7D.6): rows behind the anchor in the direction of travel start late, 20 ms per 68 dp, at most 200 ms. */
     fun waveDelayNs(index: Int): Long {
         if (rows.isEmpty() || !look.animations) return 0L
@@ -550,6 +576,7 @@ internal class LyricsBodyModel(
             cache.background = emptyArray()
             cache.bgText = emptyArray()
             cache.letters = null
+            cache.styleWords = null
             cache.height = dotRowPx
             cache.bgHeight = 0
             if (look.chordRows) cache.width = -1
@@ -563,12 +590,14 @@ internal class LyricsBodyModel(
             cache.background = emptyArray()
             cache.bgText = emptyArray()
             cache.letters = null
+            cache.styleWords = null
             cache.pad = 0
             cache.height = cache.main!!.size.height + bgBottomPx
             cache.bgHeight = 0
             return cache
         }
         cache.letters = letterLineOf(lines[row.line], main, timeline, row.line)
+        cache.styleWords = styleWordsOf(lines[row.line], main, timeline, row.line)
         cache.main = measurer.measure(main, mainStyle.copy(textAlign = align), constraints = c)
         cache.roman = roman?.let { measurer.measure(it, romanStyle.copy(textAlign = align), constraints = c) }
         cache.translation = tr?.let { measurer.measure(it, translationStyle.copy(textAlign = align), constraints = c) }
@@ -678,6 +707,13 @@ internal fun LyricsBody(
 ) {
     val scope = rememberCoroutineScope()
     val ticker = model.ticker
+    // the one read of the animation style (LyricsStylePrefs): the player panel, the full-screen view and the lock
+    // screen all draw this body, so every surface follows the same pick
+    val style = rememberLyricsStyle()
+    // the halo is one blurred text pass: it rides the app's lyric-blur switch (Performa) and the animations, and needs
+    // no Android 12 the way the blur of the rows around the sung line does
+    val halo = model.look.animations && com.nocturne.music.feature.performance.PerfMode.current.lyricBlur
+    val stylePx = remember(model, style, halo) { model.stylePxOf(style, halo) }
 
     // a view kept hidden and shown again sits on the sung line at once
     androidx.compose.runtime.DisposableEffect(model) {
@@ -742,7 +778,7 @@ internal fun LyricsBody(
     Layout(
         content = {
             model.rows.forEachIndexed { index, row ->
-                key(row.key) { LyricRowView(model, row, index, actions, scope) }
+                key(row.key) { LyricRowView(model, row, index, actions, scope, style, stylePx) }
             }
         },
         modifier =
@@ -825,7 +861,15 @@ private class DepthMotion(start: Depth) {
 }
 
 @Composable
-private fun LyricRowView(model: LyricsBodyModel, row: Row, index: Int, actions: LyricsActions, scope: kotlinx.coroutines.CoroutineScope) {
+private fun LyricRowView(
+    model: LyricsBodyModel,
+    row: Row,
+    index: Int,
+    actions: LyricsActions,
+    scope: kotlinx.coroutines.CoroutineScope,
+    style: LyricsStyle,
+    stylePx: LyricsStylePx,
+) {
     val cache = remember(row) { RowCache() }
     val ticker = model.ticker
     // a tap squeezes the line to 0.985 (120 ms); animated only while pressed
@@ -887,7 +931,11 @@ private fun LyricRowView(model: LyricsBodyModel, row: Row, index: Int, actions: 
                 val now = ticker.frame
                 val scroll = model.glide.valueAt(now - model.waveDelayNs(index))
                 val appearAlpha = model.appearShare(index, ticker.frame)
-                translationY = -scroll + model.appearRise(appearAlpha)
+                // RISE: the line being sung comes up off the page and settles back under the one after it. Only the
+                // sung line (and the row either side of it) reads the clock here, so no other row gains a per-frame
+                // update it did not have. Every other style leaves the row where it is.
+                val styleUp = if (stylePx.rise > 0f && abs(index - model.anchorRow) <= 1) model.rowRise(row, ticker.time, stylePx) else 0f
+                translationY = -scroll + model.appearRise(appearAlpha) - styleUp
                 if (model.synced) {
                     alpha = depth.alpha.value * appearAlpha * (gapFrac?.value ?: bgFrac?.value ?: 1f)
                     val s = depth.scale.value * (if (gapFrac != null) 0.85f + 0.15f * gapFrac.value else 1f)
@@ -915,7 +963,7 @@ private fun LyricRowView(model: LyricsBodyModel, row: Row, index: Int, actions: 
                         0.5f,
                     )
             }
-            .drawBehind { drawRow(model, row, index, cache, gapFrac?.value ?: 0f) }
+            .drawBehind { drawRow(model, row, index, cache, gapFrac?.value ?: 0f, style, stylePx) }
             .pointerInput(model, row) {
                 if (row.gap || row.bgRow) return@pointerInput
                 detectTapGestures(
@@ -961,7 +1009,7 @@ private fun LyricRowView(model: LyricsBodyModel, row: Row, index: Int, actions: 
     )
 }
 
-private fun DrawScope.drawRow(model: LyricsBodyModel, row: Row, index: Int, cache: RowCache, gapFrac: Float) {
+private fun DrawScope.drawRow(model: LyricsBodyModel, row: Row, index: Int, cache: RowCache, gapFrac: Float, style: LyricsStyle, stylePx: LyricsStylePx) {
     val ink = model.look.ink
     if (row.gap) {
         if (model.look.chordRows) {
@@ -1001,8 +1049,14 @@ private fun DrawScope.drawRow(model: LyricsBodyModel, row: Row, index: Int, cach
             if (plan.kind == LetterKind.WORDS) drawWords(main, plan, t, ink) else drawLetters(main, plan, t, ink, row.align)
         } else if (active) {
             val t = model.ticker.time
-            // the unsung part at 40 %, the sung part swept along the text with the 7 dp word offset
-            with(model.painter) { drawAlong(main, model.along(row, cache, t), ink, ink.copy(alpha = 0.4f)) }
+            // the unsung part at 40 %, the sung part swept along the text with the 7 dp word offset, in the chosen
+            // style (PLAIN is this same sweep); the line's own time bounds the word wave of WAVE
+            val line = model.lines[row.line]
+            val end = if (line.hasPieces) line.endMs else model.timeline.activeEnd[row.line]
+            drawSungLine(
+                model.painter, main, cache.styleWords, t, model.along(row, cache, t), style, stylePx,
+                line.startMs, maxOf(end, line.startMs), ink, ink.copy(alpha = 0.4f),
+            )
         } else {
             drawText(main, color = ink)
         }

@@ -146,11 +146,17 @@ internal class QueueController(
     }
 
     /** Play next ([next] = true) or add to queue. Plays at once when nothing is loaded. */
-    fun enqueue(items: List<MediaItem>, next: Boolean) {
+    fun enqueue(items: List<MediaItem>, next: Boolean) = append(items, next, ORIGIN_ADDED)
+
+    /**
+     * Appends [items] with [origin]: [ORIGIN_ADDED] when the user picked them, [ORIGIN_AUTO] when the app picked them
+     * itself (autoplay taking one of its own suggestions), so a saved queue can tell the two apart.
+     */
+    private fun append(items: List<MediaItem>, next: Boolean, origin: String) {
         if (items.isEmpty()) return
         touch()
         val p = player()
-        val fresh = items.map { it.playable().withExtra(EXTRA_ORIGIN, ORIGIN_ADDED) }
+        val fresh = items.map { it.playable().withExtra(EXTRA_ORIGIN, origin) }
         if (p.mediaItemCount == 0) {
             setQueue(QueueRequest(fresh, 0, shuffle = false))
             return
@@ -303,11 +309,15 @@ internal class QueueController(
         if (player().currentMediaItem?.mediaId == seedId) startRadioAfterCurrent(seedId, fromPlayer = false, announce = false)
     }
 
-    fun acceptSuggestion(index: Int, next: Boolean) {
+    /**
+     * Puts a suggestion into the queue. [automatic] = true when autoplay picked it itself (an app-appended row, see
+     * [ORIGIN_AUTO]); false when the user tapped it (the user's own add, [ORIGIN_ADDED]).
+     */
+    fun acceptSuggestion(index: Int, next: Boolean, automatic: Boolean = false) {
         val list = PlaybackHub.suggestionState.value
         val item = list.getOrNull(index) ?: return
         PlaybackHub.suggestionState.value = list.filterIndexed { i, _ -> i != index }
-        enqueue(listOf(item), next)
+        append(listOf(item), next, if (automatic) ORIGIN_AUTO else ORIGIN_ADDED)
     }
 
     // ---------------------------------------------------------------- feeds
@@ -346,7 +356,7 @@ internal class QueueController(
                 val items = suggestionFilter(first.tracks.filter { it.videoId != seedId }, playerStarted = fromPlayer)
                 val cur = p.currentMediaItemIndex
                 if (p.mediaItemCount > cur + 1) p.removeMediaItems(cur + 1, p.mediaItemCount)
-                val media = items.map { it.toMediaItem().withExtra(EXTRA_ORIGIN, ORIGIN_ADDED) }
+                val media = items.map { it.toMediaItem().withExtra(EXTRA_ORIGIN, ORIGIN_AUTO) }
                 InsertHint.with(InsertHint.AfterCurrent(cur)) { p.addMediaItems(media) }
                 if (fromPlayer || title == null) {
                     title = context.getString(R.string.playback_radio_title, p.currentMediaItem?.mediaMetadata?.title ?: "")
@@ -400,7 +410,7 @@ internal class QueueController(
         if (left == 0 && p.repeatMode == Player.REPEAT_MODE_OFF && (f == null || f.continuation == null || f.failures >= 3)) {
             val suggestions = PlaybackHub.suggestionState.value
             if (suggestions.isNotEmpty()) {
-                acceptSuggestion(0, next = false)
+                acceptSuggestion(0, next = false, automatic = true)
                 return
             }
             val cur = p.currentMediaItem ?: return
@@ -474,7 +484,7 @@ internal class QueueController(
                 val p = player()
                 val hint =
                     if (f is Feed.Pages && p.shuffleModeEnabled) InsertHint.AmongWaiting(p.currentMediaItemIndex) else InsertHint.End
-                InsertHint.with(hint) { p.addMediaItems(items.map { it.toMediaItem().withExtra(EXTRA_ORIGIN, if (f is Feed.Pages) ORIGIN_LIST else ORIGIN_ADDED) }) }
+                InsertHint.with(hint) { p.addMediaItems(items.map { it.toMediaItem().withExtra(EXTRA_ORIGIN, if (f is Feed.Pages) ORIGIN_LIST else ORIGIN_AUTO) }) }
                 if (hint is InsertHint.AmongWaiting) planWaiting()
                 scheduleSave()
             }
@@ -483,7 +493,7 @@ internal class QueueController(
     private fun appendFiltered(items: List<Track>) {
         if (items.isEmpty()) return
         val p = player()
-        InsertHint.with(InsertHint.End) { p.addMediaItems(items.map { it.toMediaItem().withExtra(EXTRA_ORIGIN, ORIGIN_ADDED) }) }
+        InsertHint.with(InsertHint.End) { p.addMediaItems(items.map { it.toMediaItem().withExtra(EXTRA_ORIGIN, ORIGIN_AUTO) }) }
         if (p.playbackState == Player.STATE_ENDED) {
             p.seekToNextMediaItem()
             p.play()
@@ -580,6 +590,15 @@ internal class QueueController(
         return (0 until p.mediaItemCount).mapTo(HashSet()) { p.getMediaItemAt(it).mediaId }
     }
 
+    private fun originOf(item: MediaItem): String? = item.mediaMetadata.extras?.getString(EXTRA_ORIGIN)
+
+    /**
+     * A row of the list the queue was started from, as shuffle's "finish the list first" sees it: everything that is
+     * neither the user's own add nor an app-appended row. A row without any tag (a queue restored from an older build)
+     * counts as the list, and a user's add stays with the "later" rows, exactly as before the third tag existed.
+     */
+    private fun isListRow(item: MediaItem): Boolean = originOf(item) != ORIGIN_ADDED && originOf(item) != ORIGIN_AUTO
+
     // ---------------------------------------------------------------- events
 
     fun onTransition(item: MediaItem?, reason: Int) {
@@ -618,7 +637,7 @@ internal class QueueController(
         // a plain pass at once (the mix order follows a moment later)
         p.setShuffleOrder(
             if (prefs.now(PlaybackPrefs.ShuffleListFirst)) {
-                QueueShuffle.listFirst(p.mediaItemCount, cur, { p.getMediaItemAt(it).mediaMetadata.extras?.getString(EXTRA_ORIGIN) != ORIGIN_ADDED }, random)
+                QueueShuffle.listFirst(p.mediaItemCount, cur, { isListRow(p.getMediaItemAt(it)) }, random)
             } else {
                 QueueShuffle.firstAt(p.mediaItemCount, cur, random)
             },
@@ -701,7 +720,7 @@ internal class QueueController(
         val entries =
             List(n) { i ->
                 val m = p.getMediaItemAt(i)
-                MixBook.Entry(m.mediaId, m.mediaMetadata.title?.toString(), artistsOf(m), m.mediaMetadata.extras?.getString(EXTRA_ORIGIN) != ORIGIN_ADDED)
+                MixBook.Entry(m.mediaId, m.mediaMetadata.title?.toString(), artistsOf(m), isListRow(m))
             }
         val token = ++planToken
         val playing = p.currentMediaItemIndex
@@ -889,8 +908,17 @@ internal class QueueController(
     }
 
     companion object {
+        /** A row of the list the queue was started from (a playlist, an album, a watch queue). */
         const val ORIGIN_LIST = "list"
+
+        /** A row the user put in by hand: "Play next" and "Add to queue". */
         const val ORIGIN_ADDED = "added"
+
+        /**
+         * A row the app appended on its own: the radio, autoplay and the endless extension. The user did not pick it, so
+         * "save the queue as a playlist" leaves these rows out while keeping [ORIGIN_ADDED] ones.
+         */
+        const val ORIGIN_AUTO = "auto"
     }
 }
 
