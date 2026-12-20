@@ -136,7 +136,7 @@ object LocalScanner {
      * retriever failing (a provider that will not open the stream) leaves the file in with the file name as its title
      * and a one-second duration, which is honest and still playable.
      */
-    private fun readSaf(context: Context, graph: AppGraph, untitled: String, unknownArtist: String): List<Scanned> {
+    private suspend fun readSaf(context: Context, graph: AppGraph, untitled: String, unknownArtist: String): List<Scanned> {
         val roots = SafRoots.roots(graph.prefs)
         if (roots.isEmpty()) return emptyList()
         val docs = SafRoots.walk(context, roots)
