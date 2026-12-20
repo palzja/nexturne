@@ -154,11 +154,48 @@ object VideoFinder {
         }
     }
 
-    /** The highest video height to ask for: 720p, or 360p on a metered network, with data saver or on a low-RAM phone. */
+    /**
+     * The highest video height to ask for: 720p, or 360p on a metered network, with data saver or on a low-RAM phone.
+     * This is the Automatic cap; a height chosen in the player's quality list goes through
+     * [VideoQualityPrefs.cap] instead and overrides it.
+     */
     fun maxHeight(context: Context, graph: AppGraph): Int {
         val lowRam = runCatching { context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true }.getOrDefault(false)
         val saver = graph.prefs.now(PlaybackPrefs.DataSaver) && (!graph.prefs.now(PlaybackPrefs.DataSaverMobileOnly) || NetworkWatch.metered)
         return if (NetworkWatch.metered || saver || lowRam) 360 else 720
+    }
+
+    /**
+     * The tallest picture each song answered at, by mediaId (observable): what the quality list knows the song reaches.
+     * Memory only, and only as long as the app lives.
+     */
+    val tallest = mutableStateMapOf<String, Int>()
+
+    /**
+     * Heights a song's own video did not give, by mediaId (observable): the quality list greys those out instead of
+     * letting a tap land lower without a word.
+     */
+    val unavailable = mutableStateMapOf<String, Set<Int>>()
+
+    /**
+     * A picture of [mediaId] came back [height] tall when [cap] was asked for. Every extractor answers the tallest rung
+     * it has under the cap, so an answer under the cap is that video's ceiling: the rungs between [height] and [cap] are
+     * heights this video did not give, and the list says so. A taller answer later on proves the rungs at and under it
+     * again, so they leave the set.
+     */
+    fun notePicture(mediaId: String, height: Int, cap: Int) {
+        if (height < 1) return
+        if (tallest.size > KEEP) {
+            tallest.clear()
+            unavailable.clear()
+        }
+        val reach = maxOf(tallest[mediaId] ?: 0, height)
+        tallest[mediaId] = reach
+        // what the extractor had nothing for, plus what was known before; everything at or under the tallest answer
+        // that has landed since is proven and goes
+        val lost = VideoQualityPrefs.HEIGHTS.filter { it > height && it <= cap }
+        val next: Set<Int> = (unavailable[mediaId].orEmpty() + lost).filter { it > reach }.toSet()
+        if (next.isEmpty()) unavailable.remove(mediaId) else unavailable[mediaId] = next
     }
 }
 

@@ -60,7 +60,7 @@ internal object RestorableSettings {
             "playback_quality_mobile", "playback_quality_wifi", "playback_queue_locked", "playback_remember_shuffle_repeat",
             "playback_resume_bluetooth", "playback_shuffle_list_first", "playback_similar_content", "playback_sleep_auto",
             "playback_sleep_default_min", "playback_sleep_fade", "playback_sleep_schedule", "playback_sleep_stop_at_end",
-            "playback_stop_on_task_clear", "playback_video_autoplay", "playback_video_default", "playback_video_mode", "player_keep_screen_on",
+            "playback_stop_on_task_clear", "playback_video_autoplay", "playback_video_default", "playback_video_mode", "playback_video_quality_cap", "player_keep_screen_on",
             "playlists_add_dialog_desc", "playlists_add_dialog_sort", "playlists_add_position", "playlists_edit_locked", "playlists_entry_desc",
             "playlists_entry_sort", "playlists_swipe_to_remove", "poster_video_fps", "poster_video_height", "privacy_pause_listen_history",
             "privacy_pause_search_history", "search_source", "sound_eq_enabled", "sound_loudness_level", "sound_normalization",
