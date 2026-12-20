@@ -22,7 +22,6 @@ object Features {
             com.nocturne.music.feature.canvas.CanvasFeature,
             com.nocturne.music.feature.ambient.AmbientFeature,
             com.nocturne.music.feature.imports.ImportsFeature,
-            com.nocturne.music.feature.sync.SyncFeature,
             com.nocturne.music.feature.appearance.AppearanceFeature,
             com.nocturne.music.feature.about.AboutFeature,
             com.nocturne.music.feature.about.CrashFeature,

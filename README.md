@@ -59,7 +59,7 @@ Dengar Bersama/chat, Titik Temu, hosted playlist sharing, the Hi-Fi API, automat
 Their routes, background jobs, deep links and the sealed-string gate have also been removed. Crash details can still
 be shared manually through Android's share sheet. APK updates are installed manually from GitHub Actions artifacts.
 
-YouTube Music account login, local backups, PC sync, ordinary playlist sharing, Spotify integration and local audio
+YouTube Music account login, local backups, ordinary playlist sharing, Spotify integration and local audio
 features remain. The app still contacts independent services such as YouTube, Spotify, Wikidata and lyrics providers;
 removing the upstream backend does not make streaming an offline feature.
 
@@ -72,7 +72,7 @@ Upstream, without which this fork would not exist:
   into Auvalys through the old Auralys app.
 - **SongRec** (GPL-3.0, https://github.com/marin-m/SongRec): the audio fingerprint method used by music recognition.
 - **yt-dlp** (Unlicense): reference for YouTube client names and versions.
-- AndroidX (Jetpack Compose, Media3, CameraX, Room, DataStore), Kotlin and kotlinx, OkHttp and Okio, Coil, ZXing,
+- AndroidX (Jetpack Compose, Media3, Room, DataStore), Kotlin and kotlinx, OkHttp and Okio, Coil,
   Backdrop and Shapes by Kyant0, MaterialKolor, Concentus, Kuromoji with the IPADIC dictionary, ONNX Runtime, the MODNet
   portrait matting model, the Real-ESRGAN super-resolution model, Lucide icons, Ionicons, Material Icons and 17 fonts
   from Google Fonts (SIL Open Font License). Details, versions and licence texts: [`NOTICE.md`](NOTICE.md) and

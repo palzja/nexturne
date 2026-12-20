@@ -17,7 +17,7 @@ object PlaylistSaver {
     suspend fun save(graph: AppGraph, title: String, coverUrl: String?, tracks: List<Track>, importedFrom: String): String {
         val songs = tracks.distinctBy { it.videoId }.map { it.toSongEntity() }
         // song rows first (existing ones untouched), then the playlist the way the Library makes every playlist
-        graph.db.sync().insertSongs(songs)
+        graph.db.songs().insertNew(songs)
         return PlaylistRepo.create(graph, title, sync = false, songs = songs, importedFrom = importedFrom, thumbnailUrl = coverUrl).id
     }
 

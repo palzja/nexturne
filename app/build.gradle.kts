@@ -230,8 +230,8 @@ android {
         // the old Auralys ended at 463; the rewrite starts above it (it has had its own id since the first rename; com.nocturne.music since the rename to Nocturne)
         // Continues the Nocturne version line so a release build can update over Nocturne 1.14.0 (48):
         // this fork starts its own lineage but must stay above the version it replaces.
-        versionCode = 55
-        versionName = "1.21.0"
+        versionCode = 56
+        versionName = "1.22.0"
 
         // One ABI only: every device this app targets is 64-bit (Play has required a 64-bit build since 2019), and the
         // bundled ONNX Runtime is the single biggest thing in the APK, measured on Build 20: libonnxruntime.so was
@@ -364,14 +364,9 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // JVM tests of "Pindahkan dari Auralys" read fake old databases with SQLite (Apache 2.0; test only, never in the app)
     testImplementation("org.xerial:sqlite-jdbc:3.41.2.2")
-    // PC sync QR scanner: ZXing core (Apache 2.0) on CameraX (Apache 2.0); nothing from Google Play services
-    implementation("com.google.zxing:core:3.5.3")
     // Retained dependency pin from the upstream base; runtime account login uses the YouTube WebView.
     // Dependency pruning is separate from removing the upstream service integration.
     implementation("androidx.browser:browser:1.10.0")
-    implementation("androidx.camera:camera-camera2:1.7.0")
-    implementation("androidx.camera:camera-lifecycle:1.7.0")
-    implementation("androidx.camera:camera-compose:1.7.0")
     // Poster cut-out: runs the MODNet portrait matting network (Apache 2.0) on the phone. ONNX Runtime is MIT.
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.31.1")
 }

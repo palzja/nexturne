@@ -9,9 +9,9 @@
   "components": [
     {
       "id": "androidx",
-      "name": "AndroidX (Jetpack: Compose, Media3, CameraX, Room, DataStore, Lifecycle and others)",
+      "name": "AndroidX (Jetpack: Compose, Media3, Room, DataStore, Lifecycle and others)",
       "group": "library",
-      "use": "the app framework, the player, the camera of the QR scanner, the database and the settings store",
+      "use": "the app framework, the player, the database and the settings store",
       "url": "https://github.com/androidx/androidx and https://github.com/androidx/media",
       "licences": ["Apache-2.0"],
       "copyright": ["Copyright The Android Open Source Project"],
@@ -19,17 +19,6 @@
       "mavenExclude": ["androidx.compose.material:material-icons-*"],
       "shared": ["apache-2.0.txt"],
       "note": "Every AndroidX library ships the Apache License 2.0 as META-INF/androidx/<group>/<artifact>/LICENSE.txt; none ships a NOTICE file."
-    },
-    {
-      "id": "libyuv",
-      "name": "libyuv (inside CameraX core)",
-      "group": "library",
-      "use": "image format conversion in CameraX's native library libimage_processing_util_jni.so",
-      "url": "https://chromium.googlesource.com/libyuv/libyuv",
-      "licences": ["BSD-3-Clause"],
-      "maven": ["androidx.camera:camera-core"],
-      "include": ["libyuv-LICENSE.txt"],
-      "note": "androidx.camera:camera-core declares Apache-2.0 and BSD-3-Clause in its POM; the BSD-3-Clause part is libyuv."
     },
     {
       "id": "protobuf",
@@ -271,7 +260,7 @@
       "id": "guava",
       "name": "Guava",
       "group": "library",
-      "use": "brought along by CameraX and Media3",
+      "use": "brought along by Media3",
       "url": "https://github.com/google/guava",
       "licences": ["Apache-2.0"],
       "maven": ["com.google.guava:*"],
@@ -348,18 +337,6 @@
       "licences": ["Apache-2.0"],
       "maven": ["com.google.accompanist:*"],
       "shared": ["apache-2.0.txt"]
-    },
-    {
-      "id": "zxing",
-      "name": "ZXing core",
-      "group": "library",
-      "use": "reading the PC sync QR code",
-      "url": "https://github.com/zxing/zxing",
-      "licences": ["Apache-2.0"],
-      "maven": ["com.google.zxing:*"],
-      "include": ["zxing-NOTICE.txt", "zxing-LICENSE-jai-imageio.txt"],
-      "shared": ["apache-2.0.txt"],
-      "note": "The project's NOTICE and the part of its LICENSE after the Apache text are reproduced as the project ships them."
     },
     {
       "id": "backdrop",
@@ -550,10 +527,7 @@
   "own": {
     "about": "Files of the APK that are the owner's own work (DECISIONS.md 11, CLEANROOM.md): no third-party licence applies.",
     "files": [
-      "src/main/res/raw/dev_banner.mp4",
-      "src/main/res/raw/keep.xml",
-      "src/main/res/drawable-nodpi/dapz_avatar.png",
-      "src/main/res/drawable-nodpi/qris.png"
+      "src/main/res/raw/keep.xml"
     ]
   },
   "trademarks": "YouTube and YouTube Music are trademarks of Google LLC. Spotify is a trademark of Spotify AB. Apple Music and Shazam are trademarks of Apple Inc. Telegram and TikTok are trademarks of their respective owners. Nocturne is not affiliated with, sponsored or endorsed by any of them; their names and marks are used only to name the services Nocturne connects to."

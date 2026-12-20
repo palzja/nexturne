@@ -53,9 +53,6 @@ abstract class NocturneDatabase : RoomDatabase() {
 
     abstract fun formats(): FormatDao
 
-    /** Reads and merges for the PC sync and the playlist imports (feature/sync). */
-    abstract fun sync(): com.nocturne.music.feature.sync.SyncDao
-
     abstract fun localFiles(): LocalFileDao
 
     abstract fun pins(): PinDao

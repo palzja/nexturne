@@ -35,16 +35,14 @@ declares. In the app the notices are under Tentang > Lisensi sumber terbuka.
 
 | Component | Licence | Use |
 |---|---|---|
-| AndroidX (Jetpack, Compose, Media3, CameraX, Room, DataStore, Palette, ...) | Apache 2.0 | app framework, player, camera, database, settings |
-| libyuv, inside CameraX core (androidx.camera:camera-core) | BSD 3-Clause | image conversion in CameraX's native library |
+| AndroidX (Jetpack, Compose, Media3, Room, DataStore, Palette, ...) | Apache 2.0 | app framework, player, database, settings |
 | Protocol Buffers, inside DataStore Preferences | BSD 3-Clause | settings file format |
 | Material Icons Rounded (androidx.compose.material:material-icons-extended) | Apache 2.0 | in-app icons, "Round" style (the default); R8 keeps only the icons the app names |
 | Kotlin standard library, kotlinx.coroutines, kotlinx.serialization, kotlinx.atomicfu, JetBrains annotations (JetBrains) | Apache 2.0 (with NOTICE files) | language runtime, concurrency, JSON |
 | OkHttp, Okio (Square) | Apache 2.0; OkHttp's bundled public suffix data: MPL 2.0 | HTTP client |
 | Coil | Apache 2.0 | image loading |
-| Guava, Dagger, javax.inject, Jakarta Inject, Error Prone / J2ObjC / AutoValue / JSR-305 annotations, JSpecify, Accompanist | Apache 2.0 | brought along by CameraX, Media3 and Coil |
+| Guava, Dagger, javax.inject, Jakarta Inject, Error Prone / J2ObjC / AutoValue / JSR-305 annotations, JSpecify, Accompanist | Apache 2.0 | brought along by Media3 and Coil |
 | Checker Framework qualifiers (checker-qual only) | MIT | annotations brought along by Guava |
-| ZXing core | Apache 2.0 (with NOTICE) | reading the PC sync QR code |
 | Backdrop and Shapes (Kyant0, io.github.kyant0) | Apache 2.0 | Liquid Glass blur and lens, smooth shapes |
 | MaterialKolor (com.materialkolor:material-kolor 5.0.1), Copyright (c) 2025 Jordon de Hoog | MIT | the Material scheme of a picked colour ("Kustom") and the scoring of the cover colour's swatches |
 | Material Color Utilities, Kotlin port inside MaterialKolor (com.materialkolor:material-color-utilities 5.0.1), Copyright 2021 Google LLC | **Apache 2.0** (its POM says MIT; MaterialKolor's README at tag 5.0.1 says Apache 2.0) | MaterialKolor's colour engine |
@@ -94,14 +92,14 @@ One more font is not byte-identical: Bricolage Grotesque, the recap's display ty
 | Caveat | caveat.ttf |
 | Bricolage Grotesque (static instance, Latin subset) | recap_bricolage.ttf |
 
-## The owner's own assets
+## Assets of the upstream author
 
-The logo (carried over from Auralys) and its launcher variants, the developer banner video (`res/raw/dev_banner.mp4`), the avatar
-(`res/drawable-nodpi/dapz_avatar.png`) and the QRIS code (`res/drawable-nodpi/qris.png`) belong to the owner
-(DAPZ.DEV); no third-party licence applies to them. They are included so that this source builds the app as released.
+The logo (carried over from Auralys) and its launcher variants are DAPZ.DEV's work; no third-party licence applies to
+them, and they stay because every screen of this fork is built on that mark. The developer banner video, his avatar
+and his QRIS code that earlier builds shipped are gone from both the source and the APK.
 
 ## Trademarks
 
 YouTube and YouTube Music are trademarks of Google LLC. Spotify is a trademark of Spotify AB. Apple Music and Shazam are
-trademarks of Apple Inc. Telegram and TikTok are trademarks of their respective owners. Nocturne is not affiliated with,
+trademarks of Apple Inc. TikTok is a trademark of its owner. Nocturne is not affiliated with,
 sponsored or endorsed by any of them, nor with DAPZ.DEV.

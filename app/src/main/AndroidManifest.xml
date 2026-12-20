@@ -24,11 +24,6 @@
         <package android:name="com.whatsapp.w4b" />
         <package android:name="com.instagram.android" />
     </queries>
-    <!-- PC sync: scanning the QR code the Windows app shows; asked only when the user taps Scan -->
-    <uses-permission android:name="android.permission.CAMERA" />
-
-    <uses-feature android:name="android.hardware.camera" android:required="false" />
-    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <!-- library: music on the phone, downloads -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
@@ -401,27 +396,6 @@
             android:exported="false"
             android:launchMode="singleTop"
             android:theme="@style/Theme.Nocturne" />
-
-        <!-- PC sync code (nocturne://sync?..., or the earlier zaneva://sync?... and auralys://sync?...) scanned with another camera app
-             opens the sync screen; nothing starts before the user confirms -->
-        <activity
-            android:name=".feature.sync.SyncLinkActivity"
-            android:excludeFromRecents="true"
-            android:exported="true"
-            android:launchMode="singleTask"
-            android:taskAffinity=""
-            android:theme="@style/Theme.Nocturne">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="nocturne" android:host="sync" />
-                <!-- the name in between (Zaneva), still accepted -->
-                <data android:scheme="zaneva" android:host="sync" />
-                <!-- wire name shared with the PC app: its QR codes still say auralys://sync until it is renamed -->
-                <data android:scheme="auralys" android:host="sync" />
-            </intent-filter>
-        </activity>
 
         <!-- lyrics over the lock screen: own task, hidden from recents -->
         <activity

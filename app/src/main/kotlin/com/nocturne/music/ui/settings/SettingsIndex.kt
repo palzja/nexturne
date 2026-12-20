@@ -71,15 +71,7 @@ class SettingsIndex private constructor(private val entries: List<Entry>) {
             val out = ArrayList<Entry>()
             var order = 0
             fun str(id: Int?): String? = id?.let { runCatching { context.getString(it) }.getOrNull() }
-            // the hub rows first, in hub order, with their captions: the PC sync row of "Akun & sinkron", then the parts
-            pages.firstOrNull { it.id == HubRules.PC_SYNC }?.let { p ->
-                val name = str(p.title)
-                if (name != null) {
-                    val caption = str(HubRules.captionRes(p.id))
-                    val account = str(HubRules.nameRes(HubRules.ACCOUNT)).orEmpty()
-                    out += Entry(p.id, name, caption, normalize(name), normalize(caption.orEmpty()), "", normalize(account), order++)
-                }
-            }
+            // the hub rows first, in hub order, with their captions
             for (id in HubRules.lists.flatten()) {
                 if (pages.none { it.id == id }) continue
                 val name = str(HubRules.nameRes(id)) ?: continue

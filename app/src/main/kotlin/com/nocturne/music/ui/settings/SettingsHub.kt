@@ -66,13 +66,12 @@ import com.nocturne.music.ui.theme.Au
 import com.nocturne.music.ui.theme.AuShape
 
 /**
- * The settings hub: the search, "Akun & sinkron" (the YouTube Music and Spotify tiles, the
- * Nocturne PC sync row and, while signed in, the YouTube Music group), then two cards with the other seven parts. Every part opens one page; a
+ * The settings hub: the search, "Akun & sinkron" (the YouTube Music and Spotify tiles and, while signed in, the
+ * YouTube Music group), then two cards with the other seven parts. Every part opens one page; a
  * hub row shows the part's name (also the page title), its icon and a grey line saying what is inside.
  */
 object HubRules {
     const val ACCOUNT = "account"
-    const val PC_SYNC = "pc_sync"
 
     /** The cards under the account block, by page id. */
     val lists =
@@ -104,7 +103,6 @@ object HubRules {
             "island" to R.string.settings_cap_island,
             "data" to R.string.settings_cap_data,
             "about" to R.string.settings_cap_about,
-            PC_SYNC to R.string.settings_cap_pc_sync,
         )
 
     /** Pages opened from a row of another page, and the part their settings are filed under in the search. */
@@ -113,7 +111,6 @@ object HubRules {
             "look_theme" to "look",
             "lyrics_translation" to "lyrics",
             "lyrics_romanization" to "lyrics",
-            PC_SYNC to ACCOUNT,
             "spotify" to ACCOUNT,
             "about_licences" to "about",
         )
@@ -147,7 +144,6 @@ object HubRules {
             "island" -> AuIcons.Island
             "data" -> AuIcons.Storage
             "about" -> AuIcons.Info
-            PC_SYNC -> AuIcons.Qr
             else -> AuIcons.Settings
         }
 }
@@ -242,20 +238,10 @@ fun SettingsHub(scope: ScreenScope, route: Route.Settings) {
                 }
             } else {
                 item(key = "account") {
-                    // "Akun & sinkron": the two tiles, the PC sync row under them, the YouTube Music group while signed in
+                    // "Akun & sinkron": the two tiles and, while signed in, the YouTube Music group
                     Column {
                         Box(Modifier.padding(horizontal = 16.dp)) { GroupTitle(stringResource(R.string.settings_part_account)) }
-                        com.nocturne.music.feature.account.AccountBlock(
-                            scope,
-                            underTiles = {
-                                if (pages.any { it.id == HubRules.PC_SYNC }) {
-                                    Column(Modifier.padding(horizontal = 16.dp)) {
-                                        Spacer(Modifier.height(16.dp))
-                                        SettingsCard { HubRow(HubRules.PC_SYNC, R.string.sync_title) { scope.open(Route.Settings(HubRules.PC_SYNC)) } }
-                                    }
-                                }
-                            },
-                        )
+                        com.nocturne.music.feature.account.AccountBlock(scope)
                     }
                 }
                 HubRules.lists.forEachIndexed { listIndex, ids ->

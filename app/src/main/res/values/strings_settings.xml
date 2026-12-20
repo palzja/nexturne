@@ -16,7 +16,6 @@
     <string name="settings_cap_island">Gaya, isi, posisi, widget</string>
     <string name="settings_cap_data">Unduhan, cache, cadangan, riwayat</string>
     <string name="settings_cap_about">Versi, pembaruan, lisensi</string>
-    <string name="settings_cap_pc_sync">Hubungkan lewat kode QR</string>
 
     <!-- group titles of the pages -->
     <string name="settings_sec_language">Bahasa</string>

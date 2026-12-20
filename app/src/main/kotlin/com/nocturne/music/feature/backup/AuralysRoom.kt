@@ -190,10 +190,10 @@ internal class RoomMigrateTarget(private val graph: AppGraph) : MigrateTarget {
     override suspend fun downloadStates(songIds: List<String>): Map<String, String> =
         if (songIds.isEmpty()) emptyMap() else dao.downloadStates(songIds).associate { it.songId to it.state }
 
-    override suspend fun aliases(): Map<String, String>? = com.nocturne.music.feature.sync.SyncHooks.aliases?.load()
+    override suspend fun aliases(): Map<String, String>? = com.nocturne.music.core.feature.AliasSeam.store?.load()
 
     override suspend fun saveAliases(aliases: Map<String, String>) {
-        com.nocturne.music.feature.sync.SyncHooks.aliases?.save(aliases)
+        com.nocturne.music.core.feature.AliasSeam.store?.save(aliases)
     }
 }
 

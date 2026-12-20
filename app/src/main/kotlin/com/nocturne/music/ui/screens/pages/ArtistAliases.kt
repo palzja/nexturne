@@ -38,8 +38,8 @@ object ArtistAliases {
     fun nameOf(prefs: Prefs, id: String?, original: String): String = nameOf(read(prefs), id, original)
 }
 
-/** The alias store the PC sync uses (connect's [com.nocturne.music.feature.sync.SyncHooks.aliases]). */
-internal class AliasStoreImpl(private val prefs: Prefs) : com.nocturne.music.feature.sync.AliasStore {
+/** The alias store handed to the rest of the app ([com.nocturne.music.core.feature.AliasSeam]). */
+internal class AliasStoreImpl(private val prefs: Prefs) : com.nocturne.music.core.feature.AliasStore {
     override suspend fun load(): kotlin.collections.Map<String, String> = ArtistAliases.read(prefs)
 
     override suspend fun save(aliases: kotlin.collections.Map<String, String>) = ArtistAliases.write(prefs, aliases)

@@ -208,18 +208,7 @@
     <!-- about -->
     <string name="look_about_title">About Nocturne</string>
     <string name="look_version_line">%1$s  ·  universal</string>
-    <string name="look_developer">Developer</string>
-    <string name="look_social">Social</string>
-    <string name="look_telegram">Telegram</string>
-    <string name="look_tiktok">TikTok</string>
-    <string name="look_support">Buy me a coffee</string>
-    <string name="look_support_line">Support the developer</string>
-    <string name="look_qris">QRIS code</string>
-    <string name="look_qris_hint">Scan with an e-wallet or banking app. Any amount.</string>
-    <string name="look_save_qris">Save QRIS</string>
-    <string name="look_qris_saved">QRIS saved to Pictures/Nocturne</string>
-    <string name="look_qris_save_failed">Couldn\'t save the QRIS</string>
-    <string name="look_support_note">Optional. Every feature stays free.</string>
+    <string name="look_credit">A fork of Auvalys by DAPZ.DEV, GPL-3.0</string>
     <string name="look_licences">Open-source licences</string>
     <string name="look_licences_intro">Nocturne uses the following open-source work, each under its own licence.</string>
     <string name="look_licences_libraries">Libraries</string>
@@ -227,7 +216,7 @@
     <string name="look_licences_fonts">Fonts</string>
     <string name="look_licences_data">Models and data</string>
     <string name="look_licences_count">%1$s · %2$d libraries</string>
-    <string name="look_licences_trademarks">YouTube and YouTube Music are trademarks of Google LLC. Spotify is a trademark of Spotify AB. Apple Music and Shazam are trademarks of Apple Inc. Telegram and TikTok are trademarks of their respective owners. Nocturne is not affiliated with or endorsed by them.</string>
+    <string name="look_licences_trademarks">YouTube and YouTube Music are trademarks of Google LLC. Spotify is a trademark of Spotify AB. Apple Music and Shazam are trademarks of Apple Inc. TikTok is a trademark of its owner. Nocturne is not affiliated with or endorsed by them.</string>
 
     <!-- crash -->
     <string name="look_crash_title">Nocturne stopped</string>
@@ -237,8 +226,6 @@
     <string name="look_dynamic_icon_colors_desc">The home screen icon follows your phone\'s theme colours</string>
     <string name="look_hide_thumbnail_desc">Shows the Nocturne logo instead</string>
     <string name="look_crop_art_desc">Makes video thumbnails square</string>
-    <string name="look_support_title">Support Nocturne</string>
-    <string name="look_merchant">Merchant name</string>
     <string name="look_mode_system_a11y">System mode</string>
     <string name="look_mode_light_a11y">Light mode</string>
     <string name="look_mode_dark_a11y">Dark mode</string>

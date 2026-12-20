@@ -16,7 +16,6 @@
     <string name="settings_cap_island">Style, content, position, widget</string>
     <string name="settings_cap_data">Downloads, cache, backup, history</string>
     <string name="settings_cap_about">Version, updates, licences</string>
-    <string name="settings_cap_pc_sync">Connect with a QR code</string>
 
     <!-- group titles of the pages -->
     <string name="settings_sec_language">Language</string>

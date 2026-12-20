@@ -29,5 +29,3 @@
 -keep class com.atilika.kuromoji.** { *; }
 -dontwarn com.atilika.kuromoji.**
 
-# ZXing (PC sync QR) is plain Java with nothing reflective: R8 keeps only the QR reader the scanner calls (the other
-# barcode formats were kept whole before, about ... of dex for nothing).

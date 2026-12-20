@@ -90,11 +90,10 @@ internal object AccountScreens {
 
 /**
  * The account block of the You tab and Settings (12.2): the YouTube Music tile and the Spotify tile side by side,
- * [underTiles] (the settings hub puts its Nocturne PC row there), and, while signed in, the "Auto-sync with account"
- * switch and "Log out". Other features only call this.
+ * and, while signed in, the "Auto-sync with account" switch and "Log out". Other features only call this.
  */
 @Composable
-fun AccountBlock(scope: ScreenScope, modifier: Modifier = Modifier, underTiles: @Composable () -> Unit = {}) {
+fun AccountBlock(scope: ScreenScope, modifier: Modifier = Modifier) {
     val session by YtSession.state.collectAsState()
     var logout by remember { mutableStateOf(false) }
     val spotify = YtScreens.exists(YtScreens.SPOTIFY)
@@ -123,7 +122,6 @@ fun AccountBlock(scope: ScreenScope, modifier: Modifier = Modifier, underTiles: 
                 com.nocturne.music.feature.spotify.SpotifyAccountTile(onClick = { scope.openIfExists(YtScreens.SPOTIFY) }, modifier = Modifier.weight(1f).fillMaxHeight())
             }
         }
-        underTiles()
         if (session != null) {
             SettingsSection(stringResource(R.string.parity_group_youtube_music)) {
                 SwitchRow(scope.graph.prefs, AccountPrefs.AutoSync, R.string.account_auto_sync, icon = com.nocturne.music.ui.icons.AuIcons.Sync)

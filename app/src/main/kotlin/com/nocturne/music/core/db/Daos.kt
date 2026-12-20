@@ -26,6 +26,10 @@ interface SongDao {
     @Upsert
     suspend fun upsertAll(songs: List<SongEntity>)
 
+    /** Adds the songs the phone does not know yet and leaves every existing row (its likes and plays) alone. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertNew(songs: List<SongEntity>): List<Long>
+
     @Query("UPDATE song SET likedAt = :likedAt WHERE id = :id")
     suspend fun setLiked(id: String, likedAt: Long?)
 
