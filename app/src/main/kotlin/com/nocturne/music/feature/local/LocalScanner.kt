@@ -86,7 +86,8 @@ object LocalScanner {
 
     /** Runs a scan now (returns at once when one is already running). */
     suspend fun scan(context: Context, graph: AppGraph) {
-        if (!LocalPermission.granted(context)) return
+        // granted folders are readable without the media permission, so a SAF-only library still scans
+        if (!LocalPermission.granted(context) && SafRoots.roots(graph.prefs).isEmpty()) return
         if (!mutex.tryLock()) return
         try {
             _state.value = ScanState.Scanning(0)
@@ -126,11 +127,77 @@ object LocalScanner {
         val pathKey: String get() = (volume + "|" + folder + fileName).lowercase(Locale.ROOT)
     }
 
+    /**
+     * The documents found under the folders the user granted with the system picker (SAF), as [Scanned] entries so the
+     * rest of the scan treats them like any other phone file.
+     *
+     * A document has no duration or tags of its own, so those come from MediaMetadataRetriever - but only for a file
+     * the database does not know yet: a rescan of a folder of 2,000 songs must not decode 2,000 headers again. The
+     * retriever failing (a provider that will not open the stream) leaves the file in with the file name as its title
+     * and a one-second duration, which is honest and still playable.
+     */
+    private fun readSaf(context: Context, graph: AppGraph, untitled: String, unknownArtist: String): List<Scanned> {
+        val roots = SafRoots.roots(graph.prefs)
+        if (roots.isEmpty()) return emptyList()
+        val docs = SafRoots.walk(context, roots)
+        if (docs.isEmpty()) return emptyList()
+        val known = runCatching { graph.db.localFiles().all() }.getOrDefault(emptyList()).associateBy { it.uri }
+        val out = ArrayList<Scanned>(docs.size)
+        val retriever = android.media.MediaMetadataRetriever()
+        try {
+            for (d in docs) {
+                val docUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse(d.tree), d.documentId)
+                val old = known.values.firstOrNull { it.mediaId == d.mediaId }
+                var durationMs = (old?.durationSec ?: 0) * 1000L
+                var title = d.name.substringBeforeLast(".").ifBlank { untitled }
+                var artist = unknownArtist
+                var album: String? = null
+                var year: Int? = null
+                if (old == null) {
+                    runCatching {
+                        retriever.setDataSource(context, docUri)
+                        durationMs = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                        title = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE)?.ifBlank { null } ?: title
+                        artist = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST)?.ifBlank { null } ?: unknownArtist
+                        album = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUM)?.ifBlank { null }
+                        year = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_YEAR)?.toIntOrNull()
+                    }
+                }
+                if (durationMs < MIN_DURATION_MS) continue
+                out.add(
+                    Scanned(
+                        mediaId = d.mediaId,
+                        uri = docUri.toString(),
+                        volume = "saf",
+                        folder = "saf/" + d.folder,
+                        fileName = d.name,
+                        dateModified = d.dateModified,
+                        durationMs = durationMs,
+                        size = d.sizeBytes,
+                        title = title,
+                        artist = artist,
+                        album = album,
+                        albumId = null,
+                        albumArtist = null,
+                        year = year,
+                        dateAddedMs = d.dateModified,
+                    ),
+                )
+            }
+        } finally {
+            runCatching { retriever.release() }
+        }
+        return out
+    }
     private suspend fun runScan(context: Context, graph: AppGraph): ScanState {
         val untitled = context.getString(R.string.local_untitled)
         val unknownArtist = context.getString(R.string.local_unknown_artist)
         // a failure here (no permission, broken media index) throws, and nothing is removed
-        val scanned = readMediaStore(context, untitled, unknownArtist)
+        // a MediaStore that is unavailable (no media permission) must not stop a scan of granted SAF folders
+        val store =
+            runCatching { readMediaStore(context, untitled, unknownArtist) }
+                .getOrElse { if (SafRoots.roots(graph.prefs).isEmpty()) throw it else emptyList() }
+        val scanned = store + readSaf(context, graph, untitled, unknownArtist)
 
         val db = graph.db
         val songs = db.songs()

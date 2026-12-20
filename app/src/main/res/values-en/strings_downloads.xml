@@ -53,4 +53,9 @@
     <string name="downloads_list_queued">Waiting</string>
     <string name="downloads_list_done">Done</string>
     <string name="downloads_list_empty">No downloads yet.</string>
+    <string name="settings_sec_local_folders">Your own music folders</string>
+    <string name="local_folder_add">Add a folder</string>
+    <string name="local_folder_none">No folder yet</string>
+    <string name="local_folder_remove">Remove</string>
+    <string name="webdav_title">WebDAV</string>
 </resources>

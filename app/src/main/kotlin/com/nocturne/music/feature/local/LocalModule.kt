@@ -32,7 +32,7 @@ object LocalModule {
         graph.scope.launch(Dispatchers.IO) {
             delay(AUTO_SCAN_DELAY_MS)
             runCatching {
-                if (!LocalPermission.granted(app)) return@launch
+                if (!LocalPermission.granted(app) && SafRoots.roots(graph.prefs).isEmpty()) return@launch
                 val last = graph.prefs.now(LocalPrefs.LastScanAt)
                 val now = System.currentTimeMillis()
                 val due = last == 0L || now - last >= AUTO_SCAN_EVERY_MS || now < last

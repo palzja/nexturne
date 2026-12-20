@@ -366,6 +366,10 @@ class PosterScene(
         val frost = frameFrost ?: staticFrost?.let { sf -> if (drift == null) sf else sf.moved(drift) }
         lap(0)
 
+        // the spectrum band: no audio is decoded for a poster, so the heights come from the document and the
+        // motion loop (see drawSpectrumBand); it sits above the background and under the cards
+        com.nocturne.music.feature.poster.export.drawSpectrumBand(c, w.toFloat(), h.toFloat(), doc.hashCode(), pose.loop, tints.firstOrNull() ?: Color.WHITE)
+
         // 2. cards: shadow, then the glass; later cards on top (a card over another sees it through its glass)
         val needCoverage = (mode == SceneMode.STILL && photo?.person != null && photo.mask != null && photoM != null) || coverage != null
         val cov = if (needCoverage) (coverage?.also { it.eraseColor(Color.TRANSPARENT) } ?: Bitmap.createBitmap(ow, oh, Bitmap.Config.ALPHA_8)) else null

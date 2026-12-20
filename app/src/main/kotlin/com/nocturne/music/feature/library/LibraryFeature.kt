@@ -28,7 +28,7 @@ object LibraryFeature : Feature {
     }
 
     /** "Data": downloads, caches, backup and imports, and the history rows of the You feature. */
-    override fun settingsPages(): List<SettingsPage> = listOf(com.nocturne.music.ui.settings.DataPage.page()) + com.nocturne.music.feature.downloads.DownloadsModule.settingsPages()
+    override fun settingsPages(): List<SettingsPage> = listOf(com.nocturne.music.ui.settings.DataPage.page()) + com.nocturne.music.feature.downloads.DownloadsModule.settingsPages() + listOf(com.nocturne.music.feature.webdav.WebDavSettingsPage)
     private val screenMap: Map<String, FeatureScreen> by lazy {
         mapOf(LibraryScreens.LIBRARY to FeatureScreen { LibraryScreen(it) }) + PlaylistScreens.all() + LocalModule.screens() +
             // the hand-written order of a collection list ("Atur urutan"), opened from that list's menu

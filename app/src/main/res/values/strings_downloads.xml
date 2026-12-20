@@ -52,4 +52,9 @@
     <string name="downloads_list_queued">Menunggu</string>
     <string name="downloads_list_done">Selesai</string>
     <string name="downloads_list_empty">Belum ada unduhan.</string>
+    <string name="settings_sec_local_folders">Folder musik sendiri</string>
+    <string name="local_folder_add">Tambahkan folder</string>
+    <string name="local_folder_none">Belum ada folder</string>
+    <string name="local_folder_remove">Hapus</string>
+    <string name="webdav_title">WebDAV</string>
 </resources>

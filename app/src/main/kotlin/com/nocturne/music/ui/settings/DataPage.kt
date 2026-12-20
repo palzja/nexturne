@@ -39,6 +39,8 @@ internal object DataPage {
     private fun Content(s: SettingsScope) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = s.screen.bottomPadding.calculateBottomPadding() + 16.dp)) {
             StorageSettings.Sections(s)
+            // folders the user picked with the system picker, kept apart from the MediaStore index
+            com.nocturne.music.feature.local.LocalFolderSection(s)
             BackupSections(s)
             PrivacySections(s)
         }
