@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- "downloads_wifi_only": the queue waits for an unmetered network instead of using mobile data -->
+    <string name="downloads_wifi_only">Only download over Wi-Fi</string>
+    <string name="downloads_wifi_only_waiting">Waiting for Wi-Fi. Downloads continue on their own.</string>
+</resources>

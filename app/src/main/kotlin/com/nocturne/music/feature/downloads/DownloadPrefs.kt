@@ -7,6 +7,13 @@ object DownloadPrefs {
     /** Newly liked songs are downloaded (never phone songs). */
     val AutoOnLike = Pref.bool("downloads_auto_on_like", false)
 
+    /**
+     * The download queue waits for an unmetered network ([DownloadEngine]): no transfer starts while the phone is on
+     * mobile data or offline, nothing fails and no retry is spent. Off by default, so a download the user asked for is
+     * never held back without them switching this on.
+     */
+    val WifiOnly = Pref.bool("downloads_wifi_only", false)
+
     /** The player cache: off = never read or written. */
     val CacheEnabled = Pref.bool("downloads_cache_enabled", true)
 

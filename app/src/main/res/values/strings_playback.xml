@@ -101,4 +101,7 @@
     <string name="playback_button_repeat_one">Ulangi satu lagu</string>
     <string name="playback_button_repeat_all">Ulangi semua</string>
     <string name="playback_tile_label">Kenali musik</string>
+    <string name="playback_tile_media_label">Pemutar Nocturne</string>
+    <string name="playback_tile_play_label">Putar</string>
+    <string name="playback_tile_pause_label">Jeda</string>
 </resources>

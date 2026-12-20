@@ -59,6 +59,12 @@
     <string name="look_queue_removed_n">%1$d songs removed</string>
     <string name="look_queue_clear">Clear queue</string>
     <string name="look_queue_clear_ask">The current song stays.</string>
+    <string name="look_queue_save_playlist">Save as playlist</string>
+    <plurals name="look_queue_save_n">
+        <item quantity="one">Save %1$d song</item>
+        <item quantity="other">Save %1$d songs</item>
+    </plurals>
+    <string name="look_queue_saved_n">%1$d songs saved to the playlist</string>
     <string name="look_queue_lock">Lock queue</string>
     <string name="look_queue_locked">Queue locked</string>
     <string name="look_unlock">Unlock</string>

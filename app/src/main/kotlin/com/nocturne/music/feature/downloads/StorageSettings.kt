@@ -18,6 +18,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -43,6 +44,7 @@ import com.nocturne.music.ui.settings.SwitchRow
 import com.nocturne.music.ui.theme.Au
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -57,6 +59,7 @@ internal object StorageSettings {
             group(R.string.settings_sec_downloads) {
                 row(R.string.downloads_downloaded_songs)
                 row(R.string.playback_auto_download_like)
+                row(R.string.downloads_wifi_only)
                 row(R.string.downloads_clear_all)
             }
             group(R.string.downloads_section_song_cache) {
@@ -99,6 +102,10 @@ private fun StorageGroups(s: SettingsScope) {
         }
     }
     val cacheOn by prefs.state(DownloadPrefs.CacheEnabled)
+    // the queue's status, narrowed to the one bit this page shows: the queue is holding for Wi-Fi
+    val waitingForWifi by
+        remember { DownloadEngine.status.map { it.pausedForWifi } }.collectAsState(DownloadEngine.status.value.pausedForWifi)
+
     var confirm by remember { mutableStateOf<Int?>(null) }
     var lowerSong by remember { mutableStateOf<Int?>(null) }
     var lowerImage by remember { mutableStateOf<Int?>(null) }
@@ -107,6 +114,13 @@ private fun StorageGroups(s: SettingsScope) {
     SettingsSection(R.string.settings_sec_downloads) {
         InfoRow(stringResource(R.string.downloads_downloaded_songs), icon = AuIcons.Drive, value = fmt(sizes.downloads))
         SwitchRow(prefs, com.nocturne.music.feature.playback.PlaybackPrefs.AutoDownloadOnLike, R.string.playback_auto_download_like, icon = AuIcons.Download)
+        SwitchRow(
+            prefs,
+            DownloadPrefs.WifiOnly,
+            R.string.downloads_wifi_only,
+            icon = AuIcons.Wifi,
+            subtitleText = if (waitingForWifi) stringResource(R.string.downloads_wifi_only_waiting) else null,
+        )
         ActionRow(R.string.downloads_clear_all, icon = AuIcons.ClearAll) { confirm = R.string.downloads_clear_all }
     }
     SettingsSection(R.string.downloads_section_song_cache) {

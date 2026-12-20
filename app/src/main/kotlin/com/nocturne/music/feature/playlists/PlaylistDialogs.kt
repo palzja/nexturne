@@ -255,16 +255,18 @@ sealed interface PlaylistTarget {
 }
 
 /**
- * "Tambah ke playlist" (spec 20.2): a list dialog without a title: the full-width ink "Buat playlist" button (8 dp
- * corners), the sort chips (8 dp corners, ink when chosen) with the 36 dp direction toggle, then every playlist as the
- * standard 64 dp row clipped to 16 dp (lists that already hold the song get a surface1 background). The online / import
- * variant ([includeLiked]) ends with "Lagu yang disukai" and the note.
+ * "Tambah ke playlist" (spec 20.2): a list dialog that usually has no title ([title] adds one line above the button,
+ * for a caller with a count to show): the full-width ink "Buat playlist" button (8 dp corners), the sort chips (8 dp
+ * corners, ink when chosen) with the 36 dp direction toggle, then every playlist as the standard 64 dp row clipped to
+ * 16 dp (lists that already hold the song get a surface1 background). The online / import variant ([includeLiked]) ends
+ * with "Lagu yang disukai"; [note] is a line under the list.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ChooseTargetDialog(
     graph: AppGraph,
-    @Suppress("UNUSED_PARAMETER") title: String = "",
+    /** A line above "Buat playlist" for the caller's count ("Simpan 12 lagu"); null or blank leaves it out. */
+    title: String? = null,
     includeLiked: Boolean = false,
     note: String? = null,
     tintSongIds: List<String> = emptyList(),
@@ -300,6 +302,16 @@ fun ChooseTargetDialog(
     // the iOS sheet (a long list of playlists reads better there than in an alert)
     com.nocturne.music.ui.theme.AuMenuSheet(onDismiss = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+            if (!title.isNullOrBlank()) {
+                Text(
+                    title,
+                    style = com.nocturne.music.ui.components.Ts.rowTitle,
+                    color = c.text,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 2.dp),
+                )
+            }
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(c.text).clickable { creating = true }.padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -345,8 +357,9 @@ fun ChooseTargetDialog(
                     }
                     if (includeLiked) {
                         LikedTargetRow { onPick(PlaylistTarget.Liked) }
-                        if (note != null) Text(note, fontSize = 12.sp, color = c.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                     }
+                    // the caller's note (phone songs, a synced list) belongs to the list, not to one row of it
+                    if (note != null) Text(note, fontSize = 12.sp, color = c.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                 }
             }
         }
@@ -400,9 +413,19 @@ fun sortLabel(s: PlaylistSort): String =
  * "Add to playlist" for songs of the app. [load] gives the songs (they are stored first when they came from YouTube).
  * Without duplicates the songs are added and the dialog closes; with duplicates the user chooses.
  * [includeLiked] = the online / import variant with a "Liked songs" row.
+ * [title] is the caller's line above the picker ("Simpan 12 lagu"), null for none. [onSaved] gets how many songs the
+ * playlist took once the write is done (0 when nothing was added).
  */
 @Composable
-fun AddToPlaylistDialog(graph: AppGraph, load: suspend () -> List<SongEntity>, includeLiked: Boolean = false, onDismiss: () -> Unit, onAdded: () -> Unit = onDismiss) {
+fun AddToPlaylistDialog(
+    graph: AppGraph,
+    load: suspend () -> List<SongEntity>,
+    includeLiked: Boolean = false,
+    title: String? = null,
+    onDismiss: () -> Unit,
+    onAdded: () -> Unit = onDismiss,
+    onSaved: ((Int) -> Unit)? = null,
+) {
     val context = LocalContext.current
     var songs by remember { mutableStateOf<List<SongEntity>?>(null) }
     var pending by remember { mutableStateOf<Pair<String, Set<String>>?>(null) }
@@ -417,14 +440,16 @@ fun AddToPlaylistDialog(graph: AppGraph, load: suspend () -> List<SongEntity>, i
     fun add(id: String, list: List<SongEntity>, skip: Boolean) {
         graph.scope.launch {
             val n = PlaylistRepo.addSongs(graph, id, list, skipDuplicates = skip)
+            onSaved?.invoke(n)
             if (n == 0) Msg.show(context, R.string.playlists_nothing_added)
         }
         onAdded()
     }
     if (pending == null && !busy) ChooseTargetDialog(
         graph = graph,
+        title = title,
         includeLiked = includeLiked,
-        note = if (includeLiked && hasPhoneSongs) stringResource(R.string.playlists_phone_songs_note) else null,
+        note = if (hasPhoneSongs) stringResource(R.string.playlists_phone_songs_note) else null,
         tintSongIds = songs?.map { it.id }.orEmpty(),
         onPick = { target ->
             val list = songs
@@ -440,6 +465,7 @@ fun AddToPlaylistDialog(graph: AppGraph, load: suspend () -> List<SongEntity>, i
                 PlaylistTarget.Liked -> {
                     graph.scope.launch { SongRepo.setLiked(graph, list.filter { it.likedAt == null }, true) }
                     Msg.show(context, R.string.playlists_liked_n, list.size)
+                    onSaved?.invoke(list.size)
                     onAdded()
                 }
                 is PlaylistTarget.Existing -> {

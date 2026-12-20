@@ -127,7 +127,9 @@ class DownloadService : Service() {
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(title)
-            .setContentText(getString(R.string.downloads_notification_text))
+            .setContentText(
+                if (s.pausedForWifi) getString(R.string.downloads_wifi_only_waiting) else getString(R.string.downloads_notification_text),
+            )
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setSilent(true)

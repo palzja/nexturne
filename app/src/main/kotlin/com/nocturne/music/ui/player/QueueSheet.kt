@@ -110,6 +110,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -140,6 +141,7 @@ import com.nocturne.music.core.feature.ActionContext
 import com.nocturne.music.core.feature.Features
 import com.nocturne.music.core.feature.ItemMenus
 import com.nocturne.music.feature.appearance.LookPrefs
+import com.nocturne.music.feature.playlists.AddToPlaylistDialog
 import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.ui.components.Toasts
 import com.nocturne.music.ui.findActivity
@@ -814,6 +816,9 @@ private fun QueueBody(state: QueueSheetState, player: PlayerConnection, graph: A
     var selectMode by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<String?>(null) }
     var menuFor by remember { mutableStateOf<QueueRow?>(null) }
+    // the songs "Simpan sebagai playlist" takes: worked out when the action is tapped, so the count the dialog shows
+    // is the list it saves even while the queue goes on
+    var saveTo by remember { mutableStateOf<List<MediaItem>?>(null) }
     // the queue's own messages, above its bottom bar, one at a time
     var message by remember { mutableStateOf<QueueMessage?>(null) }
     val say: QueueSay = remember { { text, action, onAction -> message = QueueMessage(System.nanoTime(), text, action, onAction) } }
@@ -828,6 +833,9 @@ private fun QueueBody(state: QueueSheetState, player: PlayerConnection, graph: A
     val suggestions by player.suggestions.collectAsState()
     val playOrder = player.uiPlayOrder()
     val rows = remember(queue, playOrder) { playOrder.filter { it in queue.indices }.map { QueueRow(it, queue[it]) } }
+    // what "Simpan sebagai playlist" would save: the songs the user queued, without the autoplay tail (see
+    // queuePlaylistSongs); empty when there is nothing to save, which greys the action out
+    val saveable = remember(queue, playOrder) { queuePlaylistSongs(queue, playOrder) }
     val local = remember { mutableStateListOf<QueueRow>() }
     val reorder = remember { QueueReorder() }
     if (reorder.key == null && local.toList() != rows) {
@@ -890,6 +898,7 @@ private fun QueueBody(state: QueueSheetState, player: PlayerConnection, graph: A
                 selectMode = false
                 confirm = null
                 menuFor = null
+                saveTo = null
                 message = null
                 opening.intValue++
                 if (!PopMotion.simple) entrance.snapTo(0f)
@@ -976,6 +985,8 @@ private fun QueueBody(state: QueueSheetState, player: PlayerConnection, graph: A
                 onLock = { prefs.put(LookPrefs.QueueLocked, !locked) },
                 onSelect = { selectMode = true },
                 onAsk = { confirm = it },
+                onSavePlaylist = { saveTo = saveable },
+                saveEnabled = saveable.isNotEmpty(),
                 onSelection = {
                     selection = it
                     if (it.isEmpty()) selectMode = false
@@ -1148,12 +1159,25 @@ private fun QueueBody(state: QueueSheetState, player: PlayerConnection, graph: A
         )
     }
     menuFor?.let { row -> androidx.compose.runtime.CompositionLocalProvider(LocalQueueSay provides say) { QueueItemMenu(player, graph, row, onDismiss = { menuFor = null }, open = open) } }
+    // "Simpan sebagai playlist": the app's own add-to-playlist dialog (the same picker as the song menus) over the
+    // sheet, titled with how many songs go in; closing it leaves the user in the queue
+    saveTo?.let { songs ->
+        AddToPlaylistDialog(
+            graph = graph,
+            load = { queuePlaylistRows(graph, songs) },
+            title = pluralStringResource(R.plurals.look_queue_save_n, songs.size, songs.size),
+            onDismiss = { saveTo = null },
+            onAdded = { saveTo = null },
+            onSaved = { n -> if (n > 0) say(context.getString(R.string.look_queue_saved_n, n), null, null) },
+        )
+    }
 }
 
 /**
  * The header: the grabber, then "Antrean" (28 sp bold) over "N lagu · total · source"; at the end the lock (a switch,
- * lit while locked) and the menu (Pilih lagu, Hapus lagu yang sudah diputar, Kosongkan antrean), hidden while selecting.
- * Dragging the header moves the sheet. In selection mode the selection bar slides in under it.
+ * lit while locked) and the menu (Pilih lagu, Simpan sebagai playlist, Hapus lagu yang sudah diputar, Kosongkan
+ * antrean), hidden while selecting. Dragging the header moves the sheet. In selection mode the selection bar slides in
+ * under it.
  */
 @Composable
 private fun QueueHeader(
@@ -1170,6 +1194,8 @@ private fun QueueHeader(
     onLock: () -> Unit,
     onSelect: () -> Unit,
     onAsk: (String) -> Unit,
+    onSavePlaylist: () -> Unit,
+    saveEnabled: Boolean,
     onSelection: (Set<Int>) -> Unit,
     opening: Int,
 ) {
@@ -1198,6 +1224,10 @@ private fun QueueHeader(
                             MenuRow(AuIcons.Check, R.string.look_queue_select, enabled = rows.size > 1) {
                                 menu = false
                                 onSelect()
+                            }
+                            MenuRow(AuIcons.PlaylistAdd, R.string.look_queue_save_playlist, enabled = saveEnabled) {
+                                menu = false
+                                onSavePlaylist()
                             }
                             com.nocturne.music.ui.theme.MenuSectionBreak()
                             MenuRow(AuIcons.DeleteHistory, R.string.look_queue_remove_played, enabled = player.index != rows.firstOrNull()?.index) {

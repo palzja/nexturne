@@ -59,6 +59,11 @@
     <string name="look_queue_removed_n">%1$d lagu dihapus</string>
     <string name="look_queue_clear">Kosongkan antrean</string>
     <string name="look_queue_clear_ask">Lagu yang sedang diputar tetap ada.</string>
+    <string name="look_queue_save_playlist">Simpan sebagai playlist</string>
+    <plurals name="look_queue_save_n">
+        <item quantity="other">Simpan %1$d lagu</item>
+    </plurals>
+    <string name="look_queue_saved_n">%1$d lagu disimpan ke playlist</string>
     <string name="look_queue_lock">Kunci antrean</string>
     <string name="look_queue_locked">Antrean terkunci</string>
     <string name="look_unlock">Buka kunci</string>

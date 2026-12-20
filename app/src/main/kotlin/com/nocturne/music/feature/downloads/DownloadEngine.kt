@@ -19,6 +19,7 @@ import com.nocturne.music.feature.library.Msg
 import com.nocturne.music.feature.library.chunked
 import com.nocturne.engine.model.AudioFormat
 import com.nocturne.music.feature.playback.PlaybackPrefs
+import com.nocturne.music.playback.NetworkWatch
 import com.nocturne.engine.model.Unplayable
 import com.nocturne.engine.net.BrowserAgents
 import com.nocturne.engine.stream.choose
@@ -30,6 +31,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -62,7 +65,11 @@ internal object DownloadEngine {
 
     data class Active(val songId: String, val title: String, val bytes: Long, val total: Long)
 
-    data class Status(val active: List<Active> = emptyList(), val queued: Int = 0) {
+    /**
+     * The queue as the notification and the UI see it. [pausedForWifi] is true while the "only over Wi-Fi" setting
+     * holds the queue: nothing is running and nothing failed, the rows are still queued and wait for a free network.
+     */
+    data class Status(val active: List<Active> = emptyList(), val queued: Int = 0, val pausedForWifi: Boolean = false) {
         val busy: Boolean get() = active.isNotEmpty() || queued > 0
     }
 
@@ -70,6 +77,12 @@ internal object DownloadEngine {
 
     /** The file behind the address is not the one the partial file came from: start again from byte 0. */
     private class FileChanged : IOException("file changed on the server")
+
+    /**
+     * The queue was parked for Wi-Fi in the middle of a transfer: not a failure and not a retry, the partial file stays
+     * as it is and the next run continues from it.
+     */
+    private class Parked : Exception("waiting for an unmetered network")
 
     @Volatile private var graphRef: AppGraph? = null
     private val index = ConcurrentHashMap<String, DoneFile>()
@@ -92,6 +105,13 @@ internal object DownloadEngine {
 
     /** Songs being cancelled or removed right now: never (re)started meanwhile. */
     private val stopping = ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * The "only over Wi-Fi" setting holds the queue right now (metered network or no network at all). Written by [pump]
+     * from the setting and [NetworkWatch], and read at every chunk by [transfer], so a running download stops at a
+     * chunk boundary and keeps its partial file instead of failing.
+     */
+    @Volatile private var wifiHeld = false
 
     @Volatile private var stopAll = false
     private val pumpLock = Mutex()
@@ -134,6 +154,8 @@ internal object DownloadEngine {
             },
         )
         graph.scope.launch(Dispatchers.IO) {
+            // idempotent: the player starts the watch too, whichever comes first
+            NetworkWatch.start(app)
             runCatching {
                 val rows = graph.db.downloads().allNow()
                 for (r in rows) {
@@ -142,8 +164,27 @@ internal object DownloadEngine {
             }.onFailure { Log.w(TAG, "reading downloads failed", it) }
             indexReady = true
             pump(app, graph)
+            watchWifiOnly(app, graph)
         }
     }
+
+    /**
+     * Parks and resumes the queue on its own: [NetworkWatch] reports every default-network change (metered or not) and
+     * the loss of the network, and the setting itself is watched as well. Each change re-reads the gate in [pump], so
+     * an unmetered network starts the queue again with nothing to tap.
+     */
+    private fun watchWifiOnly(app: Context, graph: AppGraph) {
+        graph.scope.launch(Dispatchers.IO) {
+            val setting = graph.prefs.flow(DownloadPrefs.WifiOnly)
+            combine(setting, NetworkWatch.flow) { only, net -> only && (!net.online || net.metered) }
+                .distinctUntilChanged()
+                .collect { pump(app, graph) }
+        }
+    }
+
+    /** True when the Wi-Fi only setting must hold the queue at this moment: a metered network, or no network at all. */
+    private fun wifiOnlyHolds(graph: AppGraph): Boolean =
+        graph.prefs.now(DownloadPrefs.WifiOnly) && (!NetworkWatch.online || NetworkWatch.metered)
 
     // ---- public actions (see Downloads) ----
 
@@ -333,9 +374,13 @@ internal object DownloadEngine {
 
     private suspend fun pump(context: Context, graph: AppGraph) {
         pumpLock.withLock {
+            // the gate is re-read on every pump: a network change or the setting itself parks and resumes the queue
+            wifiHeld = wifiOnlyHolds(graph)
             val pending =
                 if (stopAll) emptyList() else runCatching { graph.db.downloads().pending() }.getOrDefault(emptyList()).filter { it.songId !in stopping }
-            for (row in pending) {
+            // while the Wi-Fi only setting holds the queue nothing new starts: the rows stay QUEUED, not FAILED
+            val startable: List<DownloadEntity> = if (wifiHeld) emptyList() else pending
+            for (row in startable) {
                 if (jobs.size >= PARALLEL) break
                 if (jobs.containsKey(row.songId)) continue
                 val id = row.songId
@@ -377,7 +422,7 @@ internal object DownloadEngine {
     }
 
     private fun publish(queued: Int = _status.value.queued) {
-        _status.value = Status(activeInfo.values.sortedBy { it.songId }, queued)
+        _status.value = Status(activeInfo.values.sortedBy { it.songId }, queued, wifiHeld)
     }
 
     private fun ensureService(context: Context) {
@@ -405,11 +450,30 @@ internal object DownloadEngine {
         recentFailures[id] = FailureNote(title, DownloadFailureReason.of(error))
     }
 
+    /**
+     * Puts a download back in the queue because the Wi-Fi only setting holds it. The row becomes [Downloads.QUEUED]
+     * again and keeps its format, its total and the bytes of its partial file, so [download] resumes from that file
+     * instead of starting over. Nothing is recorded as a failure and no retry is spent: the song is not the problem.
+     */
+    private suspend fun park(context: Context, graph: AppGraph, id: String) {
+        runCatching {
+            val row = graph.db.downloads().get(id) ?: return
+            if (row.state == Downloads.DONE) return
+            val part = File(downloadsDir(context), "$id.part")
+            val done = if (part.exists()) part.length() else row.bytes
+            graph.db.downloads().upsert(row.copy(state = Downloads.QUEUED, error = null, bytes = done))
+        }.onFailure { Log.w(TAG, "parking $id for Wi-Fi failed", it) }
+        activeInfo.remove(id)
+        publish()
+    }
+
     // ---- one download ----
 
     private suspend fun download(context: Context, graph: AppGraph, id: String) {
         val dao = graph.db.downloads()
         if (id in stopping || stopAll) return
+        // parked for Wi-Fi before it even started: the row stays QUEUED and untouched
+        if (wifiHeld) return
         var row = dao.get(id) ?: return
         if (row.state != Downloads.QUEUED && row.state != Downloads.RUNNING) return
         val song = graph.db.songs().get(id)
@@ -427,7 +491,10 @@ internal object DownloadEngine {
         var validationRetried = false
         while (true) {
             coroutineContext.ensureActive()
-            awaitNetwork(context)
+            if (!awaitNetwork(context)) {
+                park(context, graph, id)
+                return
+            }
             try {
                 if (format == null) {
                     // InnerTubeX (web-client + PoToken) first — the Apple clients are refused on some networks
@@ -465,6 +532,10 @@ internal object DownloadEngine {
                 return
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: Parked) {
+                // Wi-Fi went away (or the setting was switched on mid-transfer): stop here, keep the partial file
+                park(context, graph, id)
+                return
             } catch (e: Unplayable) {
                 markFailed(context, graph, id, e.reason)
                 return
@@ -480,6 +551,11 @@ internal object DownloadEngine {
                 row = row.copy(itag = null, bytes = 0, totalBytes = 0)
                 format = null
             } catch (e: IOException) {
+                // a transfer cut off by the Wi-Fi gate is not a failed attempt: park it instead of counting a retry
+                if (wifiHeld) {
+                    park(context, graph, id)
+                    return
+                }
                 attempts++
                 if (attempts >= MAX_ATTEMPTS) throw e
                 Log.i(TAG, "download of $id interrupted ($attempts): ${e.message}")
@@ -495,6 +571,10 @@ internal object DownloadEngine {
      * downloads use ([DesktopDownloadHttp]): some networks and Google edges refuse the Apple-client agents that minted
      * the stream URL with HTTP 403 while a Chrome agent passes, and a raw (non-gzip) body keeps Content-Range and the
      * byte offsets the file's own.
+     *
+     * The Wi-Fi only gate is checked before every chunk and every 64 KiB read ([wifiHeld]), so a transfer that loses its
+     * unmetered network stops at a clean boundary: the stream and the file are closed and the bytes already written
+     * stay, which is exactly what the resume path expects.
      */
     private suspend fun transfer(graph: AppGraph, id: String, title: String, format: AudioFormat, part: File, knownTotal: Long): Long {
         var total = knownTotal
@@ -506,6 +586,7 @@ internal object DownloadEngine {
         var lastReport = 0L
         while (total <= 0 || offset < total) {
             coroutineContext.ensureActive()
+            if (wifiHeld) throw Parked()
             val end = if (total > 0) minOf(offset + CHUNK, total) - 1 else offset + CHUNK - 1
             val request =
                 Request.Builder().url(format.url)
@@ -544,6 +625,7 @@ internal object DownloadEngine {
                     val buf = ByteArray(64 * 1024)
                     while (true) {
                         coroutineContext.ensureActive()
+                        if (wifiHeld) throw Parked()
                         val n = input.read(buf)
                         if (n < 0) break
                         out.write(buf, 0, n)
@@ -588,9 +670,16 @@ internal object DownloadEngine {
         }
     }
 
-    private suspend fun awaitNetwork(context: Context) {
-        while (!hasNetwork(context)) {
+    /**
+     * Waits until the queue may transfer: any network, or only an unmetered one while the Wi-Fi only setting is on.
+     * False means the setting holds the queue, so the caller parks the row: it stays queued, spends no retry and is not
+     * a failure.
+     */
+    private suspend fun awaitNetwork(context: Context): Boolean {
+        while (true) {
             coroutineContext.ensureActive()
+            if (wifiHeld) return false
+            if (hasNetwork(context)) return true
             delay(3_000)
         }
     }

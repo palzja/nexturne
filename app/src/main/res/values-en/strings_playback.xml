@@ -101,4 +101,7 @@
     <string name="playback_button_repeat_one">Repeat one</string>
     <string name="playback_button_repeat_all">Repeat all</string>
     <string name="playback_tile_label">Recognize music</string>
+    <string name="playback_tile_media_label">Nocturne player</string>
+    <string name="playback_tile_play_label">Play</string>
+    <string name="playback_tile_pause_label">Pause</string>
 </resources>
