@@ -50,16 +50,16 @@ internal fun LocalFolderSection(s: SettingsScope) {
         }
 
     SettingsSection(R.string.settings_sec_local_folders) {
-        ActionRow(R.string.local_folder_add, icon = AuIcons.Folder) { picker.launch(null) }
+        ActionRow(R.string.local_folder_add, icon = AuIcons.Drive) { picker.launch(null) }
         if (roots.isEmpty()) {
-            SettingsRow(stringResource(R.string.local_folder_none), icon = AuIcons.Folder, enabled = false)
+            SettingsRow(stringResource(R.string.local_folder_none), icon = AuIcons.Drive, enabled = false)
         } else {
             roots.forEach { tree ->
                 // the id reads "primary:Music/Band": that is what the user recognises, and it is what the provider stores
                 val label = runCatching { Uri.decode(DocumentsContract.getTreeDocumentId(Uri.parse(tree))) }.getOrNull() ?: tree
                 SettingsRow(
                     label,
-                    icon = AuIcons.Folder,
+                    icon = AuIcons.Drive,
                     value = stringResource(R.string.local_folder_remove),
                     onClick = {
                         work.launch {
