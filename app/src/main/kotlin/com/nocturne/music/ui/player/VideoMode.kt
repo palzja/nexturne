@@ -41,12 +41,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -72,7 +70,6 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
-import coil3.compose.AsyncImage
 import com.nocturne.engine.stream.VideoPick
 import com.nocturne.music.AppGraph
 import com.nocturne.music.R
@@ -117,6 +114,13 @@ object VideoMode {
 
     /** "Play video automatically from Video results": songs to open in video once, with the time the request ends. */
     private val once = HashMap<String, Long>()
+
+    /**
+     * A picture of the current song is on screen (a frame has landed and the fade has begun). The cover underneath it is
+     * dropped for that time, as ReChord's player does: two pictures in the same box — the still cover showing through
+     * around a letterboxed video — read as one image smeared over another.
+     */
+    var pictureShown by mutableStateOf(false)
 
     /** Looking up or preparing the video of the current song. */
     var busy by mutableStateOf(false)
@@ -371,6 +375,7 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
         LaunchedEffect(Unit) {
             CanvasHooks.videoModeActive.value = false
             VideoMode.busy = false
+            VideoMode.pictureShown = false
         }
         return
     }
@@ -417,6 +422,7 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
     fun giveUp(missing: Boolean) {
         // "no video" is only worth a message when video was asked for this song (not just the stored default)
         val asked = VideoMode.askedFor(item.mediaId)
+        VideoMode.pictureShown = false
         VideoFinder.markUnusable(item.mediaId)
         VideoMode.audioFor(item.mediaId)
         if (!missing || asked) Toasts.show(context.getString(if (missing) R.string.core_video_missing else R.string.core_video_failed))
@@ -430,6 +436,7 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
     fun retry() {
         stream = null
         framed = false
+        VideoMode.pictureShown = false
         scope.launch { alpha.snapTo(0f) }
         scope.launch {
             delay(if (attempt == 0) 1_000 else 3_000)
@@ -526,6 +533,7 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
         onDispose {
             CanvasHooks.videoModeActive.value = false
             VideoMode.busy = false
+            VideoMode.pictureShown = false
         }
     }
 
@@ -582,6 +590,8 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
                     framed = true
                     if (abs(exo.currentPosition - s.target.videoMs(player.positionMs())) > 1_500) return
                     VideoMode.busy = false
+                    // the still cover under this layer is dropped now, so the picture is never two images at once
+                    VideoMode.pictureShown = true
                     scope.launch { alpha.animateTo(1f, tween(300)) }
                 }
 
@@ -703,6 +713,7 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
             // then stays shut): show it as soon as it is there, whatever it opened at
             if (ready && framed && alpha.value == 0f && abs(exo.currentPosition - want) <= 300) {
                 VideoMode.busy = false
+                VideoMode.pictureShown = true
                 scope.launch { alpha.animateTo(1f, tween(300)) }
             }
             delay(if (playing) 180 else 1_000)
@@ -710,17 +721,10 @@ internal fun VideoLayer(player: PlayerConnection, item: MediaItem?, modifier: Mo
     }
 
     Box(modifier.graphicsLayer { this.alpha = alpha.value }) {
-        // the song's cover, blown up and blurred, under the picture: what the cover area already looked like while a
-        // video loads, and what keeps the card from turning into a black hole when the picture takes a moment (or a
-        // whole song) to arrive
-        Box(Modifier.fillMaxSize().background(Color.Black))
-        AsyncImage(
-            item.mediaMetadata.artworkUri,
-            null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.3f; scaleY = 1.3f }.blur(40.dp),
-        )
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
+        // No backdrop of its own, exactly like ReChord's player: the still cover under this layer is dropped the moment
+        // a frame lands (VideoMode.pictureShown), so what surrounds a letterboxed picture is the page's own background
+        // rather than a second, blurred copy of the artwork. Cover and video drawn into the same box is what read as one
+        // picture smeared over another.
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // inside the square cover card: the whole card; over the full-screen cover: between the header and the pill
             val fullScreen = abs((maxHeight - maxWidth).value) > 4f

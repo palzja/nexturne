@@ -857,7 +857,10 @@ private fun CoverImage(player: PlayerConnection, item: MediaItem?, hideThumb: Bo
                     durationMs = player.durationMs.toLong(),
                     onSeek = { player.seekTo(it) },
                 )
-            } else {
+            } else if (!(current && VideoMode.pictureShown)) {
+                // a video's frame is on screen (VideoMode.pictureShown), so the still cover under it is dropped for that
+                // time — the way ReChord's player drops its artwork once the picture renders. Both in one box is what
+                // makes a letterboxed video look smeared over its own cover.
                 val artwork = PlayerSlots.artwork
                 if (current && artwork != null) {
                     artwork(item, Modifier.fillMaxSize())
