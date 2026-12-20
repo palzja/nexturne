@@ -303,7 +303,7 @@ fun CachedScreen(scope: ScreenScope) {
         header = { CollectionHeader(scope, title, songs, title, songs.firstOrNull()?.thumbnailUrl, onMore = { menu = true }, withLength = false) },
         barActions = SongSortRow(scope),
     )
-    if (menu) ListPageMenu(scope, PageMenuKind.CACHED, title, songs) { menu = false }
+    if (menu) ListPageMenu(scope, PageMenuKind.CACHED, title, songs, onDismiss = { menu = false })
 }
 
 private enum class TopPeriod(val label: Int, val ms: Long) {
@@ -345,5 +345,5 @@ fun TopScreen(scope: ScreenScope) {
             com.nocturne.music.feature.library.SortControl(period, TopPeriod.entries, { stringResource(it.label) }, false, false, { period = it }, {}, fill = true, modifier = Modifier.weight(1f).padding(end = 16.dp))
         },
     )
-    if (menu) ListPageMenu(scope, PageMenuKind.TOP, title, songs) { menu = false }
+    if (menu) ListPageMenu(scope, PageMenuKind.TOP, title, songs, onDismiss = { menu = false })
 }

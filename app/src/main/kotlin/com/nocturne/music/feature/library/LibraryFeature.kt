@@ -39,10 +39,8 @@ object LibraryFeature : Feature {
 
     override fun playerPlugin(): PlayerPlugin? = DownloadsModule.playerPlugin()
 
-    companion object {
-        /** Screen id of "Atur urutan"; the list is passed as the "list" argument ("liked" or "downloaded"). */
-        const val ORDER_SONGS = "order_songs"
-    }
+    /** Screen id of "Atur urutan"; the list is passed as the "list" argument ("liked" or "downloaded"). */
+    const val ORDER_SONGS = "order_songs"
 }
 
 object LibraryScreens {
