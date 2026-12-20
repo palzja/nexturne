@@ -43,7 +43,7 @@ internal object RestorableSettings {
             "library_all_desc", "library_all_grid", "library_all_sort", "library_artists_desc", "library_artists_filter", "library_artists_grid",
             "library_artists_sort", "library_default_tab", "library_grid_size", "library_playlists_desc", "library_playlists_grid",
             "library_playlists_sort", "library_podcasts_filter", "library_songs_desc", "library_songs_filter", "library_songs_sort",
-            "library_top_length", "local_desc", "local_sort", "look_collapse_nav_bar", "look_color_mode", "look_crop_album_art", "look_custom_color",
+            "library_top_length", "local_desc", "order_downloaded", "order_liked", "local_sort", "look_collapse_nav_bar", "look_color_mode", "look_crop_album_art", "look_custom_color",
             "look_default_tab", "look_density", "look_display_style", "look_dynamic_icon_colors", "look_font", "look_font_weight",
             "look_full_screen_cover", "look_glass_blur", "look_glass_lens", "look_hide_player_thumbnail", "look_high_refresh_rate",
             "look_icon_style", "look_ios_motion", "look_mini_background", "look_player_background", "look_player_button_colors", "look_shade",

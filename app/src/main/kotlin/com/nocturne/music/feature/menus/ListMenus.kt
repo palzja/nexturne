@@ -331,7 +331,7 @@ internal object PageMenusImpl {
     }
 
     @Composable
-    fun List(scope: ScreenScope, kind: PageMenuKind, title: String, songs: List<SongEntity>, onDismiss: () -> Unit) {
+    fun List(scope: ScreenScope, kind: PageMenuKind, title: String, songs: List<SongEntity>, onDismiss: () -> Unit, orderList: String? = null) {
         val graph = scope.graph
         val context = LocalContext.current
         val states by rememberDownloadStates(graph)
@@ -340,6 +340,17 @@ internal object PageMenusImpl {
         WithDialogs(scope, onDismiss) { show ->
             MenuSheet(onDismiss) {
                 MenuGroup {
+                    // "Atur urutan" only where an order makes sense: the collection screens pass their list key
+                    if (orderList != null && songs.isNotEmpty()) {
+                        MenuRow(
+                            AuIcons.Drag,
+                            stringResource(R.string.library_order_title),
+                            stringResource(R.string.library_sort_custom),
+                        ) {
+                            onDismiss()
+                            scope.open(com.nocturne.music.ui.nav.Route.Feature("order_songs", mapOf("list" to orderList)))
+                        }
+                    }
                     MenuRow(AuIcons.Queue, stringResource(R.string.menus_add_to_queue), enabled = songs.isNotEmpty()) {
                         onDismiss()
                         MenuActions.addToQueue(context, scope) { tracks }

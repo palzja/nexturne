@@ -8,7 +8,7 @@ enum class AllSort { ADDED, NAME, UPDATED }
 
 enum class PlaylistSort { ADDED, NAME, COUNT, UPDATED }
 
-enum class SongSort { ADDED, NAME, ARTIST, PLAY_TIME }
+enum class SongSort { ADDED, NAME, ARTIST, PLAY_TIME, CUSTOM }
 
 enum class SongFilter { LIKED, LIBRARY, UPLOADED, DOWNLOADED }
 

@@ -28,7 +28,7 @@ fun LocalPlaylistPageMenu(scope: ScreenScope, playlist: PlaylistEntity, songs: L
 
 /** "More" of the auto playlists, My Top and Cached pages. [title] names the list (exports, posters). */
 @Composable
-fun ListPageMenu(scope: ScreenScope, kind: PageMenuKind, title: String, songs: List<SongEntity>, onDismiss: () -> Unit) {
-    PageMenusImpl.List(scope, kind, title, songs, onDismiss)
+fun ListPageMenu(scope: ScreenScope, kind: PageMenuKind, title: String, songs: List<SongEntity>, onDismiss: () -> Unit, orderList: String? = null) {
+    PageMenusImpl.List(scope, kind, title, songs, onDismiss, orderList)
 }
 

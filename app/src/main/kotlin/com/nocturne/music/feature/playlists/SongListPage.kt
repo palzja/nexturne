@@ -98,6 +98,8 @@ fun sortSongs(list: List<SongEntity>, sort: SongSort, desc: Boolean, byAlbumToo:
                     .let { c -> if (byAlbumToo) c.then { a, b -> Text.byName.compare(a.albumTitle.orEmpty(), b.albumTitle.orEmpty()) } else c }
                     .then { a, b -> Text.byName.compare(a.title, b.title) }
             SongSort.PLAY_TIME -> compareBy { it.totalPlayMs }
+            // the caller already applied the hand-written order; re-sorting it would undo the drags
+            SongSort.CUSTOM -> return list
         }
     return list.sortedWith(if (desc) cmp.reversed() else cmp)
 }

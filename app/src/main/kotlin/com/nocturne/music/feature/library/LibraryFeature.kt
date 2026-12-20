@@ -29,14 +29,20 @@ object LibraryFeature : Feature {
 
     /** "Data": downloads, caches, backup and imports, and the history rows of the You feature. */
     override fun settingsPages(): List<SettingsPage> = listOf(com.nocturne.music.ui.settings.DataPage.page()) + com.nocturne.music.feature.downloads.DownloadsModule.settingsPages()
-
     private val screenMap: Map<String, FeatureScreen> by lazy {
-        mapOf(LibraryScreens.LIBRARY to FeatureScreen { LibraryScreen(it) }) + PlaylistScreens.all() + LocalModule.screens()
+        mapOf(LibraryScreens.LIBRARY to FeatureScreen { LibraryScreen(it) }) + PlaylistScreens.all() + LocalModule.screens() +
+            // the hand-written order of a collection list ("Atur urutan"), opened from that list's menu
+            mapOf(ORDER_SONGS to FeatureScreen { OrderScreen(it) })
     }
 
     override fun screens(): Map<String, FeatureScreen> = screenMap
 
     override fun playerPlugin(): PlayerPlugin? = DownloadsModule.playerPlugin()
+
+    companion object {
+        /** Screen id of "Atur urutan"; the list is passed as the "list" argument ("liked" or "downloaded"). */
+        const val ORDER_SONGS = "order_songs"
+    }
 }
 
 object LibraryScreens {

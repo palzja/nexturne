@@ -565,7 +565,7 @@ private fun SongsTab(scope: ScreenScope, state: LibraryState, head: LibHead) {
                     state,
                     pluralStringResource(R.plurals.library_n_songs, songs.size, songs.size),
                     sort,
-                    SongSort.entries,
+                    SongSort.entries.filter { it != SongSort.CUSTOM },
                     { songSortLabel(it) },
                     desc,
                     { prefs.put(LibraryPrefs.SongSortBy, it) },
@@ -612,6 +612,7 @@ internal fun songSortLabel(s: SongSort) = stringResource(
         SongSort.NAME -> R.string.library_sort_name
         SongSort.ARTIST -> R.string.library_sort_artist
         SongSort.PLAY_TIME -> R.string.library_sort_play_time
+        SongSort.CUSTOM -> R.string.library_sort_custom
     },
 )
 

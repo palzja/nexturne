@@ -134,7 +134,8 @@ fun AutoPlaylistScreen(scope: ScreenScope) {
             withContext(Dispatchers.Default) {
                 val dates = r.associate { (s, d) -> s.id to d }
                 val list = r.map { it.first }.filter { !(hideExplicit && it.explicit) && !(hideVideo && it.isVideo) }
-                sortSongs(list, sort, desc, byAlbumToo = kind == "liked") { dates[it.id] }.map { ListRow(it.id, it) }
+                val ordered = if (sort == SongSort.CUSTOM) com.nocturne.music.feature.library.ManualOrder.apply(com.nocturne.music.feature.library.ManualOrder.of(prefs, kind), list) else sortSongs(list, sort, desc, byAlbumToo = kind == "liked") { dates[it.id] }
+                ordered.map { ListRow(it.id, it) }
             }
     }
     val title =
@@ -173,7 +174,7 @@ fun AutoPlaylistScreen(scope: ScreenScope) {
             }
         },
     )
-    if (menu) ListPageMenu(scope, PageMenuKind.AUTO, title, songs) { menu = false }
+    if (menu) ListPageMenu(scope, PageMenuKind.AUTO, title, songs, onDismiss = { menu = false }, orderList = kind)
 }
 
 /** Upload button + flow of the Uploaded list (7.4). */
