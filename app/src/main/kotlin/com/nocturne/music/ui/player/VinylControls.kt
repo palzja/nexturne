@@ -235,19 +235,18 @@ internal fun StagedControls(
                             previousButton()
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            orientationButton()
                             playButton()
                             nextButton()
                         }
                     }
                 } else {
+                    // five pills, as the reference stacks them; the rotate pill moved to the corner of the stage
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         menuButton()
                         likeButton()
                         previousButton()
                         playButton()
                         nextButton()
-                        orientationButton()
                     }
                 }
             }

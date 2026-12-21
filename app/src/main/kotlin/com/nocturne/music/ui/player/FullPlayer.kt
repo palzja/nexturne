@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
@@ -230,6 +231,8 @@ fun FullPlayer(
     val fullBleed = (if (stagedSkin) true else fullCoverPref && !landscape) && !hideThumb
     val lyricsFull = showLyrics && LyricsBridge.fullscreen
     val ink = playerInk(onDark = stagedSkin)
+    // the lyrics view chooses its own colour; a staged skin needs white there too (its backdrop is dark)
+    androidx.compose.runtime.SideEffect { LyricsBridge.stagedInk = if (stagedSkin) ink.ink else null }
 
     sheet.flightAllowed = !landscape && !hideThumb && !showLyrics
     LyricsMorphEffects(morph, sheet, fullBleed)
@@ -313,6 +316,17 @@ fun FullPlayer(
             // the status scrim and the header of the full-bleed cover stay above the flying picture
             // a staged skin shows its own credits, so the header is not drawn over the stage art
             if (fullBleed) FullBleedTop(player, item, ink, morph, showHeader = !stagedSkin)
+            // a staged skin keeps its rail at five pills, so the rotate control sits in the free top corner instead
+            if (stagedSkin && !landscape && !lyricsFull) {
+                Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 6.dp, end = 10.dp)) {
+                    com.nocturne.music.ui.components.GlassCircle(
+                        androidx.compose.material.icons.Icons.Rounded.ScreenRotation,
+                        stringResource(if (landscape) R.string.vinyl_portrait else R.string.vinyl_landscape),
+                        iconSize = 22.dp,
+                        enabled = vinylOrientation.toggle != null,
+                    ) { vinylOrientation.toggle?.invoke() }
+                }
+            }
         }
         // the action bar; the queue sheet itself is drawn by the host above the player (QueueLayer)
         AnimatedVisibility(
@@ -512,11 +526,32 @@ fun PlayerBackgroundLayer(player: PlayerConnection, sheet: PlayerSheetState) {
             val base = Color(0xFF141417)
             // CoverColor is null until the app root has a stable cover colour to give; the stage keeps its base then
             val tint = com.nocturne.music.ui.theme.CoverColor.current ?: base
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(base, tint, 0.30f), base)),
-                ),
-            )
+            val url = item?.mediaMetadata?.artworkUri?.toString()
+            val blurred = rememberBlurredCover(url)
+            Box(Modifier.fillMaxSize().background(base)) {
+                // the playing cover itself, blurred and enlarged, so every song gets its own backdrop; the gradient
+                // tinted with that cover's colour keeps the credits and the rail readable over the picture
+                if (blurred != null) {
+                    Image(
+                        blurred,
+                        null,
+                        contentScale = ContentScale.Crop,
+                        filterQuality = FilterQuality.Medium,
+                        modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.25f; scaleY = 1.25f; alpha = 0.92f },
+                    )
+                }
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            listOf(
+                                androidx.compose.ui.graphics.lerp(base, tint, 0.45f).copy(alpha = 0.90f),
+                                base.copy(alpha = 0.42f),
+                                base.copy(alpha = 0.90f),
+                            ),
+                        ),
+                    ),
+                )
+            }
             return@Box
         }
         if (slot != null) {
@@ -948,7 +983,7 @@ private fun ColumnScope.Controls(
     val hideThumbnail by graph.prefs.state(LookPrefs.HideThumbnail)
     // Every staged skin (Vinyl, Poster, and the ones that come after) draws the same controls; Default keeps its own.
     val staged = layout != NowPlayingLayout.DEFAULT
-    if (staged && !showLyrics && !hideThumbnail) {
+    if (staged && !hideThumbnail) {
         val config = LocalConfiguration.current
         StagedControls(
             player = player,

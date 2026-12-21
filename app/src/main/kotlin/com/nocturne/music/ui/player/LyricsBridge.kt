@@ -30,6 +30,12 @@ object LyricsBridge {
     /** The lyrics view is on screen: opening, open or closing. */
     var shown by mutableStateOf(false)
 
+    /**
+     * The ink the lyrics should paint with: white for a staged skin, whose backdrop is dark, or null for the theme ink.
+     * The lyrics view chooses its own colour, so the player hands one down through here.
+     */
+    var stagedInk by mutableStateOf<androidx.compose.ui.graphics.Color?>(null)
+
     /** The lyrics are fully open (the cover and the small lyric line are not on screen). */
     var covered by mutableStateOf(false)
 

@@ -105,9 +105,16 @@ import kotlin.math.round
  */
 @Composable
 fun LyricsPanel(player: PlayerConnection, modifier: Modifier) {
-    LyricsScreen(player, modifier, fullscreen = com.nocturne.music.ui.player.LyricsBridge.fullscreen, onToggleFullscreen = {
-        com.nocturne.music.ui.player.LyricsBridge.fullscreen = !com.nocturne.music.ui.player.LyricsBridge.fullscreen
-    })
+    LyricsScreen(
+        player,
+        modifier,
+        fullscreen = com.nocturne.music.ui.player.LyricsBridge.fullscreen,
+        onToggleFullscreen = {
+            com.nocturne.music.ui.player.LyricsBridge.fullscreen = !com.nocturne.music.ui.player.LyricsBridge.fullscreen
+        },
+        // a staged skin's backdrop is dark, so its lyrics have to be light; Default keeps the theme ink
+        ink = com.nocturne.music.ui.player.LyricsBridge.stagedInk ?: Au.colors.text,
+    )
 }
 
 /** The playing cover, blown up, blurred and darkened (kept for other lyrics screens). */

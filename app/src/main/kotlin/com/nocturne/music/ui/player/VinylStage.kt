@@ -168,7 +168,8 @@ fun VinylStage(
     Box(modifier.clipToBounds()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val density = LocalDensity.current
-            val geometry = with(density) { RecordGeometry(Size(maxWidth.toPx(), maxHeight.toPx())) }
+            val bottomInset = with(density) { RecordBottomInset.toPx() }
+            val geometry = with(density) { RecordGeometry(Size(maxWidth.toPx(), maxHeight.toPx()), bottomInset) }
             val radiusDp = with(density) { geometry.radius.toDp() }
             val left = with(density) { (geometry.center.x - geometry.radius).toDp() }
             val top = with(density) { (geometry.center.y - geometry.radius).toDp() }
@@ -178,7 +179,7 @@ fun VinylStage(
             // Soft resting shadow under the disc.
             Box(
                 Modifier.fillMaxSize().drawWithCache {
-                    val g = RecordGeometry(size)
+                    val g = RecordGeometry(size, bottomInset)
                     val at = g.center + Offset(g.radius * 0.024f, g.radius * 0.057f)
                     val outer = (g.radius * 1.16f).coerceAtLeast(1f)
                     val shadow = Brush.radialGradient(
@@ -257,7 +258,7 @@ fun VinylStage(
             // Static plinth mount, cue lever and gimbal base of the tonearm.
             Box(
                 Modifier.fillMaxSize().drawWithCache {
-                    val g = RecordGeometry(size)
+                    val g = RecordGeometry(size, bottomInset)
                     val u = g.unit
                     val mountSize = Size(u * 0.148f, u * 0.248f)
                     val mount = g.pivot - Offset(mountSize.width * 0.5f, mountSize.height * 0.34f)
@@ -322,7 +323,7 @@ fun VinylStage(
                     if (durationMs <= 0L) return@pointerInput
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        val g = RecordGeometry(Size(size.width.toFloat(), size.height.toFloat()))
+                        val g = RecordGeometry(Size(size.width.toFloat(), size.height.toFloat()), bottomInset)
                         if (!g.containsVisibleRecord(down.position)) return@awaitEachGesture
 
                         var from = shownLatest
@@ -352,7 +353,7 @@ fun VinylStage(
                     }
                 },
             ) {
-                val g = RecordGeometry(size)
+                val g = RecordGeometry(size, bottomInset)
                 if (g.radius <= 1f) return@Canvas
                 val u = g.unit
                 val raised = maxOf(pauseLift, seekLift)
@@ -417,6 +418,8 @@ fun VinylStage(
 private const val VINYL_SPIN_DEG_PER_SEC = 28f
 private const val RECORD_WIDTH_FRACTION = 0.703f
 private const val RECORD_HEIGHT_FRACTION = 0.446f
+// The portrait disc is bottom-anchored: its bottom edge rests this far above the stage bottom.
+private val RecordBottomInset = 8.dp
 // Keep the existing arm's proportions when enlarging the wax, independent of the layout's width cap.
 private const val RECORD_ARM_UNIT_FRACTION = 0.703f
 // Landscape (stage wider than tall): radius = min(width * 0.62, height * 0.56), centred at 0.30w / 0.50h, so the stage
@@ -437,12 +440,17 @@ private val recordPhases = object : LinkedHashMap<String, Float>(8, 0.75f, true)
  * Portrait is an oversized left-clipped close-up; landscape is a wider disc cropped by the stage edge. Orientation comes
  * from the measured stage, so a wide short pane and a tall narrow pane both lay out correctly.
  */
-internal class RecordGeometry(private val size: Size) {
+internal class RecordGeometry(private val size: Size, private val bottomInset: Float) {
     val landscape = size.width > size.height
+    // Portrait is bottom-anchored in the stage, so the disc uses the pane height instead of leaving a band below it.
     val radius = if (landscape) {
         minOf(size.width * LANDSCAPE_RECORD_WIDTH_FRACTION, size.height * LANDSCAPE_RECORD_HEIGHT_FRACTION)
     } else {
-        minOf(size.width * RECORD_WIDTH_FRACTION, size.height * RECORD_HEIGHT_FRACTION)
+        // A disc taller than half the space above the inset would leave the stage top, so hold it to that half.
+        minOf(
+            minOf(size.width * RECORD_WIDTH_FRACTION, size.height * RECORD_HEIGHT_FRACTION),
+            (size.height - bottomInset).coerceAtLeast(0f) / 2f,
+        )
     }
     val unit = radius / RECORD_ARM_UNIT_FRACTION
     val reach = (radius * if (landscape) 1.24f else 1.39f).coerceAtLeast(1f)
@@ -459,15 +467,18 @@ internal class RecordGeometry(private val size: Size) {
                 (center.y - radius * 0.60f).coerceAtLeast(unit * 0.13f),
             )
         } else {
+            // Bottom-anchored: the bottom edge sits one inset above the stage bottom, and the radius clamp keeps the
+            // disc's top inside the stage.
+            val centerY = (size.height - bottomInset - radius).coerceAtLeast(radius)
             pivot = Offset(
                 size.width * 0.895f,
                 maxOf(size.width * 0.125f, unit * 0.088f).coerceAtMost(radius * 1.6f),
             )
-            val vertical = radius - pivot.y
+            val vertical = centerY - pivot.y
             // On short panes move the disc just enough right for the real stylus to reach the inner groove.
             val maxDistance = (reach + inner - radius * 0.02f).coerceAtLeast(0f)
             val maxHorizontal = sqrt((maxDistance * maxDistance - vertical * vertical).coerceAtLeast(0f))
-            center = Offset(maxOf(size.width * 0.163f, pivot.x - maxHorizontal), radius)
+            center = Offset(maxOf(size.width * 0.163f, pivot.x - maxHorizontal), centerY)
         }
     }
 

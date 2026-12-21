@@ -5,15 +5,11 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.GenericShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,13 +47,12 @@ import com.nocturne.music.ui.theme.Au
 /**
  * The poster Now Playing stage (portrait only).
  *
- * The artwork fills a silhouette whose bottom edge is a rim curving up into the footer, and dragging along
+ * The artwork fills a silhouette whose bottom edge is a rim curving up to the stage bottom, and dragging along
  * that rim seeks: the fraction is projected onto the curve and committed through [onSeek] on release.
+ * The poster is bottom-anchored in the stage and ends [PosterRimDrop] above the stage bottom.
  *
  * Ported from nextnocturne's `PosterArtwork` (AlternateNowPlaying.kt). Deliberately dropped: the sideways
  * layout, the rim visualizer, per-track expand peek identities, haptics and platform hooks.
- * Ponytail: the time labels sit in the footer instead of riding the arc ends; add arc-end labels when the
- * stage has a text measurer budget for it.
  */
 @Composable
 fun PosterStage(
@@ -70,9 +65,8 @@ fun PosterStage(
     lyrics: (@Composable () -> Unit)? = null,
 ) {
     val colors = Au.colors
-    val type = Au.type
     val context = LocalContext.current
-    val footerPx = with(LocalDensity.current) { PosterFooter.toPx() }
+    val insetPx = with(LocalDensity.current) { PosterRimDrop.toPx() }
     val uri = item?.mediaMetadata?.artworkUri
     val request = remember(uri, context) { ImageRequest.Builder(context).data(uri).build() }
 
@@ -85,8 +79,8 @@ fun PosterStage(
         animationSpec = spring(dampingRatio = 0.75f, stiffness = 380f),
         label = "posterRimExpand",
     )
-    val mask = remember(footerPx) {
-        GenericShape { bounds, _ -> addPosterMask(bounds, footerPx) }
+    val mask = remember(insetPx) {
+        GenericShape { bounds, _ -> addPosterMask(bounds, insetPx) }
     }
 
     // The gesture node is keyed on Unit, so its callbacks must read the latest seek/duration through state.
@@ -117,7 +111,6 @@ fun PosterStage(
                 Box(
                     Modifier.align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(bottom = PosterFooter)
                         .background(Brush.verticalGradient(listOf(Color.Transparent, colors.background.copy(alpha = 0.78f))))
                         .padding(horizontal = 20.dp, vertical = 14.dp),
                 ) { lyrics() }
@@ -154,7 +147,7 @@ fun PosterStage(
                         },
                     )
                     .drawWithCache {
-                        val arc = posterArc(size, PosterFooter.toPx(), PosterRimGap.toPx())
+                        val arc = posterArc(size, PosterRimDrop.toPx(), PosterRimGap.toPx())
                         val measure = PathMeasure().apply { setPath(arc.path, false) }
                         val played = Path()
                         onDrawBehind {
@@ -187,31 +180,22 @@ fun PosterStage(
                     },
             )
         }
-
-        Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(PosterFooter).padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(formatTime((shown * durationMs).toLong()), style = type.caption, color = colors.muted)
-            Text(formatTime(durationMs), style = type.caption, color = colors.faint)
-        }
     }
 }
 
-private val PosterFooter = 38.dp
+private val PosterRimDrop = 4.dp
 private val PosterRimGap = 9.dp
 private val PosterRimTouch = 26.dp
 
 private fun posterRimPoint(size: Size, fraction: Float, curveHeight: Float) =
-    Offset(size.width * fraction, size.height * 0.95f - curveHeight * 0.33f * fraction * fraction)
+    Offset(size.width * fraction, size.height - curveHeight * 0.33f * fraction * fraction)
 
 /**
  * The poster silhouette: everything above the rim. The rim is lowest at the left and curves up towards
- * the right, leaving the footer strip free for the seek labels.
+ * the right; the whole shape stops [inset] above the stage bottom.
  */
-private fun Path.addPosterMask(bounds: Size, footer: Float) {
-    val size = Size(bounds.width, (bounds.height - footer).coerceAtLeast(1f))
+private fun Path.addPosterMask(bounds: Size, inset: Float) {
+    val size = Size(bounds.width, (bounds.height - inset).coerceAtLeast(1f))
     val curveHeight = size.height
     val left = posterRimPoint(size, 0f, curveHeight).y
     moveTo(0f, left)
@@ -219,7 +203,7 @@ private fun Path.addPosterMask(bounds: Size, footer: Float) {
         size.width / 3f,
         left,
         size.width * 2f / 3f,
-        size.height * 0.95f - curveHeight * 0.11f,
+        size.height - curveHeight * 0.11f,
         size.width,
         posterRimPoint(size, 1f, curveHeight).y,
     )
@@ -262,8 +246,8 @@ private class PosterArc(size: Size, inward: Float, horizontalInset: Float, curve
     }
 }
 
-private fun posterArc(size: Size, footer: Float, gap: Float): PosterArc {
-    val cover = Size(size.width, (size.height - footer).coerceAtLeast(1f))
+private fun posterArc(size: Size, inset: Float, gap: Float): PosterArc {
+    val cover = Size(size.width, (size.height - inset).coerceAtLeast(1f))
     return PosterArc(cover, -gap, size.width * 0.047f, cover.height)
 }
 
@@ -280,7 +264,7 @@ private fun Modifier.posterSeekGesture(
         val down = awaitFirstDown()
         val bounds = Size(size.width.toFloat(), size.height.toFloat())
         if (bounds.isEmpty()) return@awaitEachGesture
-        val rim = posterArc(bounds, PosterFooter.toPx(), PosterRimGap.toPx())
+        val rim = posterArc(bounds, PosterRimDrop.toPx(), PosterRimGap.toPx())
         val tolerance = PosterRimTouch.toPx()
         if (rim.project(down.position).second > tolerance * tolerance) return@awaitEachGesture
 

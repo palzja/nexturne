@@ -36,6 +36,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -64,12 +66,28 @@ import kotlinx.coroutines.isActive
 
 /**
  * The tape deck stage: a reel-to-reel deck with two reels turning, the tape path between them, and the playing
- * artwork in the window between the reels. Only the reels turn; the deck plate, the tape path and the window frame
+ * artwork in the window between the reels. Only the reels turn; the deck plate, the tape path and the window rim
  * stay fixed.
  *
  * Every number is a ratio of the measured stage, so the drawing scales with the pane:
- *  - reel radius, portrait: `min(w * 0.40, 0.5 * h * 0.62)`; landscape: `min(h * 0.42, w * 0.34)`
- *  - the take-up reel sits `2.04r` to the right of the supply reel, so the two never overlap
+ *  - reel radius, portrait: `min(w * 0.26, h * 0.26)`; landscape: `min(w * 0.22, h * 0.30)`
+ *  - reel centres, portrait: `(w * 0.32, deckTop + 1.05r)` and `(w * 0.68, deckTop + 1.05r)`; landscape:
+ *    `(w * 0.26, deckTop + 1.05r)` and `(w * 0.56, deckTop + 1.05r)`
+ *  - the deck body spans `(8 dp, deckTop)` to `(w - 8 dp, deckTop + 2.6r + 24 dp)`, corner radius 18 dp
+ *  - artwork window, portrait: from `supply.x + 1.15r` to `takeUp.x - 1.15r`; landscape: from `takeUp.x + 1.15r` to
+ *    `w - 24 dp`; both `1.5r` high, vertically centred on the reel centres, corner radius 10 dp
+ *
+ * The base radius is fitted down so the guarantees always hold on a square or narrow stage: both reels stay 12 dp
+ * clear of the stage edge, the centres keep `2.1r` between them so the flanges never touch, the window keeps at
+ * least `1.1r` of width, and the deck body keeps 8 dp above and below inside the stage height.
+ *
+ * The deck is bottom-anchored: `deckBottom = h - 8 dp`. The slack therefore sits above the deck, never between the
+ * deck and the credits underneath.
+ *
+ * The artwork window is a hole cut into the deck, not a card on top of it: the artwork is drawn in the hole and the
+ * deck rim is stroked over the hole's edge. The tape path is one dark strip `0.06r` thick from the supply pack's
+ * bottom tangent, under the window, to the take-up pack's bottom tangent, with two pinch rollers of `0.11r` standing
+ * on that strip inside the body.
  *
  * The tape packs conserve area: the supply pack starts at `0.93r` and ends at `0.45r`, the take-up pack runs the
  * other way, and `packSupply² + packTakeUp²` stays at `(0.93r)² + (0.45r)²`, so the two packs always read as the two
@@ -152,64 +170,66 @@ fun TapeDeckStage(
 
     Box(modifier.clipToBounds()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val density = LocalDensity.current
-            val g = with(density) { TapeGeometry(Size(maxWidth.toPx(), maxHeight.toPx()), landscape) }
-            val windowLeft = with(density) { g.windowLeft.toDp() }
-            val windowTop = with(density) { g.windowTop.toDp() }
-            val windowWidth = with(density) { g.windowWidth.toDp() }
-            val windowHeight = with(density) { g.windowHeight.toDp() }
-            val windowCorner = with(density) { g.windowCorner.toDp() }
+            // named so it never shadows the `density` (pixels per dp) that the draw scopes expose
+            val metrics = LocalDensity.current
+            val unit = metrics.density
+            val g = TapeGeometry(with(metrics) { Size(maxWidth.toPx(), maxHeight.toPx()) }, landscape, unit)
+            val windowLeft = with(metrics) { g.windowLeft.toDp() }
+            val windowTop = with(metrics) { g.windowTop.toDp() }
+            val windowWidth = with(metrics) { g.windowWidth.toDp() }
+            val windowHeight = with(metrics) { g.windowHeight.toDp() }
+            val windowCorner = with(metrics) { g.windowCorner.toDp() }
 
-            // Drop shadow, deck plate, reels and the tape path. The reel layer is the only one that turns.
+            // Shadow, deck body, tape path and reels. The reel layer is the only one that turns.
             Box(
                 Modifier.fillMaxSize().drawWithCache {
-                    val deck = TapeGeometry(size, landscape)
+                    val deck = TapeGeometry(size, landscape, density)
                     val r = deck.radius
                     val plate = deck.plateTopLeft
                     val plateSize = deck.plateSize
-                    val plateRound = CornerRadius(r * 0.14f)
-                    val shadowOffset = Offset(r * 0.02f, r * 0.05f)
+                    val plateRound = CornerRadius(deck.plateCorner)
+                    val shadowShift = Offset(0f, density * 4f)
                     val plateFill = Brush.verticalGradient(
                         listOf(deckTop, deckBase, deckDark),
                         startY = plate.y,
                         endY = plate.y + plateSize.height,
                     )
                     val shadowFill = Brush.radialGradient(
-                        0.58f to Color.Black.copy(alpha = 0.30f),
+                        0.50f to Color.Black.copy(alpha = 0.34f),
                         1f to Color.Transparent,
-                        center = deck.plateCenter + shadowOffset,
-                        radius = (plateSize.width * 0.60f).coerceAtLeast(1f),
+                        center = deck.plateCenter + shadowShift,
+                        radius = (plateSize.width * 0.52f).coerceAtLeast(1f),
                     )
                     val cutOutsSupply = reelCutOuts(deck.supply, r)
                     val cutOutsTakeUp = reelCutOuts(deck.takeUp, r)
-                    val rimStroke = Stroke(maxOf(r * 0.03f, 1f))
-                    val hubStroke = Stroke(maxOf(r * 0.02f, 1f))
-                    val packStroke = Stroke(maxOf(r * 0.012f, 0.8f))
+                    val rimStroke = Stroke(maxOf(r * 0.03f, density))
+                    val plateRim = Stroke(density)
+                    val hubStroke = Stroke(maxOf(r * 0.02f, density))
+                    val packStroke = Stroke(maxOf(r * 0.012f, density * 0.8f))
                     onDrawBehind {
                         if (r <= 1f) return@onDrawBehind
-                        drawOval(shadowFill, plate + shadowOffset, plateSize)
+                        // One soft shadow under the body, then the body itself with its 1 dp lighter rim.
+                        drawOval(shadowFill, plate + shadowShift, plateSize)
                         drawRoundRect(plateFill, plate, plateSize, plateRound)
-                        drawRoundRect(deckEdge.copy(alpha = 0.08f), plate, plateSize, plateRound, style = rimStroke)
-                        val packSupply = deck.packSupply(shownLatest)
-                        val packTakeUp = deck.packTakeUp(shownLatest)
-                        drawReel(deck.supply, r, packSupply, rotation, cutOutsSupply, reel, rimStroke, hubStroke, packStroke)
-                        drawReel(deck.takeUp, r, packTakeUp, -rotation, cutOutsTakeUp, reel, rimStroke, hubStroke, packStroke)
+                        drawRoundRect(deckEdge.copy(alpha = 0.55f), plate, plateSize, plateRound, style = plateRim)
                         drawTapePath(
                             supply = deck.supply,
                             takeUp = deck.takeUp,
                             radius = r,
-                            packSupply = packSupply,
-                            packTakeUp = packTakeUp,
+                            packSupply = deck.packSupply(shownLatest),
+                            packTakeUp = deck.packTakeUp(shownLatest),
                             tapeInk = TAPE_INK,
                             roller = deckTop,
                             rollerEdge = deckDark,
                             rollerStroke = hubStroke,
                         )
+                        drawReel(deck.supply, r, deck.packSupply(shownLatest), rotation, cutOutsSupply, reel, rimStroke, hubStroke, packStroke)
+                        drawReel(deck.takeUp, r, deck.packTakeUp(shownLatest), -rotation, cutOutsTakeUp, reel, rimStroke, hubStroke, packStroke)
                     }
                 },
             )
 
-            // The playing artwork in the window between the reels, cropped, with the deck frame on top.
+            // The playing artwork, cropped into the hole the deck body leaves between the reels.
             Box(
                 Modifier.offset(windowLeft, windowTop)
                     .size(windowWidth, windowHeight)
@@ -224,45 +244,30 @@ fun TapeDeckStage(
                 )
             }
 
-            // Window frame on top of the artwork, plus the tape shuttle gesture over both reels.
+            // The deck rim over the hole's edge, plus the tape shuttle gesture over both reels.
             Box(
                 Modifier.fillMaxSize()
                     .drawWithCache {
-                        val deck = TapeGeometry(size, landscape)
-                        val r = deck.radius
+                        val deck = TapeGeometry(size, landscape, density)
                         val topLeft = deck.windowTopLeft
                         val windowSize = deck.windowSize
-                        val bezelGrow = r * 0.11f
-                        val bezel = Brush.linearGradient(
-                            listOf(deckEdge, deckDark),
-                            start = topLeft - Offset(bezelGrow, bezelGrow),
-                            end = topLeft + Offset(windowSize.width + bezelGrow, windowSize.height + bezelGrow),
-                        )
-                        val bezelStroke = Stroke(maxOf(r * 0.06f, 1.4f))
-                        val hairline = Stroke(maxOf(r * 0.012f, 0.8f))
-                        val inset = r * 0.045f
+                        val corner = CornerRadius(deck.windowCorner)
+                        val rim = Stroke(density * 1.5f)
+                        val depth = Stroke(density)
+                        val inset = density * 1.5f
                         onDrawBehind {
-                            if (r <= 1f) return@onDrawBehind
+                            if (deck.radius <= 1f) return@onDrawBehind
+                            // The body's rim runs over the edge of the hole, so the artwork is cut into the deck.
+                            drawRoundRect(deckEdge.copy(alpha = 0.90f), topLeft, windowSize, corner, style = rim)
                             drawRoundRect(
-                                bezel,
-                                topLeft - Offset(bezelGrow, bezelGrow),
-                                Size(windowSize.width + bezelGrow * 2f, windowSize.height + bezelGrow * 2f),
-                                CornerRadius(deck.windowCorner + bezelGrow),
-                                style = bezelStroke,
-                            )
-                            drawRoundRect(
-                                Color.Black.copy(alpha = 0.55f),
-                                topLeft,
-                                windowSize,
-                                CornerRadius(deck.windowCorner),
-                                style = hairline,
-                            )
-                            drawRoundRect(
-                                Color.White.copy(alpha = 0.10f),
+                                Color.Black.copy(alpha = 0.50f),
                                 topLeft + Offset(inset, inset),
-                                Size(windowSize.width - inset * 2f, windowSize.height - inset * 2f),
+                                Size(
+                                    (windowSize.width - inset * 2f).coerceAtLeast(0f),
+                                    (windowSize.height - inset * 2f).coerceAtLeast(0f),
+                                ),
                                 CornerRadius(maxOf(deck.windowCorner - inset, 0f)),
-                                style = hairline,
+                                style = depth,
                             )
                         }
                     }
@@ -282,11 +287,11 @@ fun TapeDeckStage(
                             Modifier.semantics { contentDescription = "Tape deck" }
                         },
                     )
-                    .pointerInput(durationMs, landscape) {
+                    .pointerInput(durationMs, landscape, unit) {
                         if (durationMs <= 0L) return@pointerInput
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
-                            val deck = TapeGeometry(Size(size.width.toFloat(), size.height.toFloat()), landscape)
+                            val deck = TapeGeometry(Size(size.width.toFloat(), size.height.toFloat()), landscape, unit)
                             // Only a press that lands on one of the reels starts a shuttle.
                             if (!deck.onReel(down.position)) return@awaitEachGesture
                             val start = shownLatest
@@ -317,7 +322,6 @@ fun TapeDeckStage(
 private const val TAPE_SPIN_DEG_PER_SEC = 12f
 private const val TAPE_SPIN_UP_MS = 300
 private const val TAPE_COAST_MS = 250
-private const val REEL_GAP = 2.04f
 private const val PACK_START_FILL = 0.93f
 private const val PACK_END_FILL = 0.45f
 // Pack area, kept constant so packSupply² + packTakeUp² never changes while the side plays.
@@ -341,36 +345,60 @@ private class ReelPaint(
 )
 
 /**
- * Deck layout for one stage size, in stage pixels. [radius] is the reel radius, [supply] and [takeUp] are the reel
- * centres ([takeUp] is `2.04r` to the right of [supply], so the reels never overlap), and the window between them
- * spans `0.94r` by `1.24r`.
+ * Deck layout for one stage size, in stage pixels, with [unit] as the pixels of one dp.
+ *
+ * [radius] starts at `min(w * 0.26, h * 0.26)` in portrait and `min(w * 0.22, h * 0.30)` in landscape, then only
+ * shrinks so the reels keep 12 dp to the stage edge and `2.1r` between the centres, the window keeps `1.1r` of
+ * width and the body keeps 8 dp above and below. [deckTop] follows from the bottom anchor `h - 8 dp`.
+ *
+ * [supply] and [takeUp] are the reel centres at `deckTop + 1.05r`; the window sits between them in portrait and to
+ * the right of [takeUp] in landscape.
  */
-internal class TapeGeometry(private val stage: Size, landscape: Boolean = false) {
-    val radius = if (landscape) {
-        minOf(stage.height * 0.42f, stage.width * 0.34f)
-    } else {
-        minOf(stage.width * 0.40f, 0.5f * stage.height * 0.62f)
-    }
-    val supply: Offset = if (landscape) {
-        Offset(stage.width * 0.20f, stage.height * 0.36f)
-    } else {
-        Offset(stage.width * 0.30f, stage.height * 0.34f)
-    }
-    val takeUp: Offset = Offset(supply.x + radius * REEL_GAP, supply.y)
+internal class TapeGeometry(
+    private val stage: Size,
+    private val landscape: Boolean = false,
+    private val unit: Float = 1f,
+) {
+    private val deckInset = unit * 8f
+    private val edgeInset = unit * 12f
+    private val deckPad = unit * 24f
+    private val windowRightInset = unit * 24f
+    private val supplyX = stage.width * (if (landscape) 0.26f else 0.32f)
+    private val takeUpX = stage.width * (if (landscape) 0.56f else 0.68f)
+    private val reelSpan = takeUpX - supplyX
 
-    val windowLeft: Float get() = supply.x + radius * 0.55f
-    val windowTop: Float get() = supply.y - radius * 0.62f
-    val windowRight: Float get() = takeUp.x - radius * 0.55f
-    val windowBottom: Float get() = supply.y + radius * 0.62f
-    val windowWidth: Float get() = windowRight - windowLeft
-    val windowHeight: Float get() = windowBottom - windowTop
+    val radius: Float = minOf(
+        if (landscape) minOf(stage.width * 0.22f, stage.height * 0.30f) else minOf(stage.width * 0.26f, stage.height * 0.26f),
+        supplyX - edgeInset,
+        stage.width - takeUpX - edgeInset,
+        // the flanges never touch, so each reel stays a reel
+        reelSpan / 2.1f,
+        // the window keeps 1.1r: 1.15r + 1.1r + 1.15r between the centres, or 1.15r + 1.1r past the second reel
+        if (landscape) (stage.width - windowRightInset - takeUpX) / 2.25f else reelSpan / 3.4f,
+        // the body fits the stage height with 8 dp above and below, so a short stage shrinks r instead of clipping
+        (stage.height - deckInset * 2f - deckPad) / 2.6f,
+    ).coerceAtLeast(0f)
+
+    val deckHeight: Float = radius * 2.6f + deckPad
+    val deckTop: Float = stage.height - deckInset - deckHeight
+    val plateTopLeft: Offset = Offset(deckInset, deckTop)
+    val plateSize: Size = Size((stage.width - deckInset * 2f).coerceAtLeast(0f), deckHeight)
+    val plateCenter: Offset get() = plateTopLeft + Offset(plateSize.width * 0.5f, plateSize.height * 0.5f)
+    val plateCorner: Float = unit * 18f
+
+    private val reelY: Float = deckTop + radius * 1.05f
+    val supply: Offset = Offset(supplyX, reelY)
+    val takeUp: Offset = Offset(takeUpX, reelY)
+
+    val windowLeft: Float = if (landscape) takeUpX + radius * 1.15f else supplyX + radius * 1.15f
+    val windowRight: Float = if (landscape) stage.width - windowRightInset else takeUpX - radius * 1.15f
+    val windowTop: Float = reelY - radius * 0.75f
+    val windowBottom: Float = reelY + radius * 0.75f
+    val windowWidth: Float = (windowRight - windowLeft).coerceAtLeast(0f)
+    val windowHeight: Float = radius * 1.5f
     val windowSize: Size get() = Size(windowWidth, windowHeight)
     val windowTopLeft: Offset get() = Offset(windowLeft, windowTop)
-    val windowCorner: Float get() = radius * 0.10f
-
-    val plateTopLeft: Offset get() = Offset(supply.x - radius * 1.06f, supply.y - radius * 1.06f)
-    val plateSize: Size get() = Size(takeUp.x + radius * 1.06f - plateTopLeft.x, radius * 2.12f)
-    val plateCenter: Offset get() = plateTopLeft + Offset(plateSize.width * 0.5f, plateSize.height * 0.5f)
+    val windowCorner: Float = unit * 10f
 
     /** Radius of the tape pack on the supply reel: full at the start of the side, empty at the end. */
     fun packSupply(progress: Float): Float =
@@ -441,7 +469,11 @@ private fun DrawScope.drawReel(
     drawCircle(paint.flangeEdge.copy(alpha = 0.55f), radius, center, style = rimStroke)
 }
 
-/** The tape: pack tangent, down to the path under the window, across to the take-up pack, with two pinch rollers. */
+/**
+ * The tape: one strip `0.06r` thick from the supply pack's bottom tangent, down and across under the window, back up
+ * to the take-up pack's bottom tangent. The two pinch rollers of `0.11r` stand on the crossing, a quarter of the run
+ * from each reel, so they are always inside the deck body and just clear of both flanges.
+ */
 private fun DrawScope.drawTapePath(
     supply: Offset,
     takeUp: Offset,
@@ -453,38 +485,27 @@ private fun DrawScope.drawTapePath(
     rollerEdge: Color,
     rollerStroke: Stroke,
 ) {
-    val pathY = supply.y + maxOf(packSupply, packTakeUp) + radius * 0.05f
-    val a = Offset(supply.x, supply.y + packSupply)
-    val b = Offset(supply.x, pathY)
-    val c = Offset(takeUp.x, pathY)
-    val d = Offset(takeUp.x, takeUp.y + packTakeUp)
-    val tapeWidth = maxOf(radius * 0.06f, 1.4f)
-    drawLine(tapeInk, a, b, tapeWidth)
-    drawLine(tapeInk, b, c, tapeWidth)
-    drawLine(tapeInk, c, d, tapeWidth)
+    val pathY = supply.y + maxOf(packSupply, packTakeUp) + radius * 0.14f
+    val tape = Path().apply {
+        moveTo(supply.x, supply.y + packSupply)
+        lineTo(supply.x, pathY)
+        lineTo(takeUp.x, pathY)
+        lineTo(takeUp.x, takeUp.y + packTakeUp)
+    }
+    drawPath(
+        tape,
+        tapeInk,
+        style = Stroke(width = maxOf(radius * 0.06f, 1f), cap = StrokeCap.Round, join = StrokeJoin.Round),
+    )
 
     val rollerRadius = radius * 0.11f
-    val first = polylinePoint(a, b, c, d, 0.30f)
-    val second = polylinePoint(a, b, c, d, 0.70f)
+    val span = takeUp.x - supply.x
+    val first = Offset(supply.x + span * 0.25f, pathY)
+    val second = Offset(takeUp.x - span * 0.25f, pathY)
     drawCircle(roller, rollerRadius, first)
     drawCircle(rollerEdge, rollerRadius, first, style = rollerStroke)
     drawCircle(rollerEdge, rollerRadius * 0.26f, first)
     drawCircle(roller, rollerRadius, second)
     drawCircle(rollerEdge, rollerRadius, second, style = rollerStroke)
     drawCircle(rollerEdge, rollerRadius * 0.26f, second)
-}
-
-/** Point at [fraction] of the a-b-c-d tape polyline, measured by length. */
-private fun polylinePoint(a: Offset, b: Offset, c: Offset, d: Offset, fraction: Float): Offset {
-    val first = (b - a).getDistance()
-    val second = (c - b).getDistance()
-    val third = (d - c).getDistance()
-    val total = first + second + third
-    if (total <= 0f) return a
-    val target = total * fraction.coerceIn(0f, 1f)
-    return when {
-        target <= first -> a + (b - a) * (target / first.coerceAtLeast(0.0001f))
-        target <= first + second -> b + (c - b) * ((target - first) / second.coerceAtLeast(0.0001f))
-        else -> c + (d - c) * ((target - first - second) / third.coerceAtLeast(0.0001f))
-    }
 }
