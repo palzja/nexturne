@@ -139,6 +139,7 @@ import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.ui.components.Toasts
 import com.nocturne.music.ui.findActivity
 import com.nocturne.music.ui.icons.AuIcons
+import com.nocturne.music.ui.icons.PlayerSkinIcons
 import com.nocturne.music.ui.nav.Route
 import com.nocturne.music.ui.theme.Au
 import com.nocturne.music.ui.theme.MenuAnchor
@@ -904,9 +905,11 @@ private fun ColumnScope.Controls(
 ) {
     val layout by graph.prefs.state(NowPlayingPrefs.Layout)
     val hideThumbnail by graph.prefs.state(LookPrefs.HideThumbnail)
-    if (layout == NowPlayingLayout.VINYL && !showLyrics && !hideThumbnail) {
+    // Every staged skin (Vinyl, Poster, and the ones that come after) draws the same controls; Default keeps its own.
+    val staged = layout != NowPlayingLayout.DEFAULT
+    if (staged && !showLyrics && !hideThumbnail) {
         val config = LocalConfiguration.current
-        VinylControls(
+        StagedControls(
             player = player,
             graph = graph,
             item = item,
@@ -1376,14 +1379,14 @@ private fun Transport(player: PlayerConnection, ink: PlayerInk, glass: Boolean) 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TransportButton(AuIcons.Shuffle, stringResource(R.string.shuffle), shuffleTint, 26.dp, 48.dp, 0.92f) { player.toggleShuffle() }
-            TransportButton(AuIcons.Previous, stringResource(R.string.look_previous), ink.ink.copy(alpha = if (canPrev) 1f else 0.38f), if (glass) 42.dp else 34.dp, if (glass) 64.dp else 48.dp, if (glass) 0.86f else 0.92f) {
+            TransportButton(PlayerSkinIcons.Previous, stringResource(R.string.look_previous), ink.ink.copy(alpha = if (canPrev) 1f else 0.38f), if (glass) 42.dp else 34.dp, if (glass) 64.dp else 48.dp, if (glass) 0.86f else 0.92f) {
                 player.previous()
             }
             val icon =
                 when {
                     ended -> AuIcons.Replay
-                    player.isPlaying -> AuIcons.Pause
-                    else -> AuIcons.Play
+                    player.isPlaying -> PlayerSkinIcons.Pause
+                    else -> PlayerSkinIcons.Play
                 }
             val playPress = remember { MutableInteractionSource() }
             val shape = if (glass) CircleShape else RoundedCornerShape(16.dp)
@@ -1404,7 +1407,7 @@ private fun Transport(player: PlayerConnection, ink: PlayerInk, glass: Boolean) 
                     Icon(i, stringResource(R.string.look_play_pause), tint = if (glass) ink.ink else ink.onButton, modifier = Modifier.size(if (glass) 56.dp else 38.dp))
                 }
             }
-            TransportButton(AuIcons.Next, stringResource(R.string.look_next), ink.ink.copy(alpha = if (canNext) 1f else 0.38f), if (glass) 42.dp else 34.dp, if (glass) 64.dp else 48.dp, if (glass) 0.86f else 0.92f) {
+            TransportButton(PlayerSkinIcons.Next, stringResource(R.string.look_next), ink.ink.copy(alpha = if (canNext) 1f else 0.38f), if (glass) 42.dp else 34.dp, if (glass) 64.dp else 48.dp, if (glass) 0.86f else 0.92f) {
                 val c = player.controller
                 if (c != null && (c.playbackState == androidx.media3.common.Player.STATE_IDLE || c.playbackState == androidx.media3.common.Player.STATE_ENDED)) {
                     c.prepare()

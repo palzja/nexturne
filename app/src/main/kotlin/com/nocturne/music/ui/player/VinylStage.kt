@@ -1,6 +1,8 @@
 package com.nocturne.music.ui.player
 
 import android.content.res.Configuration
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -46,6 +48,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -73,10 +76,16 @@ import kotlin.math.sqrt
 import kotlinx.coroutines.isActive
 
 /**
+ * Geometry and shading ratios are copied from
+ * `ReChord-main/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/VinylRecord.kt`.
+ * Every number below is that file's ratio of the record radius, so the drawing scales with the pane
+ * instead of the pixel grid.
+ *
  * The vinyl stage: a wax disc with grooves and a turning artwork label, plus the tonearm resting on it.
  *
  * The tonearm tracks [positionMs] over [durationMs]; dragging the record scrubs and reports the target through [onSeek].
- * One hardcoded finish (black wax, tinted by the theme accent); the label turns while [playing].
+ * Only the wax and the label turn; the grooves, their sheen and the needle glint stay fixed. The wax is tinted by the
+ * theme palette, darkened the way the reference record darkens its own album colour.
  */
 @Composable
 fun VinylStage(
@@ -100,17 +109,32 @@ fun VinylStage(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    val localSpin = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(playing, lifecycleStarted) {
-        if (!playing || !lifecycleStarted) return@LaunchedEffect
-        var previousFrame = 0L
+    // Rotation clock: one phase per track, so a new song starts on the outer groove instead of restarting at 0.
+    val trackKey = item?.mediaId ?: ""
+    var rotation by remember(trackKey) { mutableFloatStateOf(recordPhases[trackKey] ?: 0f) }
+    val spin = remember(trackKey) {
+        Animatable(if (playing && lifecycleStarted) VINYL_SPIN_DEG_PER_SEC else 0f)
+    }
+    DisposableEffect(trackKey) {
+        onDispose { recordPhases[trackKey] = rotation }
+    }
+    LaunchedEffect(playing, lifecycleStarted, trackKey) {
+        when {
+            !lifecycleStarted -> spin.snapTo(0f)
+            playing -> spin.animateTo(VINYL_SPIN_DEG_PER_SEC, tween(260, easing = FastOutSlowInEasing))
+            else -> spin.animateTo(0f, tween(230))
+        }
+    }
+    LaunchedEffect(playing, lifecycleStarted, trackKey) {
+        if (!lifecycleStarted) return@LaunchedEffect
+        var previousFrame = withFrameNanos { it }
         while (isActive) {
-            withFrameNanos { now ->
-                if (previousFrame != 0L) {
-                    localSpin.floatValue = (localSpin.floatValue + (now - previousFrame) / 1_000_000_000f * (360f / 14f)) % 360f
-                }
-                previousFrame = now
-            }
+            val frame = withFrameNanos { it }
+            val seconds = ((frame - previousFrame) / 1_000_000_000f).coerceIn(0f, 0.05f)
+            previousFrame = frame
+            val rate = spin.value
+            if (rate <= 0f && !playing) break
+            rotation = (rotation + rate * seconds) % 360f
         }
     }
     val context = LocalContext.current
@@ -129,9 +153,15 @@ fun VinylStage(
         label = "vinylPauseLift",
     )
     val seekLift by animateFloatAsState(if (scrub != null) 1f else 0f, tween(180), label = "vinylSeekLift")
-    val waxBase = Color(0xFF111214)
-    val waxTint = lerp(waxBase, Color.White, 0.52f)
-    val waxAccent = if (c.neutral) Color(0xFFE7D3A3) else c.accent
+    // Wax colour: the palette darkened toward near-black, then tinted and given an accent the way the reference does.
+    val palette = c.accent
+    val neutral = c.neutral || palette == Color.White || palette == Color.Unspecified
+    val waxBase = if (neutral) {
+        Color(0xFF17181A)
+    } else {
+        lerp(palette.copy(alpha = 1f), Color(0xFF141416), if (palette.luminance() > 0.55f) 0.34f else 0.16f)
+    }
+    val waxTint = lerp(waxBase, Color.White, if (neutral) 0.44f else 0.60f)
 
     Box(modifier) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -140,6 +170,7 @@ fun VinylStage(
             val radiusDp = with(density) { geometry.radius.toDp() }
             val left = with(density) { (geometry.center.x - geometry.radius).toDp() }
             val top = with(density) { (geometry.center.y - geometry.radius).toDp() }
+            // Label diameter is 1.032r, i.e. a label radius of 0.516 of the record radius.
             val labelSize = radiusDp * 1.032f
 
             // Soft resting shadow under the disc.
@@ -167,37 +198,49 @@ fun VinylStage(
                     .wrapContentSize(Alignment.TopStart, unbounded = true)
                     .requiredSize(radiusDp * 2f),
             ) {
-                // Wax and grooves: static, cached as one display list.
+                // Wax: the only part of the disc that turns with playback, cached as one display list.
+                Box(
+                    Modifier.fillMaxSize()
+                        .graphicsLayer { rotationZ = rotation }
+                        .drawWithCache {
+                            val r = size.minDimension / 2f
+                            val center = Offset(size.width / 2f, size.height / 2f)
+                            val wax = Brush.radialGradient(
+                                0.44f to waxBase.copy(alpha = 0.82f),
+                                0.56f to waxTint.copy(alpha = 0.44f),
+                                0.82f to Color.Transparent,
+                                0.96f to waxTint.copy(alpha = 0.46f),
+                                1f to waxBase.copy(alpha = 0.78f),
+                                center = center,
+                                radius = r.coerceAtLeast(1f),
+                            )
+                            onDrawBehind {
+                                if (r <= 0f) return@onDrawBehind
+                                drawCircle(waxBase, r, center)
+                                drawCircle(wax, r, center)
+                            }
+                        },
+                )
+                // Grooves, sheen and rim: fixed, so the light never turns with the wax.
                 Box(
                     Modifier.fillMaxSize().drawWithCache {
                         val r = size.minDimension / 2f
                         val center = Offset(size.width / 2f, size.height / 2f)
                         val grooveCache = buildGrooveOverlayCache(center, r.coerceAtLeast(1f), 1.2.dp.toPx(), 2.2.dp.toPx())
-                        val wax = Brush.radialGradient(
-                            0.44f to waxBase.copy(alpha = 0.82f),
-                            0.56f to waxTint.copy(alpha = 0.22f),
-                            0.82f to Color.Transparent,
-                            0.96f to waxTint.copy(alpha = 0.18f),
-                            1f to waxBase.copy(alpha = 0.78f),
-                            center = center,
-                            radius = r.coerceAtLeast(1f),
-                        )
                         onDrawBehind {
                             if (r <= 0f) return@onDrawBehind
-                            drawCircle(waxBase, r, center)
-                            drawCircle(wax, r, center)
                             drawGrooveOverlay(center, r, false, grooveCache)
                         }
                     },
                 )
-                // Artwork label, turning on this stage's local playback clock.
+                // Artwork label, turning on the same phase as the wax.
                 Box(Modifier.align(Alignment.Center).size(labelSize)) {
                     Box(Modifier.fillMaxSize().clip(CircleShape).background(c.surfaceHigh)) {
                         AsyncImage(
                             model = artworkRequest,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = localSpin.floatValue },
+                            modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = rotation },
                         )
                     }
                     Canvas(Modifier.fillMaxSize()) {
@@ -205,8 +248,6 @@ fun VinylStage(
                         val lc = Offset(size.width / 2f, size.height / 2f)
                         drawCircle(Color.Black.copy(alpha = 0.28f), lr - 0.8f, lc, style = Stroke(1.6f))
                         drawCircle(Color.White.copy(alpha = 0.14f), lr * 0.94f, lc, style = Stroke(1f))
-                        drawCircle(waxAccent.copy(alpha = 0.30f), lr * 0.985f, lc, style = Stroke(1.dp.toPx()))
-                        drawCircle(Color(0xFF111113), lr * 0.055f, lc)
                     }
                 }
             }
@@ -313,15 +354,17 @@ fun VinylStage(
                 if (g.radius <= 1f) return@Canvas
                 val u = g.unit
                 val raised = maxOf(pauseLift, seekLift)
+                // Without a known length the arm rests just outside the outer groove.
+                val armProgress = if (durationMs > 0L) shownLatest else TONEARM_REST_EDGE
                 // Needle-tip light arc: a soft dynamic glint that follows the stylus over the grooves.
                 run {
-                    val tip = g.tip(shownLatest)
+                    val tip = g.tip(armProgress)
                     val activeRadius = (tip - g.center).getDistance()
                     if (activeRadius > 1f) {
                         val tipAngle = degrees(atan2(tip.y - g.center.y, tip.x - g.center.x))
                         val glint = Brush.sweepGradient(
                             0f to Color.Transparent,
-                            0.034f to Color.White.copy(alpha = if (raised > 0.5f) 0.44f else 0.22f),
+                            0.034f to Color.White.copy(alpha = 0.16f + 0.27f * seekLift),
                             0.073f to Color.Transparent,
                             1f to Color.Transparent,
                             center = g.center,
@@ -334,12 +377,12 @@ fun VinylStage(
                                 false,
                                 g.center - Offset(activeRadius, activeRadius),
                                 Size(activeRadius * 2f, activeRadius * 2f),
-                                style = Stroke((if (raised > 0.5f) 2.dp else 1.dp).toPx()),
+                                style = Stroke((1f + seekLift) * 1.dp.toPx()),
                             )
                         }
                     }
                 }
-                val swing = degrees(g.angle(shownLatest))
+                val swing = degrees(g.angle(armProgress))
                 val dim = 0.28f
                 val shift = u * (0.014f + 0.018f * raised)
                 val passAlpha = ((dim - raised * 0.06f).coerceIn(0.10f, 0.30f)) / 3
@@ -369,12 +412,20 @@ fun VinylStage(
     }
 }
 
-private const val RECORD_WIDTH_FRACTION = 0.78f
-private const val RECORD_HEIGHT_FRACTION = 0.49f
+private const val VINYL_SPIN_DEG_PER_SEC = 28f
+private const val RECORD_WIDTH_FRACTION = 0.703f
+private const val RECORD_HEIGHT_FRACTION = 0.446f
 // Keep the existing arm's proportions when enlarging the wax, independent of the layout's width cap.
 private const val RECORD_ARM_UNIT_FRACTION = 0.703f
 private const val LANDSCAPE_RECORD_WIDTH_FRACTION = 0.44f
 private const val LANDSCAPE_RECORD_HEIGHT_FRACTION = 0.46f
+// Arm position for the rest pose: just outside the outer groove, on the same 0..1 groove span as playback.
+private const val TONEARM_REST_EDGE = -0.08f
+
+// Latest rotation phase per track, so a track that leaves composition resumes where it stopped.
+private val recordPhases = object : LinkedHashMap<String, Float>(8, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Float>?): Boolean = size > 8
+}
 
 /**
  * Disc/arm layout for one stage size: the disc sits left, the arm pivot top-right, and [reach] is the arm length in the
@@ -453,10 +504,10 @@ private fun buildGrooveOverlayCache(center: Offset, radius: Float, finePeriodPx:
         0.00f to Color.Transparent,
         0.10f to Color.Black.copy(alpha = 0.24f),
         0.22f to Color.Transparent,
-        0.34f to Color.White.copy(alpha = 0.27f),
+        0.34f to Color.White.copy(alpha = 0.20f),
         0.44f to Color.Transparent,
         0.64f to Color.Black.copy(alpha = 0.18f),
-        0.82f to Color.White.copy(alpha = 0.24f),
+        0.82f to Color.White.copy(alpha = 0.16f),
         0.92f to Color.Transparent,
         1.00f to Color.Transparent,
         center = center,
@@ -509,7 +560,7 @@ private fun DrawScope.drawGrooveOverlay(
     val sheenStroke = Stroke(sheenStrokePx)
     for (i in 0..5) {
         val gap = 0.585f + i * 0.064f
-        drawCircle(Color.Black.copy(alpha = 0.42f * grooveAlpha), r * gap, c, style = gapStroke)
+        drawCircle(Color.Black.copy(alpha = 0.30f * grooveAlpha), r * gap, c, style = gapStroke)
         drawCircle(cache.sheen, r * (gap + 0.004f), c, alpha = grooveAlpha, style = sheenStroke)
     }
     drawCircle(Color.Black.copy(alpha = 0.42f * grooveAlpha), r * 0.534f, c, style = Stroke(r * 0.042f))

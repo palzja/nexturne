@@ -8,7 +8,12 @@ import com.nocturne.music.ui.settings.DialogAction
 /** How the full player shows a playing song: the plain player, the vinyl record or the poster card. */
 enum class NowPlayingLayout { DEFAULT, VINYL, POSTER }
 
-/** The Now Playing layout setting. The key is permanent. */
+/**
+ * The Now Playing layout setting. The key is permanent.
+ *
+ * Every layout but [NowPlayingLayout.DEFAULT] is a staged skin: the same control block (credits, pill rail, footer)
+ * under a different stage, so the buttons sit in the same place whichever stage is picked.
+ */
 object NowPlayingPrefs {
     val Layout = Pref.enum("look_now_playing_layout", NowPlayingLayout.DEFAULT)
 }
@@ -24,7 +29,7 @@ fun NowPlayingLayoutDialog(
     onDismiss: () -> Unit,
     title: String? = null,
     labels: (NowPlayingLayout) -> String = { it.name },
-    // only the layouts the player can really show: Poster joins when its screen is ported
+    // every layout the player can show; Poster joined once its stage used the shared control block
     options: List<NowPlayingLayout> = NowPlayingLayout.entries,
 ) {
     AuAlert(

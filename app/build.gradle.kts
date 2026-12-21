@@ -230,8 +230,8 @@ android {
         // the old Auralys ended at 463; the rewrite starts above it (it has had its own id since the first rename; com.nocturne.music since the rename to Nocturne)
         // Continues the Nocturne version line so a release build can update over Nocturne 1.14.0 (48):
         // this fork starts its own lineage but must stay above the version it replaces.
-        versionCode = 64
-        versionName = "1.30.0"
+        versionCode = 65
+        versionName = "1.31.0"
 
         // One ABI only: every device this app targets is 64-bit (Play has required a 64-bit build since 2019), and the
         // bundled ONNX Runtime is the single biggest thing in the APK, measured on Build 20: libonnxruntime.so was
