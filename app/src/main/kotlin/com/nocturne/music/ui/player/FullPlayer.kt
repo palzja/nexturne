@@ -460,7 +460,14 @@ private fun LyricsLayer(player: PlayerConnection, slot: @Composable (PlayerConne
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             },
     ) {
-        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).padding(horizontal = 24.dp).padding(bottom = 12.dp)) {
+        // the status bar and 8 dp above the first line: without it the top line sat under the clock and was cut
+        Box(
+            Modifier.fillMaxSize()
+                .statusBarsPadding()
+                .padding(top = 8.dp)
+                .padding(horizontal = 28.dp)
+                .padding(bottom = 12.dp),
+        ) {
             slot(player, Modifier.fillMaxSize())
         }
     }
@@ -1583,7 +1590,7 @@ private fun LandscapePlayer(
     ) {        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
             AnimatedContent(showLyrics && lyricsSlot != null, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "landLyrics") { lyrics ->
                 if (lyrics && lyricsSlot != null) {
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).padding(horizontal = 24.dp).padding(bottom = 12.dp)) { lyricsSlot(player, Modifier.fillMaxSize()) }
+                    Box(Modifier.fillMaxSize().padding(horizontal = 28.dp).padding(bottom = 12.dp)) { lyricsSlot(player, Modifier.fillMaxSize()) }
                 } else {
                     val issue = rememberIssue(player)
                     if (issue != null) {
