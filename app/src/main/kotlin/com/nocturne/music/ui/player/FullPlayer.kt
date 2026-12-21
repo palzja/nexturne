@@ -499,8 +499,9 @@ fun PlayerBackgroundLayer(player: PlayerConnection, sheet: PlayerSheetState) {
         // blurred-cover veil belong to the Default layout.
         val staged = context.graph.prefs.now(NowPlayingPrefs.Layout) != com.nocturne.music.feature.appearance.NowPlayingLayout.DEFAULT
         if (staged) {
-            val tint = com.nocturne.music.ui.theme.CoverColor.current
             val base = Color(0xFF141417)
+            // CoverColor is null until the app root has a stable cover colour to give; the stage keeps its base then
+            val tint = com.nocturne.music.ui.theme.CoverColor.current ?: base
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(base, tint, 0.30f), base)),
