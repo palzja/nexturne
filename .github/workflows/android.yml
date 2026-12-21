@@ -10,6 +10,16 @@ name: Android Build
 # secrets the Gradle script falls back to the debug key and the APK simply will
 # not overwrite an older beta.
 #
+# How long this takes is set by the runner, not by this file: a public
+# repository gets 4 cores (5-7 minutes, "Using 4 worker leases" in the log) and
+# a private one gets 2 (13-17 minutes, "Using 2 worker leases"). The number is
+# printed by Gradle at the start of the build, so the log says which runner a
+# run got.
+#
+# `assemblePreview` skips Android Lint on purpose: `lint { checkReleaseBuilds =
+# false }` in app/build.gradle.kts, because lintVital writes no byte of the APK
+# and cost up to 16 minutes a run when its analysis cache was cold.
+#
 # Required repository secrets:
 #   NOCTURNE_KEYSTORE_B64       base64 of the PKCS12 keystore (D:\Downloads\nocturne-signing)
 #   NOCTURNE_KEYSTORE_PASSWORD  store/key password
