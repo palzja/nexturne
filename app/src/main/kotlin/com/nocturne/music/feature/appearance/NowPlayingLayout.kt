@@ -5,8 +5,8 @@ import com.nocturne.music.core.settings.Pref
 import com.nocturne.music.ui.settings.AuAlert
 import com.nocturne.music.ui.settings.DialogAction
 
-/** How the full player shows a playing song: the plain player, the vinyl record or the poster card. */
-enum class NowPlayingLayout { DEFAULT, VINYL, POSTER }
+/** How the full player shows a playing song: the plain player, the vinyl record, the poster card or the tape deck. */
+enum class NowPlayingLayout { DEFAULT, VINYL, POSTER, TAPE }
 
 /**
  * The Now Playing layout setting. The key is permanent.

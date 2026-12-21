@@ -180,6 +180,7 @@ private fun PlayerMenu(
         NowPlayingLayout.DEFAULT to stringResource(R.string.look_icon_default),
         NowPlayingLayout.VINYL to stringResource(R.string.look_icon_piringan),
         NowPlayingLayout.POSTER to stringResource(R.string.poster_title),
+        NowPlayingLayout.TAPE to stringResource(R.string.look_icon_tape),
     )
     if (layoutOpen) NowPlayingLayoutDialog(
         current = layout,

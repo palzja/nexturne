@@ -16,7 +16,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Geometry contract for [VinylStage]'s enlarged portrait close-up and whole-disc landscape pane.
+ * Geometry contract for [VinylStage]'s enlarged portrait close-up and stage-cropped landscape disc.
  *
  * The unit-test JVM has no Compose runtime, so this mirrors the pure `RecordGeometry` math with constants read from
  * the production source. Visual placement, actual touch handling and rendering still need a device check.
@@ -96,10 +96,10 @@ class VinylGeometryContractTest {
         val pivotX: Float
         val pivotY: Float
         if (landscape) {
-            centerX = width * 0.46f
+            centerX = width * 0.30f
             centerY = height * 0.50f
-            pivotX = min(centerX + radius * 1.11f, width - unit * 0.09f)
-            pivotY = max(centerY - radius * 0.62f, unit * 0.13f)
+            pivotX = min(centerX + radius * 1.05f, width - unit * 0.09f)
+            pivotY = max(centerY - radius * 0.60f, unit * 0.13f)
         } else {
             pivotX = width * 0.895f
             pivotY = min(max(width * 0.125f, unit * 0.088f), radius * 1.6f)
@@ -114,45 +114,44 @@ class VinylGeometryContractTest {
 
     @Test
     fun portraitDiscIsEnlargedWithItsLeftSideClippedLikeTheReference() {
-        // 360x400 was previously capped by height: min(253.1, 178.4) = 178.4. The new floor is min(280.8, 196).
+        // 360x400: min(360 * 0.703, 400 * 0.446) = min(253.08, 178.4) = 178.4.
         val short = geometry(360f, 400f)
-        assertEquals(196f, short.radius, 0.01f)
+        assertEquals(360f * 0.446f, short.radius, 0.01f)
+        assertEquals(178.4f, short.radius, 0.01f)
         assertTrue("left side stays oversized and clipped", short.centerX - short.radius < -100f)
-        assertTrue("disc nearly fills the stage height", short.centerY + short.radius >= 392f)
-        assertTrue("disc is physically larger than before", short.radius > 178.4f)
+        assertEquals("disc centre sits one radius above the stage bottom", short.radius, short.centerY, 0.01f)
+        assertTrue("disc is height-limited on a short pane", short.radius < 360f * 0.703f)
 
-        // 360x480: old radius was 214.08 (height-limited); new radius is 235.2 (height-limited at 0.49).
+        // 360x480: height-limited at 0.446.
         val medium = geometry(360f, 480f)
-        assertEquals(235.2f, medium.radius, 0.01f)
+        assertEquals(480f * 0.446f, medium.radius, 0.01f)
+        assertEquals(214.08f, medium.radius, 0.01f)
         assertTrue(medium.centerX - medium.radius < -150f)
-        assertEquals(medium.height * 0.49f, medium.radius, 0.01f)
 
-        // 360x550: old radius was 253.08 (width-limited); new radius is 269.5 (height-limited at 0.49).
+        // 360x550: still height-limited at 0.446.
         val tall = geometry(360f, 550f)
-        assertEquals(269.5f, tall.radius, 0.01f)
-        assertTrue(tall.radius > min(360f * 0.703f, 550f * 0.446f))
-        assertEquals(tall.height * 0.49f, tall.radius, 0.01f)
+        assertEquals(min(360f * 0.703f, 550f * 0.446f), tall.radius, 0.01f)
+        assertEquals(550f * 0.446f, tall.radius, 0.01f)
 
-        // 360x800: old radius was 253.08; new radius reaches the 0.78 width ceiling.
+        // 360x800: reaches the 0.703 width ceiling.
         val full = geometry(360f, 800f)
-        assertEquals(280.8f, full.radius, 0.01f)
-        assertTrue(full.centerX - full.radius < -200f)
+        assertEquals(360f * 0.703f, full.radius, 0.01f)
+        assertEquals(253.08f, full.radius, 0.01f)
+        assertTrue(full.centerX - full.radius < -180f)
     }
 
     @Test
-    fun landscapeFitsTheWholeDiscInItsPaneAndKeepsThePivotVisible() {
+    fun landscapeCropsTheDiscByTheStageEdgeAndKeepsThePivotVisible() {
         for ((width, height) in listOf(800f to 360f, 915f to 411f, 400f to 300f, 360f to 800f)) {
             val g = geometry(width, height, landscape = true)
-            val expected = min(width * 0.44f, height * 0.46f)
+            val expected = min(width * 0.62f, height * 0.56f)
             assertEquals(expected, g.radius, 0.01f)
-            assertTrue("disc left inside pane", g.centerX - g.radius >= -0.01f)
-            assertTrue("disc right inside pane", g.centerX + g.radius <= width + 0.01f)
-            assertTrue("disc top inside pane", g.centerY - g.radius >= -0.01f)
-            assertTrue("disc bottom inside pane", g.centerY + g.radius <= height + 0.01f)
-            assertEquals(width * 0.46f, g.centerX, 0.01f)
+            assertEquals(width * 0.30f, g.centerX, 0.01f)
             assertEquals(height * 0.50f, g.centerY, 0.01f)
+            val cropped = g.centerX - g.radius < 0f || g.centerX + g.radius > width ||
+                g.centerY - g.radius < 0f || g.centerY + g.radius > height
+            assertTrue("stage clips the larger disc instead of shrinking it", cropped)
             assertTrue("pivot inside pane", g.pivotX in 0f..width && g.pivotY in 0f..height)
-            assertTrue("landscape disc stays large relative to height", g.radius >= height * 0.40f || width < height)
         }
     }
 
@@ -203,8 +202,9 @@ class VinylGeometryContractTest {
     fun stageWiresOrientationIntoDrawingHittestAndDensityIndependentCache() {
         val text = source()
         assertTrue(text.contains("landscape: Boolean = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE"))
-        assertTrue(Regex("""RecordGeometry\([^)]*landscape\)""").findAll(text).count() >= 5)
-        assertTrue("shadow cache must follow orientation", text.contains("val g = RecordGeometry(size, landscape)"))
+        assertTrue(Regex("""RecordGeometry\([^)]*\)""").findAll(text).count() >= 5)
+        assertTrue("orientation comes from the measured stage", text.contains("val landscape = size.width > size.height"))
+        assertTrue("stage clips its content", text.contains("Box(modifier.clipToBounds())"))
         assertTrue("gesture hit-test must use the visible disc", text.contains("if (!g.containsVisibleRecord(down.position)) return@awaitEachGesture"))
         assertTrue(text.contains(".pointerInput(durationMs, onSeek, landscape)"))
         assertTrue("semantic seek progress stays available", text.contains("progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f)"))

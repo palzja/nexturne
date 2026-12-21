@@ -215,7 +215,9 @@ fun FullPlayer(
     val queue = rememberQueueSheet()
     val lyricsSlot = PlayerSlots.lyrics
     // the cover keeps its look while the lyrics are open (it only flies away and back), so it is never built again
-    val fullBleed = fullCoverPref && !hideThumb && !landscape
+    // a staged skin is always full-bleed, in both orientations: no card, no mat and no header over the stage art
+    val stagedSkin = nowPlayingLayout != NowPlayingLayout.DEFAULT
+    val fullBleed = (if (stagedSkin) true else fullCoverPref && !landscape) && !hideThumb
     val lyricsFull = showLyrics && LyricsBridge.fullscreen
     val ink = playerInk()
 
@@ -225,8 +227,9 @@ fun FullPlayer(
     // the player stays composed after closing (hidden): each opening still starts like a fresh one, with the cover
     // shown and the queue and menu closed
     val sheetView = LocalPlayerSheet.current
+    // Any staged skin may turn the phone: the poster could not, because only Vinyl used to pass this gate.
     val vinylOrientation = rememberVinylOrientation(
-        enabled = nowPlayingLayout == NowPlayingLayout.VINYL && !hideThumb && sheetView?.hidden?.value != true,
+        enabled = stagedSkin && !hideThumb && sheetView?.hidden?.value != true,
     )
     LaunchedEffect(sheetView) {
         val hidden = sheetView?.hidden ?: return@LaunchedEffect
@@ -268,7 +271,7 @@ fun FullPlayer(
                 open, { vinylOrientation.cleanup(); onCollapse() }, onMore, { morph.toggle() }, vinylOrientation.toggle,
             )
         } else {
-            val vinylStretch = if (nowPlayingLayout == NowPlayingLayout.VINYL && fullBleed) 112.dp else 0.dp
+            val vinylStretch = if ((nowPlayingLayout == NowPlayingLayout.VINYL || nowPlayingLayout == NowPlayingLayout.TAPE) && fullBleed) 112.dp else 0.dp
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))) {
                 Box(
                     Modifier.weight(1f).fillMaxWidth().then(
@@ -298,7 +301,8 @@ fun FullPlayer(
             // the cover flying between its place and the title row's small cover
             LyricsFlight(morph, sheet)
             // the status scrim and the header of the full-bleed cover stay above the flying picture
-            if (fullBleed) FullBleedTop(player, item, ink, morph)
+            // a staged skin shows its own credits, so the header is not drawn over the stage art
+            if (fullBleed) FullBleedTop(player, item, ink, morph, showHeader = !stagedSkin)
         }
         // the action bar; the queue sheet itself is drawn by the host above the player (QueueLayer)
         AnimatedVisibility(
@@ -376,7 +380,7 @@ private fun rememberCoverSheet(morph: LyricsMorph): PlayerSheetView? {
  * fade with the rest of the cover's parts, both ways. At the top of the player, like the cover area.
  */
 @Composable
-private fun FullBleedTop(player: PlayerConnection, item: MediaItem?, ink: PlayerInk, morph: LyricsMorph) {
+private fun FullBleedTop(player: PlayerConnection, item: MediaItem?, ink: PlayerInk, morph: LyricsMorph, showHeader: Boolean = true) {
     if (rememberIssue(player) != null) return
     val inner = rememberCoverSheet(morph)
     val gone = remember(morph) { derivedStateOf { morph.open && morph.progress.value >= 1f } }
@@ -393,9 +397,11 @@ private fun FullBleedTop(player: PlayerConnection, item: MediaItem?, ink: Player
         ) {
             val aspect = morph.coverAspect
             if (aspect > 0f) StatusScrim(item?.mediaMetadata?.artworkUri?.toString(), aspect)
-            Column(Modifier.fillMaxWidth()) {
-                Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-                Header(player, ink.ink, overCover = true)
+            if (showHeader) {
+                Column(Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+                    Header(player, ink.ink, overCover = true)
+                }
             }
         }
     }
@@ -488,6 +494,20 @@ fun PlayerBackgroundLayer(player: PlayerConnection, sheet: PlayerSheetState) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val bg = context.graph.prefs.state(LookPrefs.PlayerBg)
     Box(Modifier.fillMaxSize().background(c.background)) {
+        // A staged skin paints its own dark backdrop from the artwork's colour, the way the reference does: a single
+        // vertical gradient from 30 % of the cover colour into near-black. The user's "Latar pemutar" choice and the
+        // blurred-cover veil belong to the Default layout.
+        val staged = context.graph.prefs.now(NowPlayingPrefs.Layout) != com.nocturne.music.feature.appearance.NowPlayingLayout.DEFAULT
+        if (staged) {
+            val tint = com.nocturne.music.ui.theme.CoverColor.current
+            val base = Color(0xFF141417)
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(base, tint, 0.30f), base)),
+                ),
+            )
+            return@Box
+        }
         if (slot != null) {
             slot(item, Modifier.fillMaxSize())
             return@Box
@@ -869,6 +889,16 @@ private fun CoverImage(player: PlayerConnection, item: MediaItem?, hideThumb: Bo
                     durationMs = player.durationMs.toLong(),
                     onSeek = { player.seekTo(it) },
                 )
+            } else if (current && layout == com.nocturne.music.feature.appearance.NowPlayingLayout.TAPE) {
+                // the tape deck layout: two reels and the artwork in the window between them
+                TapeDeckStage(
+                    item = item,
+                    playing = player.isPlaying && hidden?.value != true,
+                    modifier = Modifier.fillMaxSize(),
+                    positionMs = { position?.value ?: 0L },
+                    durationMs = player.durationMs.toLong(),
+                    onSeek = { player.seekTo(it) },
+                )
             } else {
                 val artwork = PlayerSlots.artwork
                 if (current && artwork != null) {
@@ -923,14 +953,17 @@ private fun ColumnScope.Controls(
                     showActions = false, horizontalPadding = 0.dp)
             },
             lyricLine = {
-                VinylLyricPreview(player, toggleLyrics, compact = landscape || config.screenHeightDp < 620)
+                // one line: the staged control block gives the lyric slot a fixed 32 dp
+                VinylLyricPreview(player, toggleLyrics, compact = landscape || config.screenHeightDp < 620, singleLine = true)
             },
             footer = {
                 if (volume) VolumeRow(player, ink, ios = sliderStyle == SliderStyle.IOS)
-                Box(Modifier.fillMaxWidth().height(28.dp)) {
-                    QualityLabel(player, 0L, Au.type.chip, ink.sub, ink.rest, Modifier.matchParentSize())
+                Spacer(Modifier.height(4.dp))
+                // the output caption sits in its own 20 dp band under the volume row, so it cannot ride over the slider
+                Box(Modifier.fillMaxWidth().height(20.dp)) {
+                    QualityLabel(player, 0L, Au.type.caption, ink.sub, ink.rest, Modifier.matchParentSize())
                 }
-                Spacer(Modifier.height(if (volume) 12.dp else 8.dp))
+                Spacer(Modifier.height(6.dp))
             },
         )
         // Seeking belongs to the record/tonearm, not the Default layout's horizontal seek and transport rows.

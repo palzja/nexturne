@@ -37,6 +37,7 @@ fun VinylLyricPreview(
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    singleLine: Boolean = false,
 ) {
     val graph = LocalContext.current.graph
     val enabled by graph.prefs.state(LyricsPrefs.SmallLine)
@@ -53,7 +54,7 @@ fun VinylLyricPreview(
     val lyrics = (state as? LyricsState.Ready)?.lyrics?.takeIf { it.songId == item.mediaId } ?: return
     key(item.mediaId) {
         VinylLyricContent(
-            player, lyrics, onOpen, modifier, compact,
+            player, lyrics, onOpen, modifier, compact, singleLine,
             paused = { sheet?.hidden?.value == true || LyricsBridge.covered || !life.isAtLeast(Lifecycle.State.STARTED) },
         )
     }
@@ -67,13 +68,14 @@ private fun VinylLyricContent(
     onOpen: () -> Unit,
     modifier: Modifier,
     compact: Boolean,
+    singleLine: Boolean,
     paused: () -> Boolean,
 ) {
     val ink = LocalContentColor.current
     val interaction = remember { MutableInteractionSource() }
     val clickable = modifier.fillMaxWidth().clickable(interaction, indication = null, role = Role.Button, onClick = onOpen)
     if (!lyrics.synced) {
-        val lines = remember(lyrics.doc) { lyrics.doc.lines.filter { !it.background && it.text.isNotBlank() }.take(3) }
+        val lines = remember(lyrics.doc, singleLine) { lyrics.doc.lines.filter { !it.background && it.text.isNotBlank() }.take(if (singleLine) 1 else 3) }
         if (lines.isEmpty()) return
         // Plain lyrics have no invented position or progression: just their first three actual lines.
         Column(clickable, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)) {
@@ -99,9 +101,16 @@ private fun VinylLyricContent(
                 }
             }
             Column(clickable, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)) {
-                window.previous?.let { VinylPreviewLine(it, dominant = false, active = false, ink = ink, compact = compact) }
-                window.current?.let { VinylPreviewLine(it, dominant = true, active = window.active, ink = ink, compact = compact) }
-                window.next?.let { VinylPreviewLine(it, dominant = false, active = false, ink = ink, compact = compact) }
+                if (singleLine) {
+                    // one line only: the staged skins give the lyric slot a fixed 32 dp, so the neighbours would clip
+                    (window.current ?: window.previous ?: window.next)?.let {
+                        VinylPreviewLine(it, dominant = true, active = window.active, ink = ink, compact = compact)
+                    }
+                } else {
+                    window.previous?.let { VinylPreviewLine(it, dominant = false, active = false, ink = ink, compact = compact) }
+                    window.current?.let { VinylPreviewLine(it, dominant = true, active = window.active, ink = ink, compact = compact) }
+                    window.next?.let { VinylPreviewLine(it, dominant = false, active = false, ink = ink, compact = compact) }
+                }
             }
         }
     }
