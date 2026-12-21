@@ -77,7 +77,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Assemble
-        run: ./gradlew --no-daemon --build-cache :app:assemblePreview
+        run: ./gradlew --build-cache :app:assemblePreview
 
       - name: Collect APKs
         run: |
