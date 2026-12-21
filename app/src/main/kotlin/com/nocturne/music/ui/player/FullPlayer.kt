@@ -1575,9 +1575,12 @@ private fun LandscapePlayer(
             .fillMaxSize()
             // a camera cutout at either side is kept clear too, not only a sideways navigation bar
             .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal))
-            .padding(top = vertical, bottom = vertical + 24.dp + 65.dp),
-    ) {
-        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+            // a staged skin takes the whole pane; the default layout keeps room for the dock and the system bars
+            .padding(
+                top = if (layout != NowPlayingLayout.DEFAULT) 0.dp else vertical,
+                bottom = if (layout != NowPlayingLayout.DEFAULT) 0.dp else vertical + 24.dp + 65.dp,
+            ),
+    ) {        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
             AnimatedContent(showLyrics && lyricsSlot != null, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "landLyrics") { lyrics ->
                 if (lyrics && lyricsSlot != null) {
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).padding(horizontal = 24.dp).padding(bottom = 12.dp)) { lyricsSlot(player, Modifier.fillMaxSize()) }
@@ -1585,8 +1588,11 @@ private fun LandscapePlayer(
                     val issue = rememberIssue(player)
                     if (issue != null) {
                         PlaybackErrorView(player, issue, ink, Modifier.fillMaxSize().padding(32.dp))
+                    } else if (layout != NowPlayingLayout.DEFAULT) {
+                        // a staged skin fills the left pane edge to edge: no mat, no frame, no square behind the art
+                        CoverPager(player, sheet, item, hideThumb, fullBleed = true, side = null)
                     } else {
-                        val frame = if (layout == NowPlayingLayout.VINYL) 0.dp else 40.dp
+                        val frame = 40.dp
                         val side = (minOf(maxWidth, maxHeight) - frame).coerceAtLeast(0.dp)
                         Box(Modifier.size(side + 40.dp), contentAlignment = Alignment.Center) {
                             CoverPager(player, sheet, item, hideThumb, fullBleed = false, side = side)

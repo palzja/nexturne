@@ -367,7 +367,8 @@ internal class TapeGeometry(
     private val takeUpX = stage.width * (if (landscape) 0.44f else 0.81f)
     private val reelSpan = takeUpX - supplyX
 
-    // Sized by the width the deck has, so it fills the stage instead of floating small in the middle of it.
+    // A deck is a wide, short object: its height comes from the reels, not from the stage, and it is centred in the
+    // stage so the leftover band is split above and below instead of pooling at one end.
     val radius: Float = minOf(
         reelSpan / 2.6f,
         supplyX - edgeInset,
@@ -375,9 +376,8 @@ internal class TapeGeometry(
         (stage.height - deckInset * 2f - deckPad) / 2.6f,
     ).coerceAtLeast(0f)
 
-    val deckHeight: Float = radius * 2.6f + deckPad
-    // Centred: the leftover band is split above and below the deck instead of pooling at one end.
-    val deckTop: Float = ((stage.height - deckHeight) * 0.5f).coerceAtLeast(deckInset)
+    private val deckHeight: Float = radius * 2.6f + deckPad
+    private val deckTop: Float = ((stage.height - deckHeight) * 0.5f).coerceAtLeast(deckInset)
     val plateTopLeft: Offset = Offset(deckInset, deckTop)
     val plateSize: Size = Size((stage.width - deckInset * 2f).coerceAtLeast(0f), deckHeight)
     val plateCenter: Offset get() = plateTopLeft + Offset(plateSize.width * 0.5f, plateSize.height * 0.5f)
