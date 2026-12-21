@@ -212,6 +212,9 @@ interface LocalFileDao {
     @Query("UPDATE local_file SET missingSince = :at WHERE songId IN (:ids)")
     suspend fun setMissing(ids: List<String>, at: Long?)
 
+    @Query("SELECT * FROM local_file WHERE missingSince IS NULL")
+    fun present(): Flow<List<LocalFileEntity>>
+
     @Query("SELECT COUNT(*) FROM local_file WHERE missingSince IS NULL")
     fun count(): Flow<Int>
 

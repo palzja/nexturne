@@ -16,11 +16,15 @@ $errors = New-Object System.Collections.Generic.List[string]
 
 function Get-ChangedKotlin {
     $changed = @()
-    # -c core.autocrlf=false: without it git prints "LF will be replaced by CRLF" on stderr, and PowerShell turns
-    # a native command's stderr into a terminating error while $ErrorActionPreference is Stop.
-    $diff = & git -c core.autocrlf=false diff --name-only HEAD -- '*.kt' 2>$null
+    # Git prints "LF will be replaced by CRLF" on stderr for a file that was written with LF, and PowerShell turns a
+    # native command's stderr into a terminating error while $ErrorActionPreference is Stop. Run the two calls with it
+    # relaxed and merge stderr in, so a warning can never abort the checks.
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $diff = & git diff --name-only HEAD -- '*.kt' 2>&1 | Where-Object { $_ -is [string] }
+    $untracked = & git ls-files --others --exclude-standard -- '*.kt' 2>&1 | Where-Object { $_ -is [string] }
+    $ErrorActionPreference = $prev
     if ($diff) { $changed += $diff }
-    $untracked = & git -c core.autocrlf=false ls-files --others --exclude-standard -- '*.kt' 2>$null
     if ($untracked) { $changed += $untracked }
     return @($changed | Where-Object { $_ -and (Test-Path $_) } | ForEach-Object { (Resolve-Path $_).Path })
 }
