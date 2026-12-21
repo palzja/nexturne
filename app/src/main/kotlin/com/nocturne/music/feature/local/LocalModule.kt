@@ -19,6 +19,9 @@ object LocalScreens {
 
     /** A phone artist; args: id. */
     const val ARTIST = "local_artist"
+
+    /** The folders of the phone music, and the songs of one folder; args: folder (absent = the folder list). */
+    const val FOLDERS = "local_folders"
 }
 
 /** Hooks of the phone-music area, used by [com.nocturne.music.feature.library.LibraryFeature]. */
@@ -47,6 +50,7 @@ object LocalModule {
             LocalScreens.ON_DEVICE to FeatureScreen { OnDeviceScreen(it) },
             LocalScreens.ALBUM to FeatureScreen { LocalAlbumScreen(it) },
             LocalScreens.ARTIST to FeatureScreen { LocalArtistScreen(it) },
+            LocalScreens.FOLDERS to FeatureScreen { FolderBrowseScreen(it) },
         )
 
     /** Image loader parts (covers of phone files). */

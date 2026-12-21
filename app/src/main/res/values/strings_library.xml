@@ -89,6 +89,8 @@
     <string name="library_downloaded_songs">Diunduh</string>
     <string name="library_cached_songs">Tersimpan di cache</string>
     <string name="library_on_device">Di ponsel</string>
+    <string name="library_folders">Folder</string>
+    <string name="library_folders_empty">Belum ada file musik yang terbaca</string>
     <string name="library_my_top">Top %1$d kamu</string>
     <string name="library_uploaded_songs">Diunggah</string>
     <string name="library_episodes_later">Episode untuk nanti</string>

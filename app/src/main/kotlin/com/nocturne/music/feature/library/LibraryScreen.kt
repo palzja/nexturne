@@ -356,6 +356,7 @@ private fun CollectionsBlock(scope: ScreenScope, query: String) {
             Triple(SpecIcons.Offline, stringResource(R.string.library_downloaded_songs), Route.Feature(PlaylistScreens.AUTO, mapOf("kind" to "downloaded"))),
             Triple(SpecIcons.Cached, stringResource(R.string.library_cached_songs), Route.Feature(PlaylistScreens.CACHED)),
             Triple(AuIcons.Storage, stringResource(R.string.library_on_device), Route.Feature(LocalScreens.ON_DEVICE)),
+            Triple(LibIcons.Folder, stringResource(R.string.library_folders), Route.Feature(LocalScreens.FOLDERS)),
             Triple(AuIcons.TrendingUp, stringResource(R.string.library_my_top, n.coerceIn(1, 100)), Route.Feature(PlaylistScreens.TOP)),
             Triple(AuIcons.Upload, stringResource(R.string.library_uploaded_songs), Route.Feature(PlaylistScreens.AUTO, mapOf("kind" to "uploaded"))),
         )

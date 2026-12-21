@@ -95,6 +95,8 @@
     <string name="library_downloaded_songs">Downloaded</string>
     <string name="library_cached_songs">Cached</string>
     <string name="library_on_device">On this phone</string>
+    <string name="library_folders">Folders</string>
+    <string name="library_folders_empty">No music file has been found yet</string>
     <string name="library_my_top">Your top %1$d</string>
     <string name="library_uploaded_songs">Uploaded</string>
     <string name="library_episodes_later">Episodes for later</string>
