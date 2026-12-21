@@ -9,6 +9,9 @@ import com.nocturne.music.R
  * ([DownloadEngine]) and for the menu row's subtitle when it offers "Coba lagi" ([com.nocturne.music.feature.menus.DownloadMenuRow]).
  */
 internal object DownloadFailureReason {
+    /** Build-cache probe: a constant no screen reads, here only so one Kotlin class changes between two CI runs. */
+    const val PROBE = "build-probe"
+
     fun of(error: String?): Int {
         val e = error?.lowercase().orEmpty()
         return when {
