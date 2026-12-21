@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dup_title">Duplicates</string>
+    <string name="dup_subtitle">Music files with the same duration and size. Not an audio fingerprint match.</string>
+    <string name="dup_empty">No duplicate files found.</string>
+    <plurals name="dup_group_header">
+        <item quantity="one">%1$d file · %2$s</item>
+        <item quantity="other">%1$d files · %2$s</item>
+    </plurals>
+    <string name="dup_delete">Delete file</string>
+    <string name="dup_deleted">File deleted</string>
+    <string name="dup_delete_failed">Could not delete file</string>
+    <string name="dup_needs_android11">Deleting files needs Android 11 or newer</string>
+    <string name="dup_rescan">Rescan</string>
+</resources>

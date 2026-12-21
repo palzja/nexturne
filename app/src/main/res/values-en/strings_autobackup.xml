@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Automatic backup into a folder the user grants (the rows sit in the "Backup and import" group). -->
+    <string name="autob_title">Automatic backup</string>
+    <string name="autob_on">Once a day, into the folder you pick</string>
+    <string name="autob_needs_folder">Choose a folder first</string>
+    <string name="autob_folder">Choose folder</string>
+    <string name="autob_folder_none">No folder yet</string>
+    <string name="autob_folder_change">Change folder</string>
+    <string name="autob_last">Last automatic backup</string>
+    <string name="autob_never">Never</string>
+    <string name="autob_now">Back up now</string>
+</resources>

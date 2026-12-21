@@ -56,5 +56,4 @@
     <string name="local_folder_add">Tambahkan folder</string>
     <string name="local_folder_none">Belum ada folder</string>
     <string name="local_folder_remove">Hapus</string>
-    <string name="webdav_title">WebDAV</string>
 </resources>

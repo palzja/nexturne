@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dup_title">Duplikat</string>
+    <string name="dup_subtitle">File musik dengan durasi dan ukuran sama. Bukan pencocokan sidik jari audio.</string>
+    <string name="dup_empty">Tidak ada file duplikat yang ditemukan.</string>
+    <plurals name="dup_group_header">
+        <item quantity="other">%1$d file · %2$s</item>
+    </plurals>
+    <string name="dup_delete">Hapus file</string>
+    <string name="dup_deleted">File dihapus</string>
+    <string name="dup_delete_failed">File tidak bisa dihapus</string>
+    <string name="dup_needs_android11">Menghapus file perlu Android 11 atau yang lebih baru</string>
+    <string name="dup_rescan">Pindai ulang</string>
+</resources>

@@ -113,6 +113,7 @@ object HubRules {
             "lyrics_romanization" to "lyrics",
             "spotify" to ACCOUNT,
             "about_licences" to "about",
+            "duplicates" to "data",
         )
 
     fun nameRes(id: String): Int? = names[id]

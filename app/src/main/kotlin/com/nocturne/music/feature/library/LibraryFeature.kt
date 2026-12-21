@@ -25,10 +25,12 @@ object LibraryFeature : Feature {
         Menus.install()
         runCatching { LocalModule.onAppStart(context, graph) }
         runCatching { DownloadsModule.onAppStart(context, graph) }
+        // one backup a day into the folder the user picked, when that switch is on
+        runCatching { com.nocturne.music.feature.backup.AutoBackup.start(context, graph) }
     }
 
     /** "Data": downloads, caches, backup and imports, and the history rows of the You feature. */
-    override fun settingsPages(): List<SettingsPage> = listOf(com.nocturne.music.ui.settings.DataPage.page()) + com.nocturne.music.feature.downloads.DownloadsModule.settingsPages() + listOf(com.nocturne.music.feature.webdav.WebDavSettingsPage)
+    override fun settingsPages(): List<SettingsPage> = listOf(com.nocturne.music.ui.settings.DataPage.page()) + com.nocturne.music.feature.downloads.DownloadsModule.settingsPages() + listOf(com.nocturne.music.feature.local.Duplicates.page())
     private val screenMap: Map<String, FeatureScreen> by lazy {
         mapOf(LibraryScreens.LIBRARY to FeatureScreen { LibraryScreen(it) }) + PlaylistScreens.all() + LocalModule.screens() +
             // the hand-written order of a collection list ("Atur urutan"), opened from that list's menu

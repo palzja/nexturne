@@ -38,6 +38,14 @@ import com.nocturne.music.ui.components.InkTextButton
 import com.nocturne.music.ui.components.Ts
 import com.nocturne.music.ui.icons.AuIcons
 import com.nocturne.music.ui.screens.common.PageTopBar
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import com.nocturne.music.feature.library.Selection
+import com.nocturne.music.feature.library.SelectionBar
+import com.nocturne.music.feature.menus.MenuRow
+import com.nocturne.music.feature.menus.MenuSheet
 import com.nocturne.music.ui.theme.Au
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -67,9 +75,23 @@ internal fun DownloadsScreen(scope: ScreenScope) {
     val live = remember(status) { status.active.associateBy { it.songId } }
     // a download row stores only the song id; the title and the artist come from the song table, read off the main thread
     val meta = rememberSongMeta(graph, rows.map { it.songId })
+    // Multi-selection of the rows (long-press starts it): a bulk remove or a bulk cancel of the queue.
+    val selection = remember { Selection() }
+    var bulkMenu by remember { mutableStateOf(false) }
+    val keys = rows.map { it.songId }
 
     Column(Modifier.fillMaxSize().background(Au.colors.background)) {
-        PageTopBar(stringResource(R.string.downloads_channel), scope.back)
+        if (selection.active) {
+            SelectionBar(
+                count = selection.keys.size,
+                allSelected = keys.isNotEmpty() && selection.keys.size == keys.size,
+                onClose = { selection.clear() },
+                onToggleAll = { selection.setAll(keys, selection.keys.size != keys.size) },
+                onMenu = { bulkMenu = true },
+            )
+        } else {
+            PageTopBar(stringResource(R.string.downloads_channel), scope.back)
+        }
         LazyColumn(
             contentPadding = PaddingValues(bottom = scope.bottomPadding.calculateBottomPadding() + 8.dp),
             modifier = Modifier.fillMaxSize(),
@@ -86,12 +108,42 @@ internal fun DownloadsScreen(scope: ScreenScope) {
                     row = row,
                     meta = meta[row.songId],
                     active = live[row.songId],
+                    selecting = selection.active,
+                    selected = row.songId in selection.keys,
+                    onClick = { if (selection.active) selection.toggle(row.songId) },
+                    onLongClick = { selection.longPress(row.songId, i, keys) },
                     onCancel = { Downloads.cancel(context, graph, listOf(row.songId)) },
                     onRetry = { Downloads.enqueue(context, graph, listOf(row.songId)) },
                     onSave = { Downloads.saveToDevice(context, graph, row.songId) },
                     onRemove = { Downloads.remove(context, graph, listOf(row.songId)) },
                 )
             }
+        }
+    }
+    if (bulkMenu) {
+        val chosen = rows.filter { it.songId in selection.keys }
+        val busy = chosen.any { it.state == Downloads.QUEUED || it.state == Downloads.RUNNING || live.containsKey(it.songId) }
+        MenuSheet(onDismiss = { bulkMenu = false }) {
+            MenuRow(
+                icon = AuIcons.Close,
+                title = stringResource(R.string.downloads_list_cancel_all),
+                enabled = busy,
+                onClick = {
+                    Downloads.cancel(context, graph, chosen.map { it.songId })
+                    bulkMenu = false
+                    selection.clear()
+                },
+            )
+            MenuRow(
+                icon = AuIcons.Trash,
+                title = stringResource(R.string.menus_remove_download),
+                destructive = true,
+                onClick = {
+                    Downloads.remove(context, graph, chosen.map { it.songId })
+                    bulkMenu = false
+                    selection.clear()
+                },
+            )
         }
     }
 }
@@ -162,11 +214,16 @@ private fun Summary(count: Int, doneBytes: Long, status: DownloadEngine.Status, 
  * One download row: the song, its sizes, its state and the actions that state allows. The state is the engine's while a
  * transfer runs (see the comment in [DownloadsScreen]); sizes are the engine's bytes so the progress line moves.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DownloadRow(
     row: DownloadEntity,
     meta: SongMeta?,
     active: DownloadEngine.Active?,
+    selecting: Boolean = false,
+    selected: Boolean = false,
+    onClick: () -> Unit = {},
+    onLongClick: () -> Unit = {},
     onCancel: () -> Unit,
     onRetry: () -> Unit,
     onSave: () -> Unit,
@@ -180,7 +237,13 @@ private fun DownloadRow(
     val total = active?.total?.takeIf { it > 0 } ?: row.totalBytes
     val title = active?.title?.takeIf { it.isNotBlank() } ?: meta?.title?.takeIf { it.isNotBlank() } ?: row.songId
     val artist = meta?.artist.orEmpty()
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .then(if (selected) Modifier.background(Au.colors.surfaceHigh) else Modifier)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+    ) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = Ts.rowTitle, color = Au.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -195,8 +258,14 @@ private fun DownloadRow(
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
-            // a waiting or running row can only be stopped; the finished and the failed ones carry their actions below
-            if (state == Downloads.QUEUED || state == Downloads.RUNNING) {
+            if (selecting) {
+                Checkbox(
+                    checked = selected,
+                    onCheckedChange = null,
+                    colors = CheckboxDefaults.colors(checkedColor = Au.colors.text, uncheckedColor = Au.colors.muted, checkmarkColor = Au.colors.background),
+                )
+            } else if (state == Downloads.QUEUED || state == Downloads.RUNNING) {
+                // a waiting or running row can only be stopped; the finished and the failed ones carry their actions below
                 BarAction(AuIcons.Close, stringResource(R.string.downloads_cancel), onClick = onCancel)
             }
         }
@@ -225,9 +294,11 @@ private fun DownloadRow(
             Downloads.DONE -> {
                 val whenText = row.doneAt?.let { " · " + doneDate(it) }.orEmpty()
                 Text(stringResource(R.string.downloads_list_done) + whenText, style = Ts.secondary, color = Au.colors.muted, modifier = Modifier.padding(top = 4.dp))
-                Row(Modifier.padding(top = 2.dp)) {
-                    InkTextButton(stringResource(R.string.menus_save_device), onSave)
-                    InkTextButton(stringResource(R.string.menus_remove_download), onRemove, Modifier.padding(start = 4.dp))
+                if (!selecting) {
+                    Row(Modifier.padding(top = 2.dp)) {
+                        InkTextButton(stringResource(R.string.menus_save_device), onSave)
+                        InkTextButton(stringResource(R.string.menus_remove_download), onRemove, Modifier.padding(start = 4.dp))
+                    }
                 }
             }
             // FAILED (and anything a future state ends up as): the row keeps the engine's technical message, the shared
@@ -239,7 +310,9 @@ private fun DownloadRow(
                     color = Au.colors.error,
                     modifier = Modifier.padding(top = 4.dp),
                 )
-                InkTextButton(stringResource(R.string.menus_download_retry), onRetry, Modifier.padding(top = 2.dp))
+                if (!selecting) {
+                    InkTextButton(stringResource(R.string.menus_download_retry), onRetry, Modifier.padding(top = 2.dp))
+                }
             }
         }
     }

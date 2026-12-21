@@ -57,5 +57,4 @@
     <string name="local_folder_add">Add a folder</string>
     <string name="local_folder_none">No folder yet</string>
     <string name="local_folder_remove">Remove</string>
-    <string name="webdav_title">WebDAV</string>
 </resources>

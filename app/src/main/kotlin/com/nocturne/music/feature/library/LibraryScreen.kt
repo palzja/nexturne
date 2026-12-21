@@ -85,6 +85,8 @@ import com.nocturne.music.feature.menus.MenuRow
 import com.nocturne.music.feature.menus.MenuSheet
 import com.nocturne.music.feature.menus.Menus
 import com.nocturne.music.feature.menus.Pins
+import com.nocturne.music.feature.menus.SelectionKind
+import com.nocturne.music.feature.menus.SelectionMenuSheet
 import com.nocturne.music.feature.menus.ShareLinks
 import com.nocturne.music.feature.playlists.CreatePlaylistDialog
 import com.nocturne.music.feature.playlists.PlaylistScreens
@@ -134,10 +136,17 @@ fun LibraryScreen(scope: ScreenScope) {
             else -> state.grid(tab).let { it.firstVisibleItemIndex to it.firstVisibleItemScrollOffset }
         }
     }
+    // Multi-selection of the Songs tab (long-press a row starts it); the bar is drawn over the tab bar below.
+    val selection = remember { Selection() }
+    var songMenu by remember { mutableStateOf(false) }
+    val songRows by state.songs.collectAsState()
+    // the songs tab's filter decides which bulk actions the selection menu may offer (uploads are deleted, songs are not)
+    val songFilter by graph.prefs.state(LibraryPrefs.SongFilterBy)
     val head = LibHead(tab) { t ->
         if (t != tab) {
             state.searching = false
             state.query.value = ""
+            selection.clear()
             tab = t
             LibraryMemory.tab = t
         }
@@ -149,7 +158,7 @@ fun LibraryScreen(scope: ScreenScope) {
                 when (tab) {
                     LibTab.ALL -> AllTab(scope, state, head)
                     LibTab.PLAYLISTS -> PlaylistsTab(scope, state, head)
-                    LibTab.SONGS -> SongsTab(scope, state, head)
+                    LibTab.SONGS -> SongsTab(scope, state, head, selection)
                     LibTab.ALBUMS -> AlbumsTab(scope, state, head)
                     LibTab.ARTISTS -> ArtistsTab(scope, state, head)
                     LibTab.PODCASTS -> PodcastsTab(scope, state, head)
@@ -167,6 +176,17 @@ fun LibraryScreen(scope: ScreenScope) {
                 },
                 frost = frost,
             )
+            if (tab == LibTab.SONGS && selection.active) {
+                val keys = songRows?.songs.orEmpty().map { it.id }
+                SelectionBar(
+                    count = selection.keys.size,
+                    allSelected = keys.isNotEmpty() && selection.keys.size == keys.size,
+                    onClose = { selection.clear() },
+                    onToggleAll = { selection.setAll(keys, selection.keys.size != keys.size) },
+                    onMenu = { songMenu = true },
+                    title = pluralStringResource(R.plurals.library_n_songs, selection.keys.size, selection.keys.size),
+                )
+            }
             if (tab == LibTab.ALL || tab == LibTab.PLAYLISTS) {
                 // "Playlist baru": always visible (spec 10.10)
                 FloatingStack(visible = true, bottomPadding = scope.bottomPadding.calculateBottomPadding()) {
@@ -174,6 +194,19 @@ fun LibraryScreen(scope: ScreenScope) {
                 }
             }
         }
+    }
+    if (songMenu) {
+        val chosen = songRows?.songs.orEmpty().filter { it.id in selection.keys }
+        SelectionMenuSheet(
+            scope = scope,
+            songs = chosen,
+            kind = if (songFilter == SongFilter.UPLOADED) SelectionKind.UPLOADS else SelectionKind.STORED,
+            onDismiss = { songMenu = false },
+            onDone = {
+                songMenu = false
+                selection.clear()
+            },
+        )
     }
     if (creating) {
         CreatePlaylistDialog(graph, onDismiss = { creating = false }) { id -> scope.open(Route.Feature(PlaylistScreens.LOCAL, mapOf("id" to id))) }
@@ -532,7 +565,7 @@ private fun PlaylistsTab(scope: ScreenScope, state: LibraryState, head: LibHead)
 // ---------------------------------------------------------------- Songs
 
 @Composable
-private fun SongsTab(scope: ScreenScope, state: LibraryState, head: LibHead) {
+private fun SongsTab(scope: ScreenScope, state: LibraryState, head: LibHead, selection: Selection) {
     val graph = scope.graph
     val context = LocalContext.current
     val ui = rememberCoroutineScope()
@@ -582,8 +615,12 @@ private fun SongsTab(scope: ScreenScope, state: LibraryState, head: LibHead) {
                     download = states[s.id] ?: DlState.NONE,
                     showDownload = filter != SongFilter.DOWNLOADED,
                     showLibrary = true,
-                    onClick = { PlayerOps.playOrToggle(context, ui, scope.player, tracks, i, allTitle) },
-                    onLongClick = { Menus.openSong(s, MenuContext(uploads = filter == SongFilter.UPLOADED)) },
+                    selecting = selection.active,
+                    selected = s.id in selection.keys,
+                    onClick = {
+                        if (selection.active) selection.toggle(s.id) else PlayerOps.playOrToggle(context, ui, scope.player, tracks, i, allTitle)
+                    },
+                    onLongClick = { selection.longPress(s.id, i, songs.map { it.id }) },
                     onMore = { Menus.openSong(s, MenuContext(uploads = filter == SongFilter.UPLOADED)) },
                 )
             }

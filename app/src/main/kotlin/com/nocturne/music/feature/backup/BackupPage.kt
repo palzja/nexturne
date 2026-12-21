@@ -111,6 +111,7 @@ internal val BackupEntries =
         group(R.string.settings_sec_backup) {
             row(R.string.backup_backup)
             row(R.string.backup_restore)
+            row(R.string.autob_title)
             row(R.string.migrate_row)
             row(R.string.backup_import_m3u)
             row(R.string.backup_import_csv)
@@ -164,6 +165,7 @@ internal fun BackupSections(scope: SettingsScope) {
             launch { csvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "application/csv", "text/plain")) }
         }
         com.nocturne.music.feature.imports.ImportLinkRows(null, screen.open)
+        AutoBackup.AutoBackupRows(scope)
     }
 
     restoreFrom?.let { uri ->

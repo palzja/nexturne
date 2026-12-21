@@ -18,12 +18,12 @@ internal object RestorableSettings {
             "profile_share_stats",
             // the launcher icon is a component switch, not only a setting
             "look_launcher_icon",
-            // credentials: a restore never writes them (Secrets.isSecret agrees)
-            "webdav_password",
             // a ListenBrainz token is a credential: a restore never writes it (Secrets.isSecret agrees)
             "scrobble_listenbrainz_token",
             // markers of this phone: update notices, scans, history clearing, generated lists
             "update_notified_code", "privacy_history_cleared_at", "you_cleared_up_to_day", "you_stats_playlists_built_at", "local_last_scan_at", "local_permission_asked",
+            // a SAF folder grant and the marker of the last run belong to this phone
+            "backup_auto_tree", "backup_auto_last_at",
         )
 
     /** The user's preferences that a restore writes. */
@@ -64,12 +64,12 @@ internal object RestorableSettings {
             "playback_quality_mobile", "playback_quality_wifi", "playback_queue_locked", "playback_remember_shuffle_repeat",
             "playback_resume_bluetooth", "playback_shuffle_list_first", "playback_similar_content", "playback_sleep_auto",
             "playback_sleep_default_min", "playback_sleep_fade", "playback_sleep_schedule", "playback_sleep_stop_at_end",
-            "playback_stop_on_task_clear", "player_keep_screen_on",
+            "playback_stop_on_task_clear", "player_keep_screen_on", "backup_auto_enabled",
             "playlists_add_dialog_desc", "playlists_add_dialog_sort", "playlists_add_position", "playlists_edit_locked", "playlists_entry_desc",
             "playlists_entry_sort", "playlists_swipe_to_remove", "poster_video_fps", "poster_video_height", "privacy_pause_listen_history",
             "privacy_pause_search_history", "scrobble_listenbrainz", "search_source", "sound_eq_enabled", "sound_loudness_level", "sound_normalization",
             "sound_pitch_semitones", "sound_skip_silence", "sound_style", "sound_tempo", "update_notify", "you_streak_on_home",
-            "webdav_url", "webdav_user", "you_streak_recoveries",
+            "you_streak_recoveries",
         )
 
     /** True when a restore may write [key]. */

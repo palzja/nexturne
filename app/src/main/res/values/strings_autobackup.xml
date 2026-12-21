@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Automatic backup into a folder the user grants (the rows sit in the "Cadangan dan impor" group). -->
+    <string name="autob_title">Cadangan otomatis</string>
+    <string name="autob_on">Sekali sehari ke folder yang dipilih</string>
+    <string name="autob_needs_folder">Pilih folder dulu</string>
+    <string name="autob_folder">Pilih folder</string>
+    <string name="autob_folder_none">Belum ada folder</string>
+    <string name="autob_folder_change">Ganti folder</string>
+    <string name="autob_last">Cadangan otomatis terakhir</string>
+    <string name="autob_never">Belum pernah</string>
+    <string name="autob_now">Cadangkan sekarang</string>
+</resources>
