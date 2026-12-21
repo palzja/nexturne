@@ -78,6 +78,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -320,7 +322,7 @@ fun FullPlayer(
             if (stagedSkin && !landscape && !lyricsFull) {
                 Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 6.dp, end = 10.dp)) {
                     com.nocturne.music.ui.components.GlassCircle(
-                        androidx.compose.material.icons.Icons.Rounded.ScreenRotation,
+                        Icons.Rounded.ScreenRotation,
                         stringResource(if (landscape) R.string.vinyl_portrait else R.string.vinyl_landscape),
                         iconSize = 22.dp,
                         enabled = vinylOrientation.toggle != null,
