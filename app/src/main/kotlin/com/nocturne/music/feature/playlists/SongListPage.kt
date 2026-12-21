@@ -9,7 +9,10 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.drawBehind
@@ -107,7 +110,9 @@ fun sortSongs(list: List<SongEntity>, sort: SongSort, desc: Boolean, byAlbumToo:
  * A page that lists songs (spec 8): the hero header and the sort row scroll with the list under the transparent 64 dp
  * bar (its scrim fades in from 180 dp over 110 dp); selection keeps the header and the bar ("N dipilih" / "N lagu",
  * select all, the selection sheet); search turns the bar title into the field and hides the header; drag-to-reorder
- * ([onMove], positions = row index), swipe-to-remove ([onSwipeRemove]), pull-to-refresh ([onRefresh]).
+ * ([onMove], positions = row index) from the grip, or from a long press anywhere on the row when [rowDrag] is set
+ * (the row itself then starts a drag instead of a selection), swipe-to-remove ([onSwipeRemove]), pull-to-refresh
+ * ([onRefresh]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -125,6 +130,8 @@ fun SongListPage(
     showRank: Boolean = false,
     isDisabled: (SongEntity) -> Boolean = { false },
     onMove: ((Int, Int) -> Unit)? = null,
+    /** When true a long press on a row starts the drag, and the row's long press no longer starts a selection. */
+    rowDrag: Boolean = false,
     onSwipeRemove: ((ListRow) -> Unit)? = null,
     onRefresh: (suspend () -> Unit)? = null,
     listState: LazyListState = rememberLazyListState(),
@@ -170,6 +177,38 @@ fun SongListPage(
         }
     }
     val reorderable = onMove != null && !searching && !selection.active
+    // the grip and a long press on the row drive the same drag
+    fun startDrag(key: String) {
+        dragKey = key
+        dragFrom = order.indexOfFirst { it.key == key }
+        dragOffset = 0f
+    }
+    fun endDrag() {
+        val to = order.indexOfFirst { it.key == dragKey }
+        val from = dragFrom
+        dragKey = null
+        dragOffset = 0f
+        if (from >= 0 && to >= 0 && from != to) onMove?.invoke(from, to)
+    }
+    fun cancelDrag() {
+        dragKey = null
+        dragOffset = 0f
+    }
+    fun stepDrag(change: PointerInputChange, amount: Offset) {
+        change.consume()
+        dragOffset += amount.y
+        val info = listState.layoutInfo.visibleItemsInfo
+        val me = info.firstOrNull { it.key == dragKey } ?: return
+        val center = me.offset + dragOffset + me.size / 2f
+        val target =
+            info.firstOrNull { o -> o.key != dragKey && order.any { it.key == o.key } && center > o.offset && center < o.offset + o.size }
+                ?: return
+        val a = order.indexOfFirst { it.key == dragKey }
+        val b = order.indexOfFirst { it.key == target.key }
+        if (a < 0 || b < 0) return
+        order.add(b, order.removeAt(a))
+        dragOffset -= (target.offset - me.offset)
+    }
     val list = if (order.size == shown.size) order else shown
     val tracks = remember(list.toList()) { list.map { it.song.toTrack() } }
     // an empty list shows no header and no sort row, only the empty state under the bar (spec 8.4)
@@ -200,7 +239,22 @@ fun SongListPage(
                 }
                 itemsIndexed(list, key = { _, r -> r.key }, contentType = { _, _ -> "row" }) { i, r ->
                     val dragging = dragKey == r.key
-                    val rowModifier = if (dragging) Modifier.zIndex(1f).graphicsLayer { translationY = dragOffset } else Modifier.animateItem()
+                    val rowModifier =
+                        (if (dragging) Modifier.zIndex(1f).graphicsLayer { translationY = dragOffset } else Modifier.animateItem())
+                            .then(
+                                if (rowDrag && reorderable) {
+                                    Modifier.pointerInput(r.key) {
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = { startDrag(r.key) },
+                                            onDragEnd = { endDrag() },
+                                            onDragCancel = { cancelDrag() },
+                                            onDrag = { change, amount -> stepDrag(change, amount) },
+                                        )
+                                    }
+                                } else {
+                                    Modifier
+                                },
+                            )
                     val songRow: @Composable (Modifier) -> Unit = { m ->
                         val s = r.song
                         val more = { if (onMoreRow != null) onMoreRow(r) else Menus.openSong(s, menuContext(r)) }
@@ -223,37 +277,11 @@ fun SongListPage(
                                         DragGrip(
                                             Modifier.pointerInput(r.key) {
                                                 detectDragGestures(
-                                                    onDragStart = {
-                                                        dragKey = r.key
-                                                        dragFrom = order.indexOfFirst { it.key == r.key }
-                                                        dragOffset = 0f
-                                                    },
-                                                    onDragEnd = {
-                                                        val to = order.indexOfFirst { it.key == dragKey }
-                                                        val from = dragFrom
-                                                        dragKey = null
-                                                        dragOffset = 0f
-                                                        if (from >= 0 && to >= 0 && from != to) onMove?.invoke(from, to)
-                                                    },
-                                                    onDragCancel = {
-                                                        dragKey = null
-                                                        dragOffset = 0f
-                                                    },
-                                                ) { change, amount ->
-                                                    change.consume()
-                                                    dragOffset += amount.y
-                                                    val info = listState.layoutInfo.visibleItemsInfo
-                                                    val me = info.firstOrNull { it.key == dragKey } ?: return@detectDragGestures
-                                                    val center = me.offset + dragOffset + me.size / 2f
-                                                    val target =
-                                                        info.firstOrNull { o -> o.key != dragKey && order.any { it.key == o.key } && center > o.offset && center < o.offset + o.size }
-                                                            ?: return@detectDragGestures
-                                                    val a = order.indexOfFirst { it.key == dragKey }
-                                                    val b = order.indexOfFirst { it.key == target.key }
-                                                    if (a < 0 || b < 0) return@detectDragGestures
-                                                    order.add(b, order.removeAt(a))
-                                                    dragOffset -= (target.offset - me.offset)
-                                                }
+                                                    onDragStart = { startDrag(r.key) },
+                                                    onDragEnd = { endDrag() },
+                                                    onDragCancel = { cancelDrag() },
+                                                    onDrag = { change, amount -> stepDrag(change, amount) },
+                                                )
                                             },
                                         )
                                     }
@@ -263,7 +291,7 @@ fun SongListPage(
                             onClick = {
                                 if (selection.active) selection.toggle(r.key) else play(list.indexOf(r).coerceAtLeast(0))
                             },
-                            onLongClick = { selection.longPress(r.key, i, list.map { it.key }) },
+                            onLongClick = if (rowDrag && reorderable) null else ({ selection.longPress(r.key, i, list.map { it.key }) }),
                             onMore = more,
                         )
                     }

@@ -27,6 +27,9 @@ name: Android Build
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   workflow_dispatch:
 
 permissions:
@@ -56,7 +59,7 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-37.0" "cmake;3.22.1" > /dev/null
+            "platforms;android-37.0" > /dev/null
 
       - name: Write local.properties
         run: |

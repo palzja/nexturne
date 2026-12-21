@@ -167,6 +167,22 @@ fun AutoPlaylistScreen(scope: ScreenScope) {
         header = { CollectionHeader(scope, title, songs, title, songs.firstOrNull()?.thumbnailUrl, onMore = { menu = true }) },
         barActions = SongSortRow(scope),
         onRefresh = if (syncKind != null && LibraryAccounts.active != null) ({ LibraryAccounts.active?.syncList(syncKind, force = true) }) else null,
+        // long press a row to move it where you want: the first move switches this list to the hand-written order,
+        // so the sort that was on screen cannot undo the drag
+        onMove =
+            if (kind == "liked" || kind == "downloaded") {
+                { from, to ->
+                    val ids = rows.orEmpty().map { it.key }
+                    val id = ids.getOrNull(from)
+                    if (id != null && to in 0..ids.lastIndex) {
+                        if (sort != SongSort.CUSTOM) prefs.put(LibraryPrefs.SongSortBy, SongSort.CUSTOM)
+                        graph.scope.launch { com.nocturne.music.feature.library.ManualOrder.move(prefs, kind, ids, id, to) }
+                    }
+                }
+            } else {
+                null
+            },
+        rowDrag = kind == "liked" || kind == "downloaded",
         fab = { state ->
             if (kind == "uploaded") {
                 val visible by com.nocturne.music.ui.components.rememberShowOnScrollUp(state)
