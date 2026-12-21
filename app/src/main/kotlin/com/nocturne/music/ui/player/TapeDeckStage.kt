@@ -363,24 +363,21 @@ internal class TapeGeometry(
     private val edgeInset = unit * 12f
     private val deckPad = unit * 24f
     private val windowRightInset = unit * 24f
-    private val supplyX = stage.width * (if (landscape) 0.26f else 0.32f)
-    private val takeUpX = stage.width * (if (landscape) 0.56f else 0.68f)
+    private val supplyX = stage.width * (if (landscape) 0.20f else 0.19f)
+    private val takeUpX = stage.width * (if (landscape) 0.44f else 0.81f)
     private val reelSpan = takeUpX - supplyX
 
+    // Sized by the width the deck has, so it fills the stage instead of floating small in the middle of it.
     val radius: Float = minOf(
-        if (landscape) minOf(stage.width * 0.22f, stage.height * 0.30f) else minOf(stage.width * 0.26f, stage.height * 0.26f),
+        reelSpan / 2.6f,
         supplyX - edgeInset,
         stage.width - takeUpX - edgeInset,
-        // the flanges never touch, so each reel stays a reel
-        reelSpan / 2.1f,
-        // the window keeps 1.1r: 1.15r + 1.1r + 1.15r between the centres, or 1.15r + 1.1r past the second reel
-        if (landscape) (stage.width - windowRightInset - takeUpX) / 2.25f else reelSpan / 3.4f,
-        // the body fits the stage height with 8 dp above and below, so a short stage shrinks r instead of clipping
         (stage.height - deckInset * 2f - deckPad) / 2.6f,
     ).coerceAtLeast(0f)
 
     val deckHeight: Float = radius * 2.6f + deckPad
-    val deckTop: Float = stage.height - deckInset - deckHeight
+    // Centred: the leftover band is split above and below the deck instead of pooling at one end.
+    val deckTop: Float = ((stage.height - deckHeight) * 0.5f).coerceAtLeast(deckInset)
     val plateTopLeft: Offset = Offset(deckInset, deckTop)
     val plateSize: Size = Size((stage.width - deckInset * 2f).coerceAtLeast(0f), deckHeight)
     val plateCenter: Offset get() = plateTopLeft + Offset(plateSize.width * 0.5f, plateSize.height * 0.5f)
@@ -390,8 +387,8 @@ internal class TapeGeometry(
     val supply: Offset = Offset(supplyX, reelY)
     val takeUp: Offset = Offset(takeUpX, reelY)
 
-    val windowLeft: Float = if (landscape) takeUpX + radius * 1.15f else supplyX + radius * 1.15f
-    val windowRight: Float = if (landscape) stage.width - windowRightInset else takeUpX - radius * 1.15f
+    val windowLeft: Float = if (landscape) takeUpX + radius * 1.05f else supplyX + radius * 1.05f
+    val windowRight: Float = if (landscape) stage.width - windowRightInset else takeUpX - radius * 1.05f
     val windowTop: Float = reelY - radius * 0.75f
     val windowBottom: Float = reelY + radius * 0.75f
     val windowWidth: Float = (windowRight - windowLeft).coerceAtLeast(0f)

@@ -286,7 +286,7 @@ fun FullPlayer(
                 open, { vinylOrientation.cleanup(); onCollapse() }, onMore, { morph.toggle() }, vinylOrientation.toggle,
             )
         } else {
-            val vinylStretch = if ((nowPlayingLayout == NowPlayingLayout.VINYL || nowPlayingLayout == NowPlayingLayout.TAPE) && fullBleed) 112.dp else 0.dp
+            val vinylStretch = if (nowPlayingLayout == NowPlayingLayout.VINYL && fullBleed) 112.dp else 0.dp
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))) {
                 Box(
                     Modifier.weight(1f).fillMaxWidth().then(
