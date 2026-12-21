@@ -301,6 +301,13 @@ android {
         }
     }
 
+    // `preview` inherits `release`, so `assemblePreview` also runs lintVital: an Android Lint pass whose report this
+    // workflow never reads, and which measured 6 s when its analysis came from cache and 970 s when it did not. It adds
+    // no byte to the APK. Off for every build; `:app:lint` still runs a full pass when one is wanted.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     androidResources {
         // the packed cut-out model is already dense; storing it uncompressed lets it be read without inflating
         noCompress += "aumn"
