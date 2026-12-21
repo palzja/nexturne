@@ -14,6 +14,7 @@ package com.nocturne.music.feature.local
  */
 
 import android.app.Activity
+import android.content.ContentUris
 import android.content.IntentSender
 import android.net.Uri
 import android.os.Build
@@ -85,7 +86,7 @@ internal object Duplicates {
         rows
             .filter { it.missingSince == null && it.durationSec > 0 && it.sizeBytes > 0 }
             .groupBy { "${it.durationSec}:${it.sizeBytes}" }
-            .filterValues { it.size() >= 2 }
+            .filterValues { it.size >= 2 }
             .map { (key, files) -> DupGroup(key, files) }
             .sortedByDescending { (it.files.size - 1) * it.sizeBytes }
 
@@ -133,7 +134,9 @@ internal object Duplicates {
             if (file.mediaId > 0) {
                 if (Build.VERSION.SDK_INT >= 30) {
                     runCatching {
-                        val sender = MediaStore.createDeleteRequest(context.contentResolver, listOf(file.mediaId))
+                        // the row's own uri is the MediaStore item; a delete request takes content uris, not the numeric id
+                        val target = Uri.parse(file.uri).takeIf { it.scheme == "content" } ?: ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, file.mediaId)
+                        val sender = MediaStore.createDeleteRequest(context.contentResolver, listOf(target))
                         pending = file
                         deleter.launch(IntentSenderRequest.Builder(sender.intentSender).build())
                     }.onFailure {
