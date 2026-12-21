@@ -169,10 +169,20 @@ internal fun formatTime(ms: Long): String {
     }
 }
 
-/** The ink set of the player: ink, text-2, the divider, the primary (= ink in Netral) and on-primary. */
+/**
+ * The ink set of the player: ink, text-2, the divider, the primary (= ink in Netral) and on-primary.
+ *
+ * [onDark] is for a staged skin, whose backdrop is built from the artwork and is always dark: there the theme inks
+ * would be dark text on a dark stage, which is why the controls used to disappear. White (with a soft divider) is what
+ * the reference player uses over its staged backdrop.
+ */
 @Composable
-internal fun playerInk(): PlayerInk {
+internal fun playerInk(onDark: Boolean = false): PlayerInk {
     val c = Au.colors
+    if (onDark) {
+        val ink = Color.White
+        return PlayerInk(ink, ink.copy(alpha = 0.72f), ink.copy(alpha = 0.16f), ink.copy(alpha = 0.94f), Color(0xFF141417))
+    }
     return PlayerInk(c.text, c.muted, c.line, c.accent, c.onAccent)
 }
 
@@ -219,7 +229,7 @@ fun FullPlayer(
     val stagedSkin = nowPlayingLayout != NowPlayingLayout.DEFAULT
     val fullBleed = (if (stagedSkin) true else fullCoverPref && !landscape) && !hideThumb
     val lyricsFull = showLyrics && LyricsBridge.fullscreen
-    val ink = playerInk()
+    val ink = playerInk(onDark = stagedSkin)
 
     sheet.flightAllowed = !landscape && !hideThumb && !showLyrics
     LyricsMorphEffects(morph, sheet, fullBleed)
