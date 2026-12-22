@@ -1604,56 +1604,71 @@ private fun LandscapePlayer(
     val nav = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val vertical = maxOf(status, nav)
     val layout by graph.prefs.state(NowPlayingPrefs.Layout)
+    val staged = layout != NowPlayingLayout.DEFAULT
     // with the lyrics open the controls keep 0.8 of the lyrics' width (was 0.65: the song's title in the compact header
     // was cut to a few letters on a phone held sideways)
     val controlsWeight by animateFloatAsState(if (showLyrics) 0.8f else 1f, label = "weight")
     // a phone held sideways (under 480 dp tall) has no room for the volume row: it was squeezed into a bare bar without
     // its buttons; the phone's own volume keys do that job. Tablets keep it.
     val volume = LocalConfiguration.current.screenHeightDp >= 480
-    // ReChord's landscape numbers (LandscapePlayer.kt:106-159): 24 dp of handle strip above the right column, and a
-    // footer that tightens on a phone-height window.
+    // LandscapePlayer.kt:405-478 - a phone-height window tightens the sleeve's margins, the footer and the gaps.
     val compactScreen = LocalConfiguration.current.screenHeightDp < 440
     val footerBottom = if (compactScreen) 8.dp else 20.dp
-    val staged = layout != NowPlayingLayout.DEFAULT
+    val sleeveTop = maxOf(status, if (compactScreen) 10.dp else 16.dp)
+    val sleeveStart = if (compactScreen) 10.dp else 18.dp
+    val sleeveEnd = if (compactScreen) 8.dp else 14.dp
+    val sleeveBottom = nav + if (compactScreen) 6.dp else 14.dp
+
+    // The sleeve, or the lyrics in its place: the left column is the same whichever of the two it shows.
+    val stage: @Composable (Modifier) -> Unit = { fill ->
+        AnimatedContent(showLyrics && lyricsSlot != null, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "landLyrics") { lyrics ->
+            if (lyrics && lyricsSlot != null) {
+                Box(fill) { lyricsSlot(player, Modifier.fillMaxSize()) }
+            } else {
+                val issue = rememberIssue(player)
+                if (issue != null) {
+                    PlaybackErrorView(player, issue, ink, Modifier.fillMaxSize().padding(32.dp))
+                } else {
+                    CoverPager(player, sheet, item, hideThumb, fullBleed = staged, side = null)
+                }
+            }
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
         Row(
             Modifier
                 .fillMaxSize()
                 // a camera cutout at either side is kept clear too, not only a sideways navigation bar
-                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal))
-                // a staged skin takes the whole pane; the default layout keeps room for the dock and the system bars
-                .padding(
-                    top = if (staged) 0.dp else vertical,
-                    bottom = if (staged) 0.dp else vertical + 24.dp + 65.dp,
-                ),
+                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)),
         ) {
-            // The stage runs edge to edge, and its inner edge dissolves into the pane beside it: a hard vertical line at
-            // the split was what read as a seam.
-            Box(
+            Column(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .then(if (staged && !showLyrics) Modifier.paneDissolve() else Modifier),
-                contentAlignment = Alignment.Center,
+                    .padding(
+                        top = if (staged) sleeveTop else vertical,
+                        start = if (staged) sleeveStart else 0.dp,
+                        end = if (staged) sleeveEnd else 0.dp,
+                        bottom = if (staged) sleeveBottom else vertical + 24.dp + 65.dp,
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                AnimatedContent(showLyrics && lyricsSlot != null, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "landLyrics") { lyrics ->
-                    if (lyrics && lyricsSlot != null) {
-                        Box(Modifier.fillMaxSize().padding(horizontal = 28.dp).padding(bottom = 12.dp)) { lyricsSlot(player, Modifier.fillMaxSize()) }
-                    } else {
-                        val issue = rememberIssue(player)
-                        if (issue != null) {
-                            PlaybackErrorView(player, issue, ink, Modifier.fillMaxSize().padding(32.dp))
-                        } else if (layout != NowPlayingLayout.DEFAULT) {
-                            // a staged skin fills the left pane edge to edge: no mat, no frame, no square behind the art
-                            CoverPager(player, sheet, item, hideThumb, fullBleed = true, side = null)
-                        } else {
-                            BoxWithConstraints(contentAlignment = Alignment.Center) {
-                                val frame = 40.dp
-                                val side = (minOf(maxWidth, maxHeight) - frame).coerceAtLeast(0.dp)
-                                Box(Modifier.size(side + 40.dp), contentAlignment = Alignment.Center) {
-                                    CoverPager(player, sheet, item, hideThumb, fullBleed = false, side = side)
-                                }
-                            }
+                if (staged) {
+                    // A square sleeve, not a pane: the stage takes whichever axis runs out first, and the action row
+                    // sits under it. Drawing the stage edge to edge is what made landscape look blown up and cut off.
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        val side = minOf(maxWidth, maxHeight)
+                        Box(Modifier.size(side), contentAlignment = Alignment.Center) { stage(Modifier.fillMaxSize()) }
+                    }
+                    Spacer(Modifier.height(if (compactScreen) 6.dp else 12.dp))
+                    dock()
+                } else {
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        val frame = 40.dp
+                        val side = (minOf(maxWidth, maxHeight) - frame).coerceAtLeast(0.dp)
+                        Box(Modifier.size(side + 40.dp), contentAlignment = Alignment.Center) {
+                            CoverPager(player, sheet, item, hideThumb, fullBleed = false, side = side)
                         }
                     }
                 }
@@ -1673,11 +1688,9 @@ private fun LandscapePlayer(
                     lyricsSlot != null, toggleLyrics, volume = volume, landscape = true, onToggleOrientation = onToggleOrientation,
                 )
                 Spacer(Modifier.weight(1f))
-                // the action row belongs to this pane's foot, not across the whole screen over the stage art
-                if (staged) dock()
             }
         }
-        // the sheet's drag handle, over the split, where the reference draws it
+        // the sheet's drag handle, where the reference draws it
         if (staged) {
             Box(
                 Modifier
@@ -1698,27 +1711,6 @@ private fun LandscapePlayer(
         }
     }
 }
-
-/**
- * Fades the right edge of a full-bleed pane into the pane beside it. A hard vertical line at the split read as a seam
- * in the operator's screenshot; the reference dissolves its own inner edge instead (LandscapePlayer.kt:164).
- */
-private fun Modifier.paneDissolve(fraction: Float = 0.10f): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            val w = size.width
-            if (w <= 0f) return@drawWithContent
-            drawRect(
-                brush =
-                    Brush.horizontalGradient(
-                        listOf(Color.Black, Color.Black, Color.Transparent),
-                        startX = w * (1f - fraction),
-                        endX = w,
-                    ),
-                blendMode = BlendMode.DstIn,
-            )
-        }
 
 /** Shares the song's YouTube Music link. */
 internal fun shareSong(context: android.content.Context, item: MediaItem) {
