@@ -38,6 +38,8 @@ fun VinylLyricPreview(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     singleLine: Boolean = false,
+    /** The landscape strip: one 16 sp line, the size the reference gives it, instead of the portrait's 22 sp headline. */
+    strip: Boolean = false,
 ) {
     val graph = LocalContext.current.graph
     val enabled by graph.prefs.state(LyricsPrefs.SmallLine)
@@ -54,7 +56,7 @@ fun VinylLyricPreview(
     val lyrics = (state as? LyricsState.Ready)?.lyrics?.takeIf { it.songId == item.mediaId } ?: return
     key(item.mediaId) {
         VinylLyricContent(
-            player, lyrics, onOpen, modifier, compact, singleLine,
+            player, lyrics, onOpen, modifier, compact, singleLine, strip,
             paused = { sheet?.hidden?.value == true || LyricsBridge.covered || !life.isAtLeast(Lifecycle.State.STARTED) },
         )
     }
@@ -69,6 +71,7 @@ private fun VinylLyricContent(
     modifier: Modifier,
     compact: Boolean,
     singleLine: Boolean,
+    strip: Boolean,
     paused: () -> Boolean,
 ) {
     val ink = LocalContentColor.current
@@ -80,7 +83,7 @@ private fun VinylLyricContent(
         // Plain lyrics have no invented position or progression: just their first three actual lines.
         Column(clickable, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)) {
             lines.forEachIndexed { index, line ->
-                VinylPreviewLine(line.text, dominant = index == 0, active = false, ink = ink, compact = compact)
+                VinylPreviewLine(line.text, dominant = index == 0, active = false, ink = ink, compact = compact, strip = strip)
             }
         }
     } else {
@@ -104,12 +107,12 @@ private fun VinylLyricContent(
                 if (singleLine) {
                     // one line only: the staged skins give the lyric slot a fixed 32 dp, so the neighbours would clip
                     (window.current ?: window.previous ?: window.next)?.let {
-                        VinylPreviewLine(it, dominant = true, active = window.active, ink = ink, compact = compact)
+                        VinylPreviewLine(it, dominant = true, active = window.active, ink = ink, compact = compact, strip = strip)
                     }
                 } else {
-                    window.previous?.let { VinylPreviewLine(it, dominant = false, active = false, ink = ink, compact = compact) }
-                    window.current?.let { VinylPreviewLine(it, dominant = true, active = window.active, ink = ink, compact = compact) }
-                    window.next?.let { VinylPreviewLine(it, dominant = false, active = false, ink = ink, compact = compact) }
+                    window.previous?.let { VinylPreviewLine(it, dominant = false, active = false, ink = ink, compact = compact, strip = strip) }
+                    window.current?.let { VinylPreviewLine(it, dominant = true, active = window.active, ink = ink, compact = compact, strip = strip) }
+                    window.next?.let { VinylPreviewLine(it, dominant = false, active = false, ink = ink, compact = compact, strip = strip) }
                 }
             }
         }
@@ -135,16 +138,17 @@ internal fun vinylLyricWindow(timeline: LyricsTimeline, timeMs: Long): VinylLyri
 }
 
 @Composable
-private fun VinylPreviewLine(text: String, dominant: Boolean, active: Boolean, ink: Color, compact: Boolean) {
+private fun VinylPreviewLine(text: String, dominant: Boolean, active: Boolean, ink: Color, compact: Boolean, strip: Boolean = false) {
     Text(
         text,
-        style = if (dominant) {
-            Au.type.title.copy(fontSize = if (compact) 20.sp else 22.sp, lineHeight = if (compact) 24.sp else 28.sp, fontWeight = FontWeight.SemiBold)
-        } else {
-            Au.type.small.copy(fontSize = if (compact) 12.sp else 14.sp, lineHeight = if (compact) 14.sp else 18.sp)
+        style = when {
+            strip && dominant -> Au.type.item.copy(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
+            dominant ->
+                Au.type.title.copy(fontSize = if (compact) 20.sp else 22.sp, lineHeight = if (compact) 24.sp else 28.sp, fontWeight = FontWeight.SemiBold)
+            else -> Au.type.small.copy(fontSize = if (compact) 12.sp else 14.sp, lineHeight = if (compact) 14.sp else 18.sp)
         },
         color = ink.copy(alpha = ink.alpha * if (dominant) { if (active) 1f else 0.72f } else 0.48f),
-        maxLines = if (dominant && !compact) 2 else 1,
+        maxLines = if (strip) 1 else if (dominant && !compact) 2 else 1,
         overflow = TextOverflow.Ellipsis,
     )
 }

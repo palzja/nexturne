@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -194,8 +195,9 @@ internal fun StagedControls(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.widthIn(max = LandscapePaneMaxWidth).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
                     CompositionLocalProvider(LocalContentColor provides ink.ink, LocalTextStyle provides Au.type.item) {
                         title()
@@ -228,11 +230,11 @@ internal fun StagedControls(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.widthIn(max = LandscapePaneMaxWidth).fillMaxWidth(),
                 )
             }
             Spacer(Modifier.height(if (compact) 2.dp else 10.dp))
-            LyricSlot(ink) { lyricLine() }
+            Box(Modifier.widthIn(max = LandscapePaneMaxWidth)) { LyricSlot(ink) { lyricLine() } }
             PlayerSeekBar(
                 progress = { if (duration > 0) position.value.toFloat() / duration else 0f },
                 style = SliderStyle.IOS,
@@ -243,10 +245,11 @@ internal fun StagedControls(
                 enabled = duration > 0,
                 onScrub = {},
                 onSeek = { player.seekTo((it * duration).toLong()) },
+                modifier = Modifier.widthIn(max = LandscapePaneMaxWidth),
             )
             Spacer(Modifier.height(if (compact) 0.dp else 8.dp))
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.widthIn(max = LandscapePaneMaxWidth).fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -281,7 +284,7 @@ internal fun StagedControls(
                 )
             }
             Spacer(Modifier.height(if (compact) 0.dp else 12.dp))
-            Box(Modifier.fillMaxWidth()) { footer() }
+            Box(Modifier.widthIn(max = LandscapePaneMaxWidth).fillMaxWidth()) { footer() }
         }
     } else {
         Column(modifier.fillMaxWidth()) {
@@ -335,6 +338,12 @@ private fun LyricSlot(ink: PlayerInk, line: @Composable () -> Unit) {
 }
 
 private val LocalPillWidth = compositionLocalOf { 52.dp }
+
+/**
+ * ReChord's `PLAYER_MAX_WIDTH` (560 dp). The landscape pane's content stops here instead of stretching to the pane
+ * edge, which is what keeps the transport a centred cluster rather than three glyphs pinned to the corners.
+ */
+private val LandscapePaneMaxWidth = 560.dp
 
 /**
  * Five pills beside the portrait credits, sized to the reference's adaptive row: the width is the available width

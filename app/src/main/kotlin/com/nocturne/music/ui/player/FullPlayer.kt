@@ -284,6 +284,12 @@ fun FullPlayer(
             LandscapePlayer(
                 player, graph, sheet, item, ink, sliderStyle, glass, hideThumb, showLyrics, lyricsSlot,
                 open, { vinylOrientation.cleanup(); onCollapse() }, onMore, { morph.toggle() }, vinylOrientation.toggle,
+                dock = {
+                    QueueDock(
+                        state = queue, player = player, graph = graph, ink = ink, lyricsOpen = showLyrics,
+                        hasLyrics = lyricsSlot != null, onLyrics = { morph.toggle() }, open = open,
+                    )
+                },
             )
         } else {
             val vinylStretch = if (nowPlayingLayout == NowPlayingLayout.VINYL && fullBleed) 112.dp else 0.dp
@@ -342,7 +348,9 @@ fun FullPlayer(
         }
         // the action bar; the queue sheet itself is drawn by the host above the player (QueueLayer)
         AnimatedVisibility(
-            !lyricsFull,
+            // In landscape the action row lives at the foot of the right pane (see LandscapePlayer), not across the
+            // whole screen where it used to sit on the stage art.
+            !lyricsFull && !landscape,
             enter = slideInVertically { it } + fadeIn(),
             exit = shrinkVertically(shrinkTowards = Alignment.Top) + slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -1022,8 +1030,9 @@ private fun ColumnScope.Controls(
                     showActions = false, horizontalPadding = 0.dp)
             },
             lyricLine = {
-                // one line: the staged control block gives the lyric slot a fixed 32 dp
-                VinylLyricPreview(player, toggleLyrics, compact = landscape || config.screenHeightDp < 620, singleLine = true)
+                // one line: the staged control block gives the lyric slot a fixed 32 dp; landscape sets it as the
+                // reference's 16 sp strip instead of the portrait headline
+                VinylLyricPreview(player, toggleLyrics, compact = config.screenHeightDp < 620, singleLine = true, strip = landscape)
             },
             footer = {
                 if (volume) VolumeRow(player, ink, ios = sliderStyle == SliderStyle.IOS)
@@ -1588,6 +1597,7 @@ private fun LandscapePlayer(
     onMore: (MenuAnchor?) -> Unit,
     toggleLyrics: () -> Unit,
     onToggleOrientation: (() -> Unit)?,
+    dock: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
     val status = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
@@ -1638,15 +1648,22 @@ private fun LandscapePlayer(
             Modifier
                 .weight(controlsWeight)
                 .fillMaxHeight()
-                .padding(top = status)
-                .then(if (staged) Modifier.padding(bottom = 12.dp) else Modifier),
+                .padding(top = status),
         ) {
-            if (!staged) Spacer(Modifier.weight(1f))
-            Controls(
-                player, graph, item, ink, sliderStyle, glass, showLyrics, false, open, onCollapse, onMore,
-                lyricsSlot != null, toggleLyrics, volume = volume, landscape = true, onToggleOrientation = onToggleOrientation,
-            )
-            if (!staged) Spacer(Modifier.weight(1f))
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .then(if (staged) Modifier.padding(bottom = 12.dp) else Modifier),
+            ) {
+                if (!staged) Spacer(Modifier.weight(1f))
+                Controls(
+                    player, graph, item, ink, sliderStyle, glass, showLyrics, false, open, onCollapse, onMore,
+                    lyricsSlot != null, toggleLyrics, volume = volume, landscape = true, onToggleOrientation = onToggleOrientation,
+                )
+                if (!staged) Spacer(Modifier.weight(1f))
+            }
+            dock()
         }
     }
 }
