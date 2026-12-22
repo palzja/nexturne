@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -72,6 +73,7 @@ internal fun VinylPlayer(
     val duration = player.durationMs
     val shown: () -> Float = { if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f }
     val topInset = WindowInsets.statusBars.getTop(density)
+    val navInset = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val clearance = with(density) { 8.dp.toPx() }
     var stageCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var maxDiscBottom by remember { mutableStateOf<Float?>(null) }
@@ -170,8 +172,9 @@ internal fun VinylPlayer(
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 VolumeRow(player, stagedInk(accent), Modifier.fillMaxWidth(), ios = Au.look.iosMotion)
                 Spacer(Modifier.height(6.dp))
+                // the queue dock this app draws at the bottom stays reachable: leave its 65 dp and the nav bar clear
+                Spacer(Modifier.height(65.dp + navInset))
             }
-            Spacer(Modifier.height(with(density) { 16.dp }))
         }
 
         // The handle strip: 44 dp with the reference's 32 x 3.5 dp grabber; a long press opens the layout picker.

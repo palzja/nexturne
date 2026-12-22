@@ -201,6 +201,10 @@ fun FullPlayer(
     val sliderStyle by prefs.state(LookPrefs.Slider)
     val keepOn by prefs.state(LookPrefs.KeepScreenOn)
     val hideStatusInFull by prefs.state(com.nocturne.music.feature.lyrics.LyricsPrefs.HideStatusBar)
+    // "Tata letak pemutar": only VINYL is staged so far; DEFAULT is the player this app always had
+    val layout by prefs.state(com.nocturne.music.feature.appearance.NowPlayingPrefs.Layout)
+    var layoutDialog by remember { mutableStateOf(false) }
+    val pickLayout: () -> Unit = { layoutDialog = true }
 
     // the cover <-> lyrics motion (7D.2): the wanted state, its progress and the flying picture
     val morph = remember { LyricsMorph() }
@@ -255,7 +259,13 @@ fun FullPlayer(
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
             .draggable(dragState, Orientation.Vertical, onDragStopped = { v -> sheet.release(-v) }),
     ) {
-        if (landscape) {
+        if (layout == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) {
+            if (landscape) {
+                com.nocturne.music.ui.player.vinyl.VinylLandscape(player, sheet, item, pickLayout)
+            } else {
+                com.nocturne.music.ui.player.vinyl.VinylPlayer(player, sheet, item, pickLayout)
+            }
+        } else if (landscape) {
             LandscapePlayer(
                 player, graph, sheet, item, ink, sliderStyle, glass, hideThumb, showLyrics, lyricsSlot,
                 open, onCollapse, onMore, { morph.toggle() }, null,
@@ -314,6 +324,26 @@ fun FullPlayer(
         // sleep timer, tempo and sound style dialogs that the player's buttons open
         PlaybackDialogsHost(player)
         PlayerMenuHost(player, graph, item, showMenu, menuAnchor, onDismiss = { showMenu = false }, open = open)
+
+        // "Tata letak pemutar", opened by a long press on the vinyl skin's handle
+        if (layoutDialog) {
+            com.nocturne.music.ui.settings.ChoiceDialog(
+                title = R.string.look_now_playing_layout,
+                options = com.nocturne.music.feature.appearance.NowPlayingLayout.entries,
+                selected = layout,
+                label = {
+                    stringResource(
+                        if (it == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) R.string.look_layout_vinyl
+                        else R.string.look_layout_default,
+                    )
+                },
+                onPick = {
+                    prefs.put(com.nocturne.music.feature.appearance.NowPlayingPrefs.Layout, it)
+                    layoutDialog = false
+                },
+                onDismiss = { layoutDialog = false },
+            )
+        }
     }
 }
 

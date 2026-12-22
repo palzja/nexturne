@@ -21,6 +21,28 @@
       "note": "Every AndroidX library ships the Apache License 2.0 as META-INF/androidx/<group>/<artifact>/LICENSE.txt; none ships a NOTICE file."
     },
     {
+      "id": "rechord-vinyl",
+      "name": "ReChord / BitChord (vinyl Now Playing skin)",
+      "group": "data",
+      "use": "the vinyl disc, its tonearm, the staged pill row and the vinyl geometry of the Now Playing player",
+      "url": "https://github.com/dabestakoh/ReChord, a GPL-3.0 fork of https://github.com/kushagrasinghx/BitChord",
+      "licences": ["GPL-3.0"],
+      "copyright": [
+        "Copyright BitChord Project / Kushagra Singh (@kushagrasinghx) and contributors",
+        "Vinyl concept: Mochy Music by @realidkroo (https://github.com/realidkroo/Mochy-Music, GPL-3.0)"
+      ],
+      "code": [
+        "src/main/kotlin/com/nocturne/music/ui/player/vinyl/RecordGeometry.kt",
+        "src/main/kotlin/com/nocturne/music/ui/player/vinyl/VinylDisc.kt",
+        "src/main/kotlin/com/nocturne/music/ui/player/vinyl/VinylTonearm.kt",
+        "src/main/kotlin/com/nocturne/music/ui/player/vinyl/VinylPills.kt",
+        "src/main/kotlin/com/nocturne/music/ui/player/vinyl/VinylPlayer.kt",
+        "src/main/kotlin/com/nocturne/music/ui/player/vinyl/VinylLandscape.kt"
+      ],
+      "shared": ["gpl-3.0.txt"],
+      "note": "Ported by hand from ReChord's sharedUi now-playing player; the vinyl skin is the reference's own geometry, drawing and control sizes."
+    },
+    {
       "id": "protobuf",
       "name": "Protocol Buffers (settings store and Spotify's native services)",
       "group": "library",

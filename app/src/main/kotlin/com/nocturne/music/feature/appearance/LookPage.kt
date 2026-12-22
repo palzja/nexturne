@@ -92,6 +92,7 @@ internal object LookPage {
             }
             group(R.string.look_group_player) {
                 row(R.string.look_player_background)
+                row(R.string.look_now_playing_layout)
                 row(R.string.look_hide_thumbnail, R.string.look_hide_thumbnail_desc)
                 row(R.string.look_full_cover)
                 row(R.string.look_crop_art, R.string.look_crop_art_desc)
@@ -168,6 +169,11 @@ internal object LookPage {
                 LibrarySettings.GridRow(prefs)
             }
             SettingsSection(R.string.look_group_player) {
+                ChoiceRow(
+                    prefs, NowPlayingPrefs.Layout, R.string.look_now_playing_layout, NowPlayingLayout.entries,
+                    { stringResource(if (it == NowPlayingLayout.VINYL) R.string.look_layout_vinyl else R.string.look_layout_default) },
+                    icon = AuIcons.Album,
+                )
                 ChoiceRow(prefs, LookPrefs.PlayerBg, R.string.look_player_background, PlayerBackground.entries.filter { it != PlayerBackground.BLUR || Build.VERSION.SDK_INT >= 31 }, {
                     stringResource(when (it) { PlayerBackground.THEME -> R.string.look_bg_theme; PlayerBackground.GRADIENT -> R.string.look_bg_gradient; PlayerBackground.BLUR -> R.string.look_bg_blur; PlayerBackground.MESH -> R.string.look_bg_mesh })
                 }, icon = AuIcons.Gradient)
