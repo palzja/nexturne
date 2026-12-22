@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBars
@@ -40,8 +41,10 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import androidx.compose.material.icons.Icons
@@ -91,7 +94,9 @@ internal fun VinylPlayer(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val controlHeight = if (maxHeight < 465.dp) 144.dp else 240.dp
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(lerp(Color(0xFF141417), accent, 0.30f), Color(0xFF141417)))))
+        VinylBackdrop(artwork, accent, Modifier.fillMaxSize())
+        var footerHeightPx by remember { mutableStateOf(0) }
+        val controlsHeightPx = with(density) { controlHeight.roundToPx() }
         // The stage: the disc and its arm fill the window; the deck below clamps the disc's radius.
         Box(Modifier.fillMaxSize().onGloballyPositioned { stageCoords = it }) {
             VinylDisc(
@@ -181,15 +186,31 @@ internal fun VinylPlayer(
                     VinylPill(AuIcons.Previous, "Previous", enabled = player.hasPrevious) { player.previous() }
                     VinylPill(if (player.isPlaying) AuIcons.Pause else AuIcons.Play, "Play") { player.playPauseOrReplay() }
                     VinylPill(AuIcons.SkipNext, "Next", enabled = player.hasNext) { player.next() }
-                    VinylPill(Icons.Rounded.ScreenRotation, "Rotate", onClick = onRotate)
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { footerHeightPx = it.height }
+                    .padding(horizontal = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 VolumeRow(player, stagedInk(accent), Modifier.fillMaxWidth(), ios = Au.look.iosMotion)
                 Spacer(Modifier.height(6.dp))
                 // the queue dock this app draws at the bottom stays reachable: leave its 65 dp and the nav bar clear
                 Spacer(Modifier.height(65.dp + navInset))
             }
+        }
+
+        // The rotate control floats above the deck's foot, as in the reference (it is not part of the pill column:
+        // six pills do not fit the deck's 240 dp and the last one was cut off).
+        Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 14.dp)
+                .offset { IntOffset(0, -(footerHeightPx + controlsHeightPx)) },
+        ) {
+            VinylPill(Icons.Rounded.ScreenRotation, "Rotate", onClick = onRotate)
         }
 
         // The handle strip: 44 dp with the reference's 32 x 3.5 dp grabber; a long press opens the layout picker.

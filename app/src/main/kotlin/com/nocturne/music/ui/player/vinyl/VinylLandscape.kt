@@ -76,7 +76,7 @@ internal fun VinylLandscape(
         val narrow = maxWidth < 680.dp
         val short = maxHeight < 420.dp
         val leftWidth = maxWidth * if (narrow) 0.45f else 0.50f
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(lerp(Color(0xFF141417), accent, 0.30f), Color(0xFF141417)))))
+        VinylBackdrop(artwork, accent, Modifier.fillMaxSize())
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.width(leftWidth).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 VinylDisc(
