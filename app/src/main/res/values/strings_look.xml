@@ -109,6 +109,9 @@
     <string name="look_app_icon">Gaya ikon aplikasi</string>
     <string name="look_app_icon_note">Ikon baru bisa muncul beberapa detik kemudian.</string>
     <string name="look_player_background">Latar pemutar</string>
+    <string name="look_now_playing_layout">Tata letak pemutar</string>
+    <string name="look_layout_default">Bawaan</string>
+    <string name="look_layout_vinyl">Piringan hitam</string>
     <string name="look_mini_background">Latar pemutar mini</string>
     <string name="look_bg_theme">Ikuti tema</string>
     <string name="look_bg_transparent">Transparan</string>

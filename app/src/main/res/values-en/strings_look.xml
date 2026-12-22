@@ -111,6 +111,9 @@
     <string name="look_app_icon_note">The new icon may take a few seconds to appear.</string>
     <string name="look_mini_background">Mini player background</string>
     <string name="look_player_background">Player background</string>
+    <string name="look_now_playing_layout">Now playing layout</string>
+    <string name="look_layout_default">Default</string>
+    <string name="look_layout_vinyl">Vinyl</string>
     <string name="look_bg_theme">Follow theme</string>
     <string name="look_bg_transparent">Transparent</string>
     <string name="look_bg_blur">Blur</string>
