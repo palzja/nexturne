@@ -1,7 +1,7 @@
 /*
  * The poster picture and its rim, from ReChord's AlternateNowPlaying.kt (GPL-3.0, see licenses/components.json).
- * The picture is clipped by the reference's cubic, the rim runs along that edge and is also the seek bar: a touch within
- * 30 dp of it scrubs, a touch further out does nothing here (the swipe between songs is a later wave).
+ * Portrait: the picture's bottom edge is one cubic and the rim runs along it. Landscape ([sideways]): the rim runs down
+ * the picture's inner edge, 42 dp of gutter to its right, and the times sit at the rim's two ends in both cases.
  */
 package com.nocturne.music.ui.player.poster
 
@@ -25,9 +25,10 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
@@ -41,8 +42,8 @@ import com.nocturne.music.ui.player.formatTime
 import kotlin.math.abs
 
 /**
- * The picture, its rim and the rim's time labels. [seekFooter] is the strip under the picture the rim lives in;
- * [curveHeight] is how deep the edge dips (the caller computes both, the reference's own way).
+ * The picture, its rim and the rim's two times. Portrait mode takes [curveHeight] and [seekFooter]; [sideways] ignores
+ * both and runs the rim down the inner edge with a [gutter] to its right, the reference's landscape form.
  */
 @Composable
 internal fun PosterCard(
@@ -59,12 +60,14 @@ internal fun PosterCard(
     onCancel: () -> Unit,
     onSeekExpand: (Float) -> Unit,
     modifier: Modifier,
+    sideways: Boolean = false,
+    gutter: Dp = 42.dp,
     cover: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    val timeStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
-    val timeColor = ink.copy(alpha = 0.65f)
+    val timeStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = if (sideways) 10.sp else 11.sp)
+    val timeColor = ink.copy(alpha = if (sideways) 0.72f else 0.65f)
     var seeking by remember { mutableStateOf(false) }
     val expand = rememberPosterRimExpand(
         seeking = seeking,
@@ -78,45 +81,68 @@ internal fun PosterCard(
     val footerPx = with(density) { seekFooter.toPx() }
     val referencePx = with(density) { curveHeight.toPx() }
     val gapPx = with(density) { 9.dp.toPx() }
+    val gutterPx = with(density) { gutter.toPx() }
     val tolerancePx = with(density) { POSTER_RIM_TOUCH_DP.dp.toPx() }
     val endLabel = remember(durationMs, timeStyle) {
         if (durationMs > 0L) measurer.measure(formatTime(durationMs), timeStyle) else null
     }
 
-    fun coverSizeOf(size: Size) = Size(size.width, (size.height - footerPx).coerceAtLeast(1f))
-    fun arcOf(size: Size): Pair<PosterArc, Size> {
-        val cover = coverSizeOf(size)
+    fun portraitArc(size: Size): Pair<PosterArc, Size> {
+        val cover = Size(size.width, (size.height - footerPx).coerceAtLeast(1f))
         val inset = if (endLabel == null) size.width * 0.047f else {
             (endLabel.size.width + gapPx * 1.7f).coerceAtMost(size.width * 0.25f)
         }
         val curve = minOf(referencePx, cover.height)
         return PosterArc(cover, -gapPx, inset, curve) to cover
     }
+    fun sidewaysArc(size: Size): PosterSidewaysArc {
+        val cover = Size((size.width - gutterPx).coerceAtLeast(1f), size.height)
+        val original = (endLabel?.let { it.size.height + gapPx * 2.2f } ?: (cover.height * 0.08f))
+            .coerceAtLeast(18f).coerceAtMost(cover.height * 0.22f)
+        val clearance = (endLabel?.size?.height ?: 0) + 4.dp.toPx() + gapPx * 0.55f
+        val inset = maxOf(original, clearance).coerceAtMost(cover.height * 0.45f)
+        return PosterSidewaysArc(cover, gapPx, inset)
+    }
 
-    val mask = remember(footerPx, referencePx) {
-        GenericShape { bounds, _ -> addPosterMask(bounds, footerPx, 1f, referencePx) }
+    val mask = remember(footerPx, referencePx, gutterPx, sideways) {
+        if (sideways) {
+            GenericShape { bounds, _ -> addPosterSidewaysMask(bounds, gutterPx) }
+        } else {
+            GenericShape { bounds, _ -> addPosterMask(bounds, footerPx, 1f, referencePx) }
+        }
     }
 
     BoxWithConstraints(modifier.clipToBounds()) {
         Box(Modifier.fillMaxSize().clip(mask)) { cover() }
-        val gesture = if (onScrub == null || durationMs <= 0L) Modifier else Modifier.pointerInput(durationMs, referencePx) {
+        val gesture = if (onScrub == null || durationMs <= 0L) Modifier else Modifier.pointerInput(durationMs, referencePx, sideways) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val size = Size(this.size.width.toFloat(), this.size.height.toFloat())
-                val (arc, cover) = arcOf(size)
-                if (arc.project(down.position).second > tolerancePx * tolerancePx) return@awaitEachGesture
+                val hit = if (sideways) sidewaysArc(size).project(down.position) else portraitArc(size).first.project(down.position)
+                if (hit.second > tolerancePx * tolerancePx) return@awaitEachGesture
                 seeking = true
-                onScrub(arc.project(down.position).first)
+                onScrub(hit.first)
                 while (true) {
                     val event = awaitPointerEvent()
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
                     val motion = change.positionChange()
                     if (motion != Offset.Zero) {
-                        // the drag must follow the rim's own slope, or it is someone trying to swipe the song
-                        val slope = -0.66f * minOf(referencePx, cover.height) * down.position.x / (size.width * size.width)
-                        val along = abs(motion.y - slope * motion.x) < abs(motion.x) * 1.3f
+                        // the drag must follow the rim, or it is someone trying to swipe the song
+                        val along = if (sideways) {
+                            abs(motion.y) >= abs(motion.x) * 0.6f
+                        } else {
+                            val (arc, cover) = portraitArc(size)
+                            val slope = -0.66f * minOf(referencePx, cover.height) * down.position.x / (size.width * size.width)
+                            val followsRim = abs(motion.y - slope * motion.x) < abs(motion.x) * 1.3f
+                            followsRim && arc.length > 0f
+                        }
                         if (along) {
-                            onScrub(arc.project(change.position).first)
+                            val fraction = if (sideways) {
+                                sidewaysArc(size).project(change.position).first
+                            } else {
+                                portraitArc(size).first.project(change.position).first
+                            }
+                            onScrub(fraction)
                             change.consume()
                         }
                     }
@@ -127,40 +153,35 @@ internal fun PosterCard(
             }
         }
         Canvas(Modifier.fillMaxSize().then(gesture)) {
-            val (arc, _) = arcOf(size)
             val amount = expand.coerceIn(0f, 1f)
             val progress = shown().coerceIn(0f, 1f)
             val width = (POSTER_RIM_REST_DP + POSTER_RIM_EXPAND_DP * amount).dp.toPx()
-            drawPath(arc.path, ink.copy(alpha = 0.59f), style = Stroke(width, cap = StrokeCap.Round))
-            if (arc.length > 0f) {
-                val played = androidx.compose.ui.graphics.Path()
-                val measure = androidx.compose.ui.graphics.PathMeasure().apply { setPath(arc.path, false) }
-                if (measure.getSegment(0f, measure.length * progress, played, true)) {
+            val path = if (sideways) sidewaysArc(size).path else portraitArc(size).first.path
+            val measure = PathMeasure().apply { setPath(path, false) }
+            val length = measure.length
+            drawPath(path, ink.copy(alpha = 0.59f), style = Stroke(width, cap = StrokeCap.Round))
+            if (length > 0f) {
+                val played = Path()
+                if (measure.getSegment(0f, length * progress, played, true)) {
                     drawPath(played, ink, style = Stroke(width, cap = StrokeCap.Round))
                 }
-                // the reference parks the two times at the rim's ends, not under the stylus
-                val start = rimAt(arc, 0f)
-                val end = rimAt(arc, 1f)
+                // the two times park at the rim's ends: elapsed where the song starts, total at the far end
+                val start = measure.getPosition(0f)
+                val end = measure.getPosition(length)
                 val elapsed = measurer.measure(formatTime((durationMs * progress).toLong()), timeStyle)
-                drawText(
-                    elapsed,
-                    timeColor,
-                    topLeft = Offset(start.x + 2.dp.toPx(), start.y + 6.dp.toPx()),
-                )
-                endLabel?.let { label ->
-                    drawText(
-                        label,
-                        timeColor,
-                        topLeft = Offset(size.width - label.size.width - 2.dp.toPx(), end.y + 6.dp.toPx()),
-                    )
+                if (sideways) {
+                    // the arc runs bottom to top: elapsed at the bottom end, the total above the top end
+                    drawText(elapsed, timeColor, topLeft = Offset(start.x + 2.dp.toPx(), start.y + 2.dp.toPx()))
+                    endLabel?.let { label ->
+                        drawText(label, timeColor, topLeft = Offset(end.x + 2.dp.toPx(), end.y - label.size.height - 2.dp.toPx()))
+                    }
+                } else {
+                    drawText(elapsed, timeColor, topLeft = Offset(start.x + 2.dp.toPx(), start.y + 6.dp.toPx()))
+                    endLabel?.let { label ->
+                        drawText(label, timeColor, topLeft = Offset(size.width - label.size.width - 2.dp.toPx(), end.y + 6.dp.toPx()))
+                    }
                 }
             }
         }
     }
-}
-
-/** The point on [arc] at [fraction] of its length. */
-private fun rimAt(arc: PosterArc, fraction: Float): Offset {
-    val measure = androidx.compose.ui.graphics.PathMeasure().apply { setPath(arc.path, false) }
-    return measure.getPosition(measure.length * fraction.coerceIn(0f, 1f))
 }

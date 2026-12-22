@@ -151,3 +151,62 @@ internal fun rememberPosterRimExpand(
 
     return expand.value
 }
+
+/*
+ * Landscape: the same picture with its rim along the inner (right) edge. ReChord's own two formulas
+ * (`posterSidewaysRimPoint`, `addPosterSidewaysMask`, `PosterSidewaysArc`), ported verbatim.
+ */
+
+internal fun posterSidewaysRimPoint(size: Size, fraction: Float): Offset =
+    Offset(size.width * 0.90f - size.width * 0.24f * fraction * fraction, size.height * fraction)
+
+/** The picture's outline in landscape: flat left, rim curving inwards down the right edge. */
+internal fun Path.addPosterSidewaysMask(bounds: Size, gutter: Float, leftBleed: Float = 0f) {
+    val cover = Size((bounds.width - gutter - leftBleed).coerceAtLeast(1f), bounds.height)
+    val top = leftBleed + posterSidewaysRimPoint(cover, 0f).x
+    moveTo(0f, 0f)
+    lineTo(top, 0f)
+    cubicTo(
+        top,
+        cover.height / 3f,
+        top - cover.width * 0.08f,
+        cover.height * 2f / 3f,
+        leftBleed + posterSidewaysRimPoint(cover, 1f).x,
+        cover.height,
+    )
+    lineTo(0f, cover.height)
+    close()
+}
+
+/** The landscape rim: 49 points from the bottom edge up to the top, [outward] toward the right. */
+internal class PosterSidewaysArc(size: Size, outward: Float, verticalInset: Float) {
+    private val points = Array(49) { index ->
+        val y = (size.height - verticalInset) - (size.height - verticalInset * 2f) * index / 48f
+        posterSidewaysRimPoint(size, y / size.height.coerceAtLeast(1f)) + Offset(outward, 0f)
+    }
+    private val distance = FloatArray(points.size).apply {
+        for (i in 1 until this.size) this[i] = this[i - 1] + (points[i] - points[i - 1]).getDistance()
+    }
+    val length get() = distance.last()
+    val path = Path().apply {
+        moveTo(points.first().x, points.first().y)
+        for (point in points.drop(1)) lineTo(point.x, point.y)
+    }
+
+    fun project(position: Offset): Pair<Float, Float> {
+        var best = Float.POSITIVE_INFINITY
+        var at = 0f
+        for (i in 1 until points.size) {
+            val delta = position - points[i - 1]
+            val edge = points[i] - points[i - 1]
+            val t = ((delta.x * edge.x + delta.y * edge.y) /
+                (edge.x * edge.x + edge.y * edge.y).coerceAtLeast(1f)).coerceIn(0f, 1f)
+            val miss = (delta - edge * t).getDistanceSquared()
+            if (miss < best) {
+                best = miss
+                at = distance[i - 1] + (distance[i] - distance[i - 1]) * t
+            }
+        }
+        return at / length.coerceAtLeast(1f) to best
+    }
+}
