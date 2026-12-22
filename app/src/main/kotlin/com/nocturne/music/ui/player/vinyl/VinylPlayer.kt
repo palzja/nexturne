@@ -70,6 +70,7 @@ internal fun VinylPlayer(
     onPickLayout: () -> Unit,
     onMore: () -> Unit,
     onRotate: () -> Unit,
+    onOpenLyrics: () -> Unit,
 ) {
     val density = LocalDensity.current
     val accent = coverAccent()
@@ -171,7 +172,7 @@ internal fun VinylPlayer(
                     // The strip the reference reserves for the sung line. This app's line needs 14 dp above its 22 dp
                     // of type, so the strip is 38 dp: at 32 dp the descenders were cut.
                     Box(Modifier.fillMaxWidth().height(38.dp), contentAlignment = Alignment.CenterStart) {
-                        VinylLyricStrip(player, ink.ink, Modifier.fillMaxWidth())
+                        VinylLyricStrip(player, ink.ink, Modifier.fillMaxWidth(), onOpenLyrics)
                     }
                 }
                 Column {

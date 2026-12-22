@@ -272,13 +272,13 @@ fun FullPlayer(
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
             .draggable(dragState, Orientation.Vertical, onDragStopped = { v -> sheet.release(-v) }),
     ) {
-        if (layout == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) {
+        if (layout == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL && !showLyrics) {
             val more = { menuAnchor = null; showMenu = true }
             val rotate = { context.toggleOrientation() }
             if (landscape) {
-                com.nocturne.music.ui.player.vinyl.VinylLandscape(player, graph, sheet, item, pickLayout, more, rotate)
+                com.nocturne.music.ui.player.vinyl.VinylLandscape(player, graph, sheet, item, pickLayout, more, rotate) { morph.toggle() }
             } else {
-                com.nocturne.music.ui.player.vinyl.VinylPlayer(player, graph, sheet, item, pickLayout, more, rotate)
+                com.nocturne.music.ui.player.vinyl.VinylPlayer(player, graph, sheet, item, pickLayout, more, rotate) { morph.toggle() }
             }
         } else if (landscape) {
             LandscapePlayer(

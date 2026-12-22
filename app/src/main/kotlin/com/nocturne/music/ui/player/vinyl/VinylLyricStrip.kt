@@ -9,6 +9,8 @@ package com.nocturne.music.ui.player.vinyl
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,7 +45,12 @@ import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.ui.theme.Au
 
 @Composable
-internal fun VinylLyricStrip(player: PlayerConnection, tint: Color, modifier: Modifier = Modifier) {
+internal fun VinylLyricStrip(
+    player: PlayerConnection,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    onOpen: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val graph = context.graph
     val item = player.current ?: return
@@ -78,7 +85,17 @@ internal fun VinylLyricStrip(player: PlayerConnection, tint: Color, modifier: Mo
         rise.snapTo(0f)
         rise.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
     }
-    Box(modifier.height(38.dp).padding(top = 14.dp), contentAlignment = Alignment.CenterStart) {
+    Box(
+        modifier
+            .height(38.dp)
+            .padding(top = 14.dp)
+            .clickable(
+                enabled = onOpen != null,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { onOpen?.invoke() },
+        contentAlignment = Alignment.CenterStart,
+    ) {
         if (index >= 0) {
             val text = timeline.lines[index].text
             val layout = remember(text, style) {

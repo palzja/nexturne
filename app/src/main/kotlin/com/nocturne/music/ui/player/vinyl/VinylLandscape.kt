@@ -55,6 +55,7 @@ internal fun VinylLandscape(
     onPickLayout: () -> Unit,
     onMore: () -> Unit,
     onRotate: () -> Unit,
+    onOpenLyrics: () -> Unit,
 ) {
     val density = LocalDensity.current
     val accent = coverAccent()
@@ -143,7 +144,7 @@ internal fun VinylLandscape(
                     )
                     VinylPill(AuIcons.More, "More", tint = glyph, capsule = capsule, onClick = onMore)
                 }
-                VinylLyricStrip(player, ink.ink, Modifier.fillMaxWidth())
+                VinylLyricStrip(player, ink.ink, Modifier.fillMaxWidth(), onOpenLyrics)
                 Spacer(Modifier.height(4.dp))
                 AdaptivePillRow(buttonCount = 4, modifier = Modifier.fillMaxWidth()) {
                     VinylPill(AuIcons.Previous, "Previous", tint = glyph, capsule = capsule, enabled = player.hasPrevious) { player.previous() }
