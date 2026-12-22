@@ -6,6 +6,7 @@
  */
 package com.nocturne.music.ui.player.poster
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -100,6 +103,19 @@ internal fun PosterSkin(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         VinylBackdrop(artwork, accent, Modifier.fillMaxSize())
+        // the picture runs under the status bar: the reference's 80 dp scrim keeps the icons readable
+        if (sheet.progress.value > 0.01f) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(80.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Black.copy(alpha = 0.45f * sheet.progress.value), Color.Transparent),
+                        ),
+                    ),
+            )
+        }
         Column(Modifier.fillMaxSize()) {
             BoxWithConstraints(Modifier.weight(1f)) {
                 val stage = maxHeight

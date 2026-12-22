@@ -119,7 +119,8 @@ internal fun VinylLyricStrip(
                             with(painter) {
                                 // the halo: the sung part once more, faint, before the full-strength sweep
                                 drawSwept(layout, filled, tint.copy(alpha = 0.30f), Color.Transparent)
-                                drawSwept(layout, filled, tint, tint.copy(alpha = 0.45f))
+                                // the unsung part stays readable: the reference paints it at 32 %, not nothing
+                                drawSwept(layout, filled, tint, tint.copy(alpha = 0.32f))
                             }
                         }
                     },
