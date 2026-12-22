@@ -104,25 +104,15 @@ internal fun PosterLines(player: PlayerConnection, ink: Color, modifier: Modifie
                 letterSpacing = (-0.035f * base).sp,
             )
             val space = with(density) { (base * WORD_SPACE_RATIO).sp.toPx() }
-            val current = layoutLine(measurer, density, style, space, timeline.lines[index].text, size.width * FIT_WIDTH)
+            val line = layoutLine(measurer, density, style, space, timeline.lines[index].text, size.width * FIT_WIDTH)
             val reached = timeline.filledChars(index, ticker.time)
-            val below = drawPosterLine(this, style, current, reached, ink, space, top = 0f)
-            val next = timeline.lines.getOrNull(index + 1)?.text
-            if (!next.isNullOrBlank()) {
-                val nextStyle = style.copy(
-                    fontSize = (base * NEXT_LINE_SCALE).sp,
-                    lineHeight = (base * NEXT_LINE_SCALE * 0.96f).sp,
-                    letterSpacing = (-0.035f * base * NEXT_LINE_SCALE).sp,
-                )
-                val laid = layoutLine(measurer, density, nextStyle, space * NEXT_LINE_SCALE, next, size.width * FIT_WIDTH)
-                drawPosterLine(this, nextStyle, laid, 0f, ink.copy(alpha = 0.55f), space * NEXT_LINE_SCALE, top = below + 12.dp.toPx())
-            }
+            drawPosterLine(this, style, line, reached, ink, space, top = 0f)
         },
     )
 }
 
-private class PosterWord(val text: String, val layout: TextLayoutResult, val origin: Float, val fromChar: Int)
-private class PosterLine(val words: List<PosterWord>, val height: Float)
+private class PosterWord(val text: String, val layout: TextLayoutResult, val origin: Float, val fromChar: Int, val row: Int)
+private class PosterLine(val words: List<PosterWord>, val rows: Int, val height: Float)
 
 private fun layoutLine(
     measurer: TextMeasurer,
@@ -135,6 +125,7 @@ private fun layoutLine(
     val parts = text.split(' ').filter { it.isNotBlank() }
     var x = 0f
     var at = 0
+    var row = 0
     var tallest = 0f
     val placed = ArrayList<PosterWord>(parts.size)
     for (word in parts) {
@@ -144,30 +135,21 @@ private fun layoutLine(
             lineHeight = (style.fontSize.value * scale * 0.96f).sp,
         )
         val layout = measurer.measure(word, wordStyle, maxLines = 1, softWrap = false, constraints = Constraints())
-        placed += PosterWord(word, layout, x, at)
+        // the reference wraps the line inside its box, at most two rows on the poster
+        if (x > 0f && x + layout.size.width > maxWidthPx && row < 1) {
+            row = 1
+            x = 0f
+            at += 1
+        }
+        placed += PosterWord(word, layout, x, at, row)
         tallest = maxOf(tallest, layout.size.height.toFloat())
         x += layout.size.width + spacePx
         at += word.length + 1
     }
-    val width = (x - spacePx).coerceAtLeast(1f)
-    // a line wider than the box is scaled down as a whole, as the reference's fitter does
-    val shrink = if (width > maxWidthPx) maxWidthPx / width else 1f
-    val words = if (shrink >= 1f) {
-        placed
-    } else {
-        placed.map { w ->
-            PosterWord(
-                w.text,
-                measurer.measure(w.text, w.layout.layoutInput.style, maxLines = 1, softWrap = false, constraints = Constraints()),
-                w.origin,
-                w.fromChar,
-            )
-        }
-    }
-    return PosterLine(words, tallest)
+    return PosterLine(placed, row + 1, tallest)
 }
 
-/** Draws [line]; returns the y of its bottom edge. */
+/** Draws [line] row by row; returns the y of its bottom edge. */
 private fun drawPosterLine(
     scope: DrawScope,
     style: TextStyle,
@@ -177,27 +159,27 @@ private fun drawPosterLine(
     spacePx: Float,
     top: Float,
 ): Float = with(scope) {
-    var x = 0f
-    var tallest = 0f
     val dim = ink.copy(alpha = UNSUNG_ALPHA)
+    val rowPitch = line.height * 0.96f
+    var tallest = 0f
     for (word in line.words) {
+        val y = top + word.row * rowPitch
         val sung = (reached - word.fromChar).coerceIn(0f, word.text.length.toFloat())
         when {
-            sung >= word.text.length -> drawText(word.layout, ink, topLeft = Offset(x, top))
-            sung <= 0f -> drawText(word.layout, dim, topLeft = Offset(x, top))
+            sung >= word.text.length -> drawText(word.layout, ink, topLeft = Offset(word.origin, y))
+            sung <= 0f -> drawText(word.layout, dim, topLeft = Offset(word.origin, y))
             else -> {
-                drawText(word.layout, dim, topLeft = Offset(x, top))
+                drawText(word.layout, dim, topLeft = Offset(word.origin, y))
                 // the sung prefix in full ink: clip to its measured width
                 val head = layoutPrefix(word, sung.toInt())
-                clipRect(left = x, top = top, right = x + head, bottom = top + word.layout.size.height) {
-                    drawText(word.layout, ink, topLeft = Offset(x, top))
+                clipRect(left = word.origin, top = y, right = word.origin + head, bottom = y + word.layout.size.height) {
+                    drawText(word.layout, ink, topLeft = Offset(word.origin, y))
                 }
             }
         }
         tallest = maxOf(tallest, word.layout.size.height.toFloat())
-        x += word.layout.size.width + spacePx
     }
-    top + tallest
+    top + (line.rows - 1) * rowPitch + tallest
 }
 
 /** The width of the first [chars] characters of a word, in its own style (measured once per call by the caller's need). */
