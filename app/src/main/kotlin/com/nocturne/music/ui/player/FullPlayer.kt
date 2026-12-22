@@ -1,6 +1,8 @@
 package com.nocturne.music.ui.player
 
+import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
@@ -134,6 +136,7 @@ import com.nocturne.music.feature.appearance.LookPrefs
 import com.nocturne.music.feature.appearance.SliderStyle
 import com.nocturne.music.graph
 import com.nocturne.music.playback.PlayerConnection
+import com.nocturne.music.ui.findActivity
 import com.nocturne.music.ui.components.Toasts
 import com.nocturne.music.ui.findActivity
 import com.nocturne.music.ui.icons.AuIcons
@@ -260,10 +263,12 @@ fun FullPlayer(
             .draggable(dragState, Orientation.Vertical, onDragStopped = { v -> sheet.release(-v) }),
     ) {
         if (layout == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) {
+            val more = { menuAnchor = null; showMenu = true }
+            val rotate = { context.toggleOrientation() }
             if (landscape) {
-                com.nocturne.music.ui.player.vinyl.VinylLandscape(player, sheet, item, pickLayout)
+                com.nocturne.music.ui.player.vinyl.VinylLandscape(player, graph, sheet, item, pickLayout, more, rotate)
             } else {
-                com.nocturne.music.ui.player.vinyl.VinylPlayer(player, sheet, item, pickLayout)
+                com.nocturne.music.ui.player.vinyl.VinylPlayer(player, graph, sheet, item, pickLayout, more, rotate)
             }
         } else if (landscape) {
             LandscapePlayer(
@@ -1527,4 +1532,18 @@ private fun LandscapePlayer(
 internal fun shareSong(context: android.content.Context, item: MediaItem) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, item.watchLink())
     runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/**
+ * The staged player's rotate control: flips the window to the other orientation and keeps it there until it is tapped
+ * again (the activity declares orientation/screenSize in configChanges, so the player is not rebuilt).
+ */
+internal fun Context.toggleOrientation() {
+    val activity = findActivity() ?: return
+    val landscape = activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    activity.requestedOrientation = if (landscape) {
+        ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    } else {
+        ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+    }
 }

@@ -93,6 +93,7 @@ internal fun PlayerMenuHost(
     // the feature actions are listed when the menu (or its share sheet) first needs them, not when the player is composed
     val listed = remember(IconFamily.style) { lazy(LazyThreadSafetyMode.NONE) { Features.playerActions() } }
     var shareChoice by remember { mutableStateOf(false) }
+    var layoutChoice by remember { mutableStateOf(false) }
     // "Playlist": the song menu's add-to-playlist dialog straight away (not the whole song menu); it outlives the menu
     var addTo by remember { mutableStateOf<PlaylistTarget?>(null) }
     val scope = rememberCoroutineScope()
@@ -105,7 +106,26 @@ internal fun PlayerMenuHost(
                 val stored = runCatching { graph.db.songs().get(track.videoId) }.getOrNull()
                 addTo = PlaylistTarget(track, online = stored == null)
             }
-        }) { shareChoice = true }
+        }, onPickLayout = { layoutChoice = true }) { shareChoice = true }
+    }
+    if (layoutChoice) {
+        val layoutNow by graph.prefs.state(com.nocturne.music.feature.appearance.NowPlayingPrefs.Layout)
+        com.nocturne.music.ui.settings.ChoiceDialog(
+            title = R.string.look_now_playing_layout,
+            options = com.nocturne.music.feature.appearance.NowPlayingLayout.entries,
+            selected = layoutNow,
+            label = {
+                stringResource(
+                    if (it == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) R.string.look_layout_vinyl
+                    else R.string.look_layout_default,
+                )
+            },
+            onPick = {
+                graph.prefs.put(com.nocturne.music.feature.appearance.NowPlayingPrefs.Layout, it)
+                layoutChoice = false
+            },
+            onDismiss = { layoutChoice = false },
+        )
     }
     addTo?.let { target ->
         AddToPlaylistDialog(
@@ -149,6 +169,7 @@ private fun PlayerMenu(
     anchor: MenuAnchor?,
     onDismiss: () -> Unit,
     onAddToPlaylist: () -> Unit,
+    onPickLayout: () -> Unit,
     onShareChoice: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -178,6 +199,23 @@ private fun PlayerMenu(
         anchor = anchor,
         longPress = false,
     ) {
+        // first row, as in the reference player: the layout chooser is one tap from the player, not in Settings
+        AuMenuItem(
+            stringResource(R.string.look_now_playing_layout),
+            onClick = {
+                onDismiss()
+                onPickLayout()
+            },
+            icon = AuIcons.Album,
+            trailing = {
+                MenuValue(
+                    stringResource(
+                        if (graph.prefs.now(com.nocturne.music.feature.appearance.NowPlayingPrefs.Layout) == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) R.string.look_layout_vinyl
+                        else R.string.look_layout_default,
+                    ),
+                )
+            },
+        )
         val sleep = action("sleep_timer")
         AuMenuPalette(
             state.palette.map { entry ->

@@ -36,6 +36,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ScreenRotation
+import com.nocturne.music.AppGraph
 import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.ui.icons.AuIcons
 import com.nocturne.music.ui.player.PlayerInk
@@ -43,19 +46,25 @@ import com.nocturne.music.ui.player.PlayerSheetState
 import com.nocturne.music.ui.player.VolumeRow
 import com.nocturne.music.ui.player.artistText
 import com.nocturne.music.ui.player.playPauseOrReplay
+import com.nocturne.music.ui.player.rememberLiked
 import com.nocturne.music.ui.player.rememberPositionState
 import com.nocturne.music.ui.player.titleText
+import com.nocturne.music.ui.player.toggleLike
 import com.nocturne.music.ui.theme.Au
 
 @Composable
 internal fun VinylLandscape(
     player: PlayerConnection,
+    graph: AppGraph,
     sheet: PlayerSheetState,
     item: MediaItem?,
     onPickLayout: () -> Unit,
+    onMore: () -> Unit,
+    onRotate: () -> Unit,
 ) {
     val density = LocalDensity.current
     val accent = coverAccent()
+    val liked = rememberLiked(graph, item)
     val position by rememberPositionState(player)
     val duration = player.durationMs
     val shown: () -> Float = { if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f }
@@ -127,11 +136,17 @@ internal fun VinylLandscape(
                     com.nocturne.music.core.feature.PlayerSlots.lyricLine?.let { slot -> slot(player, {}, Modifier.fillMaxWidth()) }
                 }
                 Spacer(Modifier.height(4.dp))
-                AdaptivePillRow(buttonCount = 5, modifier = Modifier.fillMaxWidth()) {
-                    VinylPill(AuIcons.More, "More") { }
-                    VinylPill(if (player.isPlaying) AuIcons.Pause else AuIcons.Play, "Play") { player.playPauseOrReplay() }
+                AdaptivePillRow(buttonCount = 6, modifier = Modifier.fillMaxWidth()) {
+                    VinylPill(AuIcons.More, "More", onClick = onMore)
+                    VinylPill(
+                        if (liked) AuIcons.HeartFilled else AuIcons.Heart,
+                        "Like",
+                        onClick = { item?.let { toggleLike(graph, it, liked) } },
+                    )
                     VinylPill(AuIcons.Previous, "Previous", enabled = player.hasPrevious) { player.previous() }
+                    VinylPill(if (player.isPlaying) AuIcons.Pause else AuIcons.Play, "Play") { player.playPauseOrReplay() }
                     VinylPill(AuIcons.SkipNext, "Next", enabled = player.hasNext) { player.next() }
+                    VinylPill(Icons.Rounded.ScreenRotation, "Rotate", onClick = onRotate)
                 }
                 VolumeRow(player, stagedInk(accent), Modifier.fillMaxWidth(), ios = Au.look.iosMotion)
                 Spacer(Modifier.height(bottomInset + 65.dp + 14.dp))

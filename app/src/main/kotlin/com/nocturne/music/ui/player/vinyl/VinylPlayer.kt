@@ -44,6 +44,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ScreenRotation
+import com.nocturne.music.AppGraph
 import com.nocturne.music.core.feature.PlayerSlots
 import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.ui.icons.AuIcons
@@ -52,8 +55,10 @@ import com.nocturne.music.ui.player.PlayerSheetState
 import com.nocturne.music.ui.player.VolumeRow
 import com.nocturne.music.ui.player.artistText
 import com.nocturne.music.ui.player.playPauseOrReplay
+import com.nocturne.music.ui.player.rememberLiked
 import com.nocturne.music.ui.player.rememberPositionState
 import com.nocturne.music.ui.player.titleText
+import com.nocturne.music.ui.player.toggleLike
 import com.nocturne.music.ui.theme.Au
 
 /** Light ink of a staged skin: white type, the cover's colour on the controls. */
@@ -63,12 +68,16 @@ private fun stagedInk(accent: Color) =
 @Composable
 internal fun VinylPlayer(
     player: PlayerConnection,
+    graph: AppGraph,
     sheet: PlayerSheetState,
     item: MediaItem?,
     onPickLayout: () -> Unit,
+    onMore: () -> Unit,
+    onRotate: () -> Unit,
 ) {
     val density = LocalDensity.current
     val accent = coverAccent()
+    val liked = rememberLiked(graph, item)
     val position by rememberPositionState(player)
     val duration = player.durationMs
     val shown: () -> Float = { if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f }
@@ -163,10 +172,16 @@ internal fun VinylPlayer(
                     }
                 }
                 Column {
-                    VinylPill(AuIcons.More, "More") { }
-                    VinylPill(if (player.isPlaying) AuIcons.Pause else AuIcons.Play, "Play") { player.playPauseOrReplay() }
+                    VinylPill(AuIcons.More, "More", onClick = onMore)
+                    VinylPill(
+                        if (liked) AuIcons.HeartFilled else AuIcons.Heart,
+                        "Like",
+                        onClick = { item?.let { toggleLike(graph, it, liked) } },
+                    )
                     VinylPill(AuIcons.Previous, "Previous", enabled = player.hasPrevious) { player.previous() }
+                    VinylPill(if (player.isPlaying) AuIcons.Pause else AuIcons.Play, "Play") { player.playPauseOrReplay() }
                     VinylPill(AuIcons.SkipNext, "Next", enabled = player.hasNext) { player.next() }
+                    VinylPill(Icons.Rounded.ScreenRotation, "Rotate", onClick = onRotate)
                 }
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
