@@ -25,12 +25,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -90,6 +92,11 @@ internal fun PosterSkin(
     val trackKey = item?.mediaId.orEmpty()
     var expand by remember { mutableStateOf(0f) }
     var footerHeightPx by remember { mutableStateOf(0) }
+    // the band shows this app's lyrics view, whose ticker stays paused unless the player says it is on screen
+    DisposableEffect(Unit) {
+        com.nocturne.music.ui.player.LyricsBridge.shown = true
+        onDispose { com.nocturne.music.ui.player.LyricsBridge.shown = false }
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         VinylBackdrop(artwork, accent, Modifier.fillMaxSize())
@@ -131,7 +138,10 @@ internal fun PosterSkin(
                         Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .padding(start = 20.dp, end = if (compact) 20.dp else 72.dp)
+                            // the lyrics view puts its source chip 32 dp above its first row; without this room it
+                            // lands on the credits
+                            .padding(start = 20.dp, top = 34.dp, end = if (compact) 20.dp else 72.dp)
+                            .clipToBounds()
                             .graphicsLayer { translationY = expand * 14.dp.toPx() },
                     ) {
                         val slot = PlayerSlots.lyrics

@@ -26,12 +26,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -92,6 +94,11 @@ internal fun PosterSkinLandscape(
         val short = maxHeight < 420.dp
         val leftWidth = maxWidth * if (narrow) 0.45f else 0.50f
         VinylBackdrop(artwork, accent, Modifier.fillMaxSize())
+        // the band shows this app's lyrics view, whose ticker stays paused unless the player says it is on screen
+        DisposableEffect(Unit) {
+            com.nocturne.music.ui.player.LyricsBridge.shown = true
+            onDispose { com.nocturne.music.ui.player.LyricsBridge.shown = false }
+        }
         Row(Modifier.fillMaxSize()) {
             BoxWithConstraints(Modifier.width(leftWidth).fillMaxHeight().padding(12.dp)) {
                 val stage = maxHeight
@@ -124,27 +131,38 @@ internal fun PosterSkinLandscape(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .padding(start = if (short) 8.dp else 14.dp, end = if (short) 10.dp else 18.dp, top = 44.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(if (short) 2.dp else 4.dp),
+                    .padding(start = if (short) 8.dp else 14.dp, end = if (short) 10.dp else 18.dp, top = 44.dp),
             ) {
-                Text(
-                    item?.titleText.orEmpty(),
-                    style = Au.type.playerHeadline,
-                    color = ink.ink,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    item?.artistText.orEmpty(),
-                    style = Au.type.small,
-                    color = ink.sub,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Box(Modifier.fillMaxWidth().height(240.dp)) {
-                    val slot = PlayerSlots.lyrics
-                    if (slot != null) slot(player, Modifier.fillMaxSize()) else VinylLyricStrip(player, ink.ink, Modifier.fillMaxWidth(), onOpenLyrics)
+                // only the credits and the lyrics scroll; the transport and the volume stay put above the dock
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(if (short) 2.dp else 4.dp),
+                ) {
+                    Text(
+                        item?.titleText.orEmpty(),
+                        style = Au.type.playerHeadline,
+                        color = ink.ink,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        item?.artistText.orEmpty(),
+                        style = Au.type.small,
+                        color = ink.sub,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(if (short) 180.dp else 240.dp)
+                            // the lyrics view puts its source chip 32 dp above its first row
+                            .padding(top = 34.dp)
+                            .clipToBounds(),
+                    ) {
+                        val slot = PlayerSlots.lyrics
+                        if (slot != null) slot(player, Modifier.fillMaxSize()) else VinylLyricStrip(player, ink.ink, Modifier.fillMaxWidth(), onOpenLyrics)
+                    }
                 }
                 Spacer(Modifier.height(4.dp))
                 AdaptivePillRow(buttonCount = 6, modifier = Modifier.fillMaxWidth()) {
@@ -162,6 +180,7 @@ internal fun PosterSkinLandscape(
                     VinylPill(Icons.Rounded.ScreenRotation, "Rotate", tint = glyph, capsule = capsule, onClick = onRotate)
                 }
                 VolumeRow(player, ink, Modifier.fillMaxWidth(), ios = Au.look.iosMotion)
+                // the queue dock is drawn over the player at the bottom: keep its room out of the scroll
                 Spacer(Modifier.height(bottomInset + 65.dp + 14.dp))
             }
         }

@@ -138,12 +138,21 @@ internal fun PosterCard(
                 if (measure.getSegment(0f, measure.length * progress, played, true)) {
                     drawPath(played, ink, style = Stroke(width, cap = StrokeCap.Round))
                 }
-                // the elapsed time rides the stylus, the total sits at the end of the rim
-                val tip = rimAt(arc, progress)
+                // the reference parks the two times at the rim's ends, not under the stylus
+                val start = rimAt(arc, 0f)
+                val end = rimAt(arc, 1f)
                 val elapsed = measurer.measure(formatTime((durationMs * progress).toLong()), timeStyle)
-                drawText(elapsed, timeColor, topLeft = Offset(tip.x - elapsed.size.width - 4.dp.toPx(), tip.y + 6.dp.toPx()))
+                drawText(
+                    elapsed,
+                    timeColor,
+                    topLeft = Offset(start.x + 2.dp.toPx(), start.y + 6.dp.toPx()),
+                )
                 endLabel?.let { label ->
-                    drawText(label, timeColor, topLeft = Offset(size.width - label.size.width - 2.dp.toPx(), tip.y + 6.dp.toPx()))
+                    drawText(
+                        label,
+                        timeColor,
+                        topLeft = Offset(size.width - label.size.width - 2.dp.toPx(), end.y + 6.dp.toPx()),
+                    )
                 }
             }
         }
