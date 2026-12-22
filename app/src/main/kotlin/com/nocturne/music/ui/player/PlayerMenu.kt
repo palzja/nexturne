@@ -220,7 +220,8 @@ private fun PlayerMenu(
         anchor = anchor,
         longPress = false,
     ) {
-        // first row, as in the reference player: the layout chooser is one tap from the player, not in Settings
+        // the layout chooser, then - only while the vinyl layout is on - its platter style
+        val layoutNow = graph.prefs.now(com.nocturne.music.feature.appearance.NowPlayingPrefs.Layout)
         AuMenuItem(
             stringResource(R.string.look_now_playing_layout),
             onClick = {
@@ -231,28 +232,30 @@ private fun PlayerMenu(
             trailing = {
                 MenuValue(
                     stringResource(
-                        if (graph.prefs.now(com.nocturne.music.feature.appearance.NowPlayingPrefs.Layout) == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) R.string.look_layout_vinyl
+                        if (layoutNow == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) R.string.look_layout_vinyl
                         else R.string.look_layout_default,
                     ),
                 )
             },
         )
-        AuMenuItem(
-            stringResource(R.string.look_vinyl_disc),
-            onClick = {
-                onDismiss()
-                onPickDisc()
-            },
-            icon = AuIcons.Album,
-            trailing = {
-                MenuValue(
-                    stringResource(
-                        if (graph.prefs.now(com.nocturne.music.feature.appearance.NowPlayingPrefs.Disc) == com.nocturne.music.feature.appearance.VinylDisc.PICTURE) R.string.look_disc_picture
-                        else R.string.look_disc_label,
-                    ),
-                )
-            },
-        )
+        if (layoutNow == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) {
+            AuMenuItem(
+                stringResource(R.string.look_vinyl_disc),
+                onClick = {
+                    onDismiss()
+                    onPickDisc()
+                },
+                icon = AuIcons.Album,
+                trailing = {
+                    MenuValue(
+                        stringResource(
+                            if (graph.prefs.now(com.nocturne.music.feature.appearance.NowPlayingPrefs.Disc) == com.nocturne.music.feature.appearance.VinylDisc.PICTURE) R.string.look_disc_picture
+                            else R.string.look_disc_label,
+                        ),
+                    )
+                },
+            )
+        }
         val sleep = action("sleep_timer")
         AuMenuPalette(
             state.palette.map { entry ->
