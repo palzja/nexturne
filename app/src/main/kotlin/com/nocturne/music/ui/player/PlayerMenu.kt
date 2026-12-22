@@ -32,9 +32,6 @@ import com.nocturne.music.feature.downloads.Downloads
 import com.nocturne.music.feature.library.PlayerOps
 import com.nocturne.music.feature.library.toDlState
 import com.nocturne.music.feature.library.toEntity
-import com.nocturne.music.feature.appearance.NowPlayingLayout
-import com.nocturne.music.feature.appearance.NowPlayingLayoutDialog
-import com.nocturne.music.feature.appearance.NowPlayingPrefs
 import com.nocturne.music.feature.menus.DetailsDialog
 import com.nocturne.music.feature.menus.DownloadMenuRow
 import com.nocturne.music.feature.menus.MenuContext
@@ -174,21 +171,6 @@ private fun PlayerMenu(
         offsetOpen = false
         graph.scope.launch { LyricsRepository.get(graph).setOffset(item.mediaId, ms) }
     }, onDismiss = { offsetOpen = false })
-    val layout by graph.prefs.state(NowPlayingPrefs.Layout)
-    var layoutOpen by remember(item.mediaId) { mutableStateOf(false) }
-    val layoutLabels = mapOf(
-        NowPlayingLayout.DEFAULT to stringResource(R.string.look_icon_default),
-        NowPlayingLayout.VINYL to stringResource(R.string.look_icon_piringan),
-        NowPlayingLayout.POSTER to stringResource(R.string.poster_title),
-        NowPlayingLayout.TAPE to stringResource(R.string.look_icon_tape),
-    )
-    if (layoutOpen) NowPlayingLayoutDialog(
-        current = layout,
-        onPick = { graph.prefs.put(NowPlayingPrefs.Layout, it) },
-        onDismiss = { layoutOpen = false },
-        title = stringResource(R.string.menus_now_playing_layout),
-        labels = { layoutLabels[it] ?: it.name },
-    )
     val pins by graph.prefs.state(QualityUpgrade.PinnedOriginal)
 
     AuPopupMenu(
@@ -327,7 +309,6 @@ private fun PlayerMenu(
                 }, icon = AuIcons.Restore)
             }
         }
-        AuMenuItem(stringResource(R.string.menus_now_playing_layout), onClick = { layoutOpen = true }, icon = AuIcons.Album)
         AuMenuItem(stringResource(R.string.menus_lyrics_offset), onClick = { offsetOpen = true }, icon = AuIcons.Lyrics)
         AuMenuItem(stringResource(R.string.menus_copy_log), onClick = {
             onDismiss()

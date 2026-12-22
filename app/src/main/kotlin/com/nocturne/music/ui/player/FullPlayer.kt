@@ -78,8 +78,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -133,16 +131,12 @@ import com.nocturne.music.core.feature.LocalPlayerSheet
 import com.nocturne.music.core.feature.PlayerSheetView
 import com.nocturne.music.core.feature.PlayerSlots
 import com.nocturne.music.feature.appearance.LookPrefs
-import com.nocturne.music.feature.appearance.NowPlayingLayout
-import com.nocturne.music.feature.appearance.NowPlayingPrefs
 import com.nocturne.music.feature.appearance.SliderStyle
-import com.nocturne.music.feature.lyrics.VinylLyricPreview
 import com.nocturne.music.graph
 import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.ui.components.Toasts
 import com.nocturne.music.ui.findActivity
 import com.nocturne.music.ui.icons.AuIcons
-import com.nocturne.music.ui.icons.PlayerSkinIcons
 import com.nocturne.music.ui.nav.Route
 import com.nocturne.music.ui.theme.Au
 import com.nocturne.music.ui.theme.MenuAnchor
@@ -172,20 +166,10 @@ internal fun formatTime(ms: Long): String {
     }
 }
 
-/**
- * The ink set of the player: ink, text-2, the divider, the primary (= ink in Netral) and on-primary.
- *
- * [onDark] is for a staged skin, whose backdrop is built from the artwork and is always dark: there the theme inks
- * would be dark text on a dark stage, which is why the controls used to disappear. White (with a soft divider) is what
- * the reference player uses over its staged backdrop.
- */
+/** The ink set of the player: ink, text-2, the divider, the primary (= ink in Netral) and on-primary. */
 @Composable
-internal fun playerInk(onDark: Boolean = false): PlayerInk {
+internal fun playerInk(): PlayerInk {
     val c = Au.colors
-    if (onDark) {
-        val ink = Color.White
-        return PlayerInk(ink, ink.copy(alpha = 0.72f), ink.copy(alpha = 0.16f), ink.copy(alpha = 0.94f), Color(0xFF141417))
-    }
     return PlayerInk(c.text, c.muted, c.line, c.accent, c.onAccent)
 }
 
@@ -216,7 +200,6 @@ fun FullPlayer(
     val fullCoverPref by prefs.state(LookPrefs.FullScreenCover)
     val sliderStyle by prefs.state(LookPrefs.Slider)
     val keepOn by prefs.state(LookPrefs.KeepScreenOn)
-    val nowPlayingLayout by prefs.state(NowPlayingPrefs.Layout)
     val hideStatusInFull by prefs.state(com.nocturne.music.feature.lyrics.LyricsPrefs.HideStatusBar)
 
     // the cover <-> lyrics motion (7D.2): the wanted state, its progress and the flying picture
@@ -228,13 +211,9 @@ fun FullPlayer(
     val queue = rememberQueueSheet()
     val lyricsSlot = PlayerSlots.lyrics
     // the cover keeps its look while the lyrics are open (it only flies away and back), so it is never built again
-    // a staged skin is always full-bleed, in both orientations: no card, no mat and no header over the stage art
-    val stagedSkin = nowPlayingLayout != NowPlayingLayout.DEFAULT
-    val fullBleed = (if (stagedSkin) true else fullCoverPref && !landscape) && !hideThumb
+    val fullBleed = fullCoverPref && !hideThumb && !landscape
     val lyricsFull = showLyrics && LyricsBridge.fullscreen
-    val ink = playerInk(onDark = stagedSkin)
-    // the lyrics view chooses its own colour; a staged skin needs white there too (its backdrop is dark)
-    androidx.compose.runtime.SideEffect { LyricsBridge.stagedInk = if (stagedSkin) ink.ink else null }
+    val ink = playerInk()
 
     sheet.flightAllowed = !landscape && !hideThumb && !showLyrics
     LyricsMorphEffects(morph, sheet, fullBleed)
@@ -242,10 +221,6 @@ fun FullPlayer(
     // the player stays composed after closing (hidden): each opening still starts like a fresh one, with the cover
     // shown and the queue and menu closed
     val sheetView = LocalPlayerSheet.current
-    // Any staged skin may turn the phone: the poster could not, because only Vinyl used to pass this gate.
-    val vinylOrientation = rememberVinylOrientation(
-        enabled = stagedSkin && !hideThumb && sheetView?.hidden?.value != true,
-    )
     LaunchedEffect(sheetView) {
         val hidden = sheetView?.hidden ?: return@LaunchedEffect
         snapshotFlow { hidden.value }.collect { h ->
@@ -292,18 +267,8 @@ fun FullPlayer(
                 },
             )
         } else {
-            val vinylStretch = if (nowPlayingLayout == NowPlayingLayout.VINYL && fullBleed) 112.dp else 0.dp
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))) {
-                Box(
-                    Modifier.weight(1f).fillMaxWidth().then(
-                        if (vinylStretch > 0.dp) Modifier.layout { measurable, constraints ->
-                            // Give the vinyl stage the empty band above the credits without moving the controls.
-                            val height = constraints.maxHeight + vinylStretch.roundToPx()
-                            val placeable = measurable.measure(constraints.copy(maxHeight = height))
-                            layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
-                        } else Modifier,
-                    ),
-                ) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
                     CoverLayer(player, sheet, item, hideThumb, fullBleed, ink, morph)
                     if (lyricsSlot != null && com.nocturne.music.feature.performance.PerfHooks.lyricsComposed(showLyrics)) LyricsLayer(player, lyricsSlot, morph)
                 }
@@ -322,35 +287,14 @@ fun FullPlayer(
             // the cover flying between its place and the title row's small cover
             LyricsFlight(morph, sheet)
             // the status scrim and the header of the full-bleed cover stay above the flying picture
-            // a staged skin shows its own credits, so the header is not drawn over the stage art
-            if (fullBleed) FullBleedTop(player, item, ink, morph, showHeader = !stagedSkin)
-            // a staged skin keeps its rail at five pills, so the rotate control sits in the free top corner instead
-            if (stagedSkin && !landscape && !lyricsFull) {
-                // the sheet's drag grip, over the stage art the way the reference draws it (the whole player is the
-                // drag target; this is the affordance, not a second gesture)
-                Box(
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .statusBarsPadding()
-                        .padding(top = 6.dp)
-                        .size(36.dp, 4.dp)
-                        .background(Color.White.copy(alpha = 0.35f), RoundedCornerShape(2.dp)),
-                )
-                Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 6.dp, end = 10.dp)) {
-                    com.nocturne.music.ui.components.GlassCircle(
-                        Icons.Rounded.ScreenRotation,
-                        stringResource(if (landscape) R.string.vinyl_portrait else R.string.vinyl_landscape),
-                        iconSize = 22.dp,
-                        enabled = vinylOrientation.toggle != null,
-                    ) { vinylOrientation.toggle?.invoke() }
-                }
-            }
+            // the status scrim and the header of the full-bleed cover stay above the flying picture
+            if (fullBleed) FullBleedTop(player, item, ink, morph)
         }
         // the action bar; the queue sheet itself is drawn by the host above the player (QueueLayer)
         AnimatedVisibility(
             // In landscape the action row lives at the foot of the right pane (see LandscapePlayer); the Default
             // layout keeps the row it always had.
-            !lyricsFull && (!landscape || !stagedSkin),
+            !lyricsFull,
             enter = slideInVertically { it } + fadeIn(),
             exit = shrinkVertically(shrinkTowards = Alignment.Top) + slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -424,7 +368,7 @@ private fun rememberCoverSheet(morph: LyricsMorph): PlayerSheetView? {
  * fade with the rest of the cover's parts, both ways. At the top of the player, like the cover area.
  */
 @Composable
-private fun FullBleedTop(player: PlayerConnection, item: MediaItem?, ink: PlayerInk, morph: LyricsMorph, showHeader: Boolean = true) {
+private fun FullBleedTop(player: PlayerConnection, item: MediaItem?, ink: PlayerInk, morph: LyricsMorph) {
     if (rememberIssue(player) != null) return
     val inner = rememberCoverSheet(morph)
     val gone = remember(morph) { derivedStateOf { morph.open && morph.progress.value >= 1f } }
@@ -441,11 +385,9 @@ private fun FullBleedTop(player: PlayerConnection, item: MediaItem?, ink: Player
         ) {
             val aspect = morph.coverAspect
             if (aspect > 0f) StatusScrim(item?.mediaMetadata?.artworkUri?.toString(), aspect)
-            if (showHeader) {
-                Column(Modifier.fillMaxWidth()) {
-                    Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-                    Header(player, ink.ink, overCover = true)
-                }
+            Column(Modifier.fillMaxWidth()) {
+                Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+                Header(player, ink.ink, overCover = true)
             }
         }
     }
@@ -545,42 +487,6 @@ fun PlayerBackgroundLayer(player: PlayerConnection, sheet: PlayerSheetState) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val bg = context.graph.prefs.state(LookPrefs.PlayerBg)
     Box(Modifier.fillMaxSize().background(c.background)) {
-        // A staged skin paints its own dark backdrop from the artwork's colour, the way the reference does: a single
-        // vertical gradient from 30 % of the cover colour into near-black. The user's "Latar pemutar" choice and the
-        // blurred-cover veil belong to the Default layout.
-        val staged = context.graph.prefs.now(NowPlayingPrefs.Layout) != com.nocturne.music.feature.appearance.NowPlayingLayout.DEFAULT
-        if (staged) {
-            val base = Color(0xFF141417)
-            // CoverColor is null until the app root has a stable cover colour to give; the stage keeps its base then
-            val tint = com.nocturne.music.ui.theme.CoverColor.current ?: base
-            val url = item?.mediaMetadata?.artworkUri?.toString()
-            val blurred = rememberBlurredCover(url)
-            Box(Modifier.fillMaxSize().background(base)) {
-                // the playing cover itself, blurred and enlarged, so every song gets its own backdrop; the gradient
-                // tinted with that cover's colour keeps the credits and the rail readable over the picture
-                if (blurred != null) {
-                    Image(
-                        blurred,
-                        null,
-                        contentScale = ContentScale.Crop,
-                        filterQuality = FilterQuality.Medium,
-                        modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.25f; scaleY = 1.25f; alpha = 0.92f },
-                    )
-                }
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(
-                            listOf(
-                                androidx.compose.ui.graphics.lerp(base, tint, 0.45f).copy(alpha = 0.90f),
-                                base.copy(alpha = 0.42f),
-                                base.copy(alpha = 0.90f),
-                            ),
-                        ),
-                    ),
-                )
-            }
-            return@Box
-        }
         if (slot != null) {
             slot(item, Modifier.fillMaxSize())
             return@Box
@@ -911,13 +817,6 @@ internal fun Modifier.fadeBottom(): Modifier =
 private fun CoverImage(player: PlayerConnection, item: MediaItem?, hideThumb: Boolean, current: Boolean, modifier: Modifier, morph: LyricsMorph? = null) {
     val c = Au.colors
     val context = LocalContext.current
-    val layout by context.graph.prefs.state(com.nocturne.music.feature.appearance.NowPlayingPrefs.Layout)
-    val hidden = LocalPlayerSheet.current?.hidden
-    val position = if (current && !hideThumb && layout != com.nocturne.music.feature.appearance.NowPlayingLayout.DEFAULT) {
-        rememberPositionState(player, paused = hidden)
-    } else {
-        null
-    }
     Box(modifier) {
         if (hideThumb) {
             Box(Modifier.fillMaxSize().background(c.surfaceHigh), contentAlignment = Alignment.Center) {
@@ -943,38 +842,7 @@ private fun CoverImage(player: PlayerConnection, item: MediaItem?, hideThumb: Bo
                 }
             },
         ) {
-            if (current && layout == com.nocturne.music.feature.appearance.NowPlayingLayout.POSTER) {
-                PosterStage(
-                    item = item,
-                    playing = player.isPlaying && hidden?.value != true,
-                    positionMs = position?.value ?: 0L,
-                    durationMs = player.durationMs.toLong(),
-                    onSeek = { player.seekTo(it) },
-                    modifier = Modifier.fillMaxSize(),
-                    // the poster card exists for its lyrics: the sung line is set big, its neighbours dim
-                    lyrics = { PosterLyrics(player, playerInk(onDark = true).ink, Modifier) },
-                )
-            } else if (current && layout == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) {
-                // the vinyl layout: the record and tonearm instead of the cover
-                VinylStage(
-                    item = item,
-                    playing = player.isPlaying && hidden?.value != true,
-                    modifier = Modifier.fillMaxSize(),
-                    positionMs = { position?.value ?: 0L },
-                    durationMs = player.durationMs.toLong(),
-                    onSeek = { player.seekTo(it) },
-                )
-            } else if (current && layout == com.nocturne.music.feature.appearance.NowPlayingLayout.TAPE) {
-                // the tape deck layout: two reels and the artwork in the window between them
-                TapeDeckStage(
-                    item = item,
-                    playing = player.isPlaying && hidden?.value != true,
-                    modifier = Modifier.fillMaxSize(),
-                    positionMs = { position?.value ?: 0L },
-                    durationMs = player.durationMs.toLong(),
-                    onSeek = { player.seekTo(it) },
-                )
-            } else {
+            run {
                 val artwork = PlayerSlots.artwork
                 if (current && artwork != null) {
                     artwork(item, Modifier.fillMaxSize())
@@ -986,7 +854,7 @@ private fun CoverImage(player: PlayerConnection, item: MediaItem?, hideThumb: Bo
     }
 }
 
-/** Vinyl uses credits beside a vertical action rail; Default and lyrics retain the seek/times/transport stack. */
+/** The control stack under the cover: credits, the seek bar and times, the transport row and the volume row. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ColumnScope.Controls(
@@ -1008,45 +876,6 @@ private fun ColumnScope.Controls(
     landscape: Boolean = false,
     onToggleOrientation: (() -> Unit)? = null,
 ) {
-    val layout by graph.prefs.state(NowPlayingPrefs.Layout)
-    val hideThumbnail by graph.prefs.state(LookPrefs.HideThumbnail)
-    // Every staged skin (Vinyl, Poster, and the ones that come after) draws the same controls; Default keeps its own.
-    val staged = layout != NowPlayingLayout.DEFAULT
-    if (staged && !hideThumbnail) {
-        val config = LocalConfiguration.current
-        StagedControls(
-            player = player,
-            graph = graph,
-            item = item,
-            ink = ink,
-            // ReChord's landscape pane is "compact" only on a short window (under 440 dp tall); the portrait column is
-            // compact on a short phone. Passing landscape=true for every landscape window made the play glyph small.
-            compact = if (landscape) config.screenHeightDp < 440 else config.screenHeightDp < 620,
-            landscape = landscape,
-            onToggleOrientation = onToggleOrientation,
-            onMore = onMore,
-            title = {
-                TitleBlock(player, graph, item, ink, glass, false, open, onCollapse, onMore, morph,
-                    showActions = false, horizontalPadding = 0.dp)
-            },
-            lyricLine = {
-                // one line: the staged control block gives the lyric slot a fixed 32 dp; landscape sets it as the
-                // reference's 16 sp strip instead of the portrait headline
-                VinylLyricPreview(player, toggleLyrics, compact = config.screenHeightDp < 620, singleLine = true, strip = landscape)
-            },
-            footer = {
-                if (volume) VolumeRow(player, ink, ios = sliderStyle == SliderStyle.IOS)
-                Spacer(Modifier.height(4.dp))
-                // the output caption sits in its own 20 dp band under the volume row, so it cannot ride over the slider
-                Box(Modifier.fillMaxWidth().height(20.dp)) {
-                    QualityLabel(player, 0L, Au.type.caption, ink.sub, ink.rest, Modifier.matchParentSize())
-                }
-                Spacer(Modifier.height(6.dp))
-            },
-        )
-        // Seeking belongs to the record/tonearm, not the Default layout's horizontal seek and transport rows.
-        return
-    }
     TitleBlock(player, graph, item, ink, glass, showLyrics, open, onCollapse, onMore, morph)
     if (morph != null) {
         SmallLineSlot(player, morph, hasLyrics, toggleLyrics)
@@ -1499,14 +1328,14 @@ private fun Transport(player: PlayerConnection, ink: PlayerInk, glass: Boolean) 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TransportButton(AuIcons.Shuffle, stringResource(R.string.shuffle), shuffleTint, 26.dp, 48.dp, 0.92f) { player.toggleShuffle() }
-            TransportButton(PlayerSkinIcons.Previous, stringResource(R.string.look_previous), ink.ink.copy(alpha = if (canPrev) 1f else 0.38f), if (glass) 42.dp else 34.dp, if (glass) 64.dp else 48.dp, if (glass) 0.86f else 0.92f) {
+            TransportButton(AuIcons.Previous, stringResource(R.string.look_previous), ink.ink.copy(alpha = if (canPrev) 1f else 0.38f), if (glass) 42.dp else 34.dp, if (glass) 64.dp else 48.dp, if (glass) 0.86f else 0.92f) {
                 player.previous()
             }
             val icon =
                 when {
                     ended -> AuIcons.Replay
-                    player.isPlaying -> PlayerSkinIcons.Pause
-                    else -> PlayerSkinIcons.Play
+                    player.isPlaying -> AuIcons.Pause
+                    else -> AuIcons.Play
                 }
             val playPress = remember { MutableInteractionSource() }
             val shape = if (glass) CircleShape else RoundedCornerShape(16.dp)
@@ -1527,7 +1356,7 @@ private fun Transport(player: PlayerConnection, ink: PlayerInk, glass: Boolean) 
                     Icon(i, stringResource(R.string.look_play_pause), tint = if (glass) ink.ink else ink.onButton, modifier = Modifier.size(if (glass) 56.dp else 38.dp))
                 }
             }
-            TransportButton(PlayerSkinIcons.Next, stringResource(R.string.look_next), ink.ink.copy(alpha = if (canNext) 1f else 0.38f), if (glass) 42.dp else 34.dp, if (glass) 64.dp else 48.dp, if (glass) 0.86f else 0.92f) {
+            TransportButton(AuIcons.Next, stringResource(R.string.look_next), ink.ink.copy(alpha = if (canNext) 1f else 0.38f), if (glass) 42.dp else 34.dp, if (glass) 64.dp else 48.dp, if (glass) 0.86f else 0.92f) {
                 val c = player.controller
                 if (c != null && (c.playbackState == androidx.media3.common.Player.STATE_IDLE || c.playbackState == androidx.media3.common.Player.STATE_ENDED)) {
                     c.prepare()
@@ -1603,22 +1432,12 @@ private fun LandscapePlayer(
     val status = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
     val nav = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val vertical = maxOf(status, nav)
-    val layout by graph.prefs.state(NowPlayingPrefs.Layout)
-    val staged = layout != NowPlayingLayout.DEFAULT
     // with the lyrics open the controls keep 0.8 of the lyrics' width (was 0.65: the song's title in the compact header
     // was cut to a few letters on a phone held sideways)
     val controlsWeight by animateFloatAsState(if (showLyrics) 0.8f else 1f, label = "weight")
     // a phone held sideways (under 480 dp tall) has no room for the volume row: it was squeezed into a bare bar without
     // its buttons; the phone's own volume keys do that job. Tablets keep it.
     val volume = LocalConfiguration.current.screenHeightDp >= 480
-    // LandscapePlayer.kt:405-478 - a phone-height window tightens the sleeve's margins, the footer and the gaps.
-    val compactScreen = LocalConfiguration.current.screenHeightDp < 440
-    val footerBottom = if (compactScreen) 8.dp else 20.dp
-    val sleeveTop = maxOf(status, if (compactScreen) 10.dp else 16.dp)
-    val sleeveStart = if (compactScreen) 10.dp else 18.dp
-    val sleeveEnd = if (compactScreen) 8.dp else 14.dp
-    val sleeveBottom = nav + if (compactScreen) 6.dp else 14.dp
-
     // The sleeve, or the lyrics in its place: the left column is the same whichever of the two it shows.
     val stage: @Composable (Modifier) -> Unit = { fill ->
         AnimatedContent(showLyrics && lyricsSlot != null, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "landLyrics") { lyrics ->
@@ -1629,7 +1448,7 @@ private fun LandscapePlayer(
                 if (issue != null) {
                     PlaybackErrorView(player, issue, ink, Modifier.fillMaxSize().padding(32.dp))
                 } else {
-                    CoverPager(player, sheet, item, hideThumb, fullBleed = staged, side = null)
+                    CoverPager(player, sheet, item, hideThumb, fullBleed = false, side = null)
                 }
             }
         }
@@ -1646,30 +1465,14 @@ private fun LandscapePlayer(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .padding(
-                        top = if (staged) sleeveTop else vertical,
-                        start = if (staged) sleeveStart else 0.dp,
-                        end = if (staged) sleeveEnd else 0.dp,
-                        bottom = if (staged) sleeveBottom else vertical + 24.dp + 65.dp,
-                    ),
+                    .padding(top = vertical, bottom = vertical + 24.dp + 65.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (staged) {
-                    // A square sleeve, not a pane: the stage takes whichever axis runs out first, and the action row
-                    // sits under it. Drawing the stage edge to edge is what made landscape look blown up and cut off.
-                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        val side = minOf(maxWidth, maxHeight)
-                        Box(Modifier.size(side), contentAlignment = Alignment.Center) { stage(Modifier.fillMaxSize()) }
-                    }
-                    Spacer(Modifier.height(if (compactScreen) 6.dp else 12.dp))
-                    dock()
-                } else {
-                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        val frame = 40.dp
-                        val side = (minOf(maxWidth, maxHeight) - frame).coerceAtLeast(0.dp)
-                        Box(Modifier.size(side + 40.dp), contentAlignment = Alignment.Center) {
-                            CoverPager(player, sheet, item, hideThumb, fullBleed = false, side = side)
-                        }
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val frame = 40.dp
+                    val side = (minOf(maxWidth, maxHeight) - frame).coerceAtLeast(0.dp)
+                    Box(Modifier.size(side + 40.dp), contentAlignment = Alignment.Center) {
+                        CoverPager(player, sheet, item, hideThumb, fullBleed = false, side = side)
                     }
                 }
             }
@@ -1677,10 +1480,7 @@ private fun LandscapePlayer(
                 Modifier
                     .weight(controlsWeight)
                     .fillMaxHeight()
-                    .padding(
-                        top = if (staged) status + 24.dp else status,
-                        bottom = if (staged) nav + footerBottom else 0.dp,
-                    ),
+                    .padding(top = status),
             ) {
                 Spacer(Modifier.weight(1f))
                 Controls(
@@ -1688,25 +1488,6 @@ private fun LandscapePlayer(
                     lyricsSlot != null, toggleLyrics, volume = volume, landscape = true, onToggleOrientation = onToggleOrientation,
                 )
                 Spacer(Modifier.weight(1f))
-            }
-        }
-        // the sheet's drag handle, where the reference draws it
-        if (staged) {
-            Box(
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = status)
-                    .width(96.dp)
-                    .height(24.dp),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                Box(
-                    Modifier
-                        .offset(y = 8.dp)
-                        .width(38.dp)
-                        .height(5.dp)
-                        .background(Color.White.copy(alpha = 0.70f), RoundedCornerShape(3.dp)),
-                )
             }
         }
     }

@@ -112,8 +112,6 @@ fun LyricsPanel(player: PlayerConnection, modifier: Modifier) {
         onToggleFullscreen = {
             com.nocturne.music.ui.player.LyricsBridge.fullscreen = !com.nocturne.music.ui.player.LyricsBridge.fullscreen
         },
-        // a staged skin's backdrop is dark, so its lyrics have to be light; Default keeps the theme ink
-        ink = com.nocturne.music.ui.player.LyricsBridge.stagedInk ?: Au.colors.text,
     )
 }
 

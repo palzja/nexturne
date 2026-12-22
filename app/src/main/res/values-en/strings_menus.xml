@@ -121,8 +121,7 @@
     <string name="menus_desc_later_add">Add to Episodes for later</string>
     <string name="menus_desc_sync">Match it with YouTube Music</string>
     <string name="menus_desc_share_local">As a link or a list of titles</string>
-    <string name="menus_now_playing_layout">Now Playing layout</string>
-    <string name="menus_upgrade_quality">Upgrade quality</string>
+        <string name="menus_upgrade_quality">Upgrade quality</string>
     <string name="menus_revert_original">Revert to original</string>
     <string name="menus_pin_short">Pin</string>
     <string name="menus_unpin_short">Unpin</string>
