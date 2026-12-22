@@ -81,7 +81,7 @@ fun PosterLyrics(player: PlayerConnection, ink: Color, modifier: Modifier = Modi
     val accent = CoverColor.current ?: ink
     val wordBase = Au.type.playerHeadline
     val neighbourStyle = Au.type.item.copy(lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
-    val wordGap = (PosterBaseSize.value * 0.26f).sp
+    val wordGap = (PosterBaseSize.value * 0.26f).dp
 
     Column(
         modifier.fillMaxWidth(),
