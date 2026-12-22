@@ -258,7 +258,7 @@ fun FullPlayer(
         if (landscape) {
             LandscapePlayer(
                 player, graph, sheet, item, ink, sliderStyle, glass, hideThumb, showLyrics, lyricsSlot,
-                open, { vinylOrientation.cleanup(); onCollapse() }, onMore, { morph.toggle() }, vinylOrientation.toggle,
+                open, onCollapse, onMore, { morph.toggle() }, null,
                 dock = {
                     QueueDock(
                         state = queue, player = player, graph = graph, ink = ink, lyricsOpen = showLyrics,
@@ -274,13 +274,13 @@ fun FullPlayer(
                 }
                 Controls(
                     player, graph, item, ink, sliderStyle, glass, showLyrics, lyricsFull, open,
-                    onCollapse = { vinylOrientation.cleanup(); onCollapse() },
+                    onCollapse = onCollapse,
                     onMore = onMore,
                     hasLyrics = lyricsSlot != null,
                     toggleLyrics = { morph.toggle() },
                     morph = morph,
                     landscape = landscape,
-                    onToggleOrientation = vinylOrientation.toggle,
+                    onToggleOrientation = null,
                 )
                 Spacer(Modifier.height(dockSpace + if (lyricsFull) 0.dp else navInset))
             }
