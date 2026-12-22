@@ -241,4 +241,5 @@
     <string name="look_panel_title">Control panel</string>
     <string name="look_panel_volume">Volume</string>
     <string name="look_panel_left">%1$s left</string>
+    <string name="look_playing_from">Playing from %1$s</string>
 </resources>

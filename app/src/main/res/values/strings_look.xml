@@ -240,4 +240,5 @@
     <string name="look_panel_title">Panel kontrol</string>
     <string name="look_panel_volume">Volume</string>
     <string name="look_panel_left">%1$s tersisa</string>
+    <string name="look_playing_from">Diputar dari %1$s</string>
 </resources>

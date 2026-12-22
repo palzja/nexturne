@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,19 +14,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -34,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -42,6 +48,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
@@ -49,6 +57,7 @@ import androidx.media3.common.Player
 import com.nocturne.music.AppGraph
 import com.nocturne.music.R
 import com.nocturne.music.core.feature.LocalPlayerSheet
+import com.nocturne.music.feature.appearance.SliderStyle
 import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.ui.icons.PlayerSkinIcons
 import com.nocturne.music.ui.theme.Au
@@ -56,15 +65,10 @@ import com.nocturne.music.ui.theme.MenuAnchor
 import com.nocturne.music.ui.theme.pressScale
 
 /**
- * The staged player's controls: credits on the left, a rail of pills on the right, and the footer under both.
- *
- * Shared by every staged skin (Vinyl, Poster, and the ones added after it), so all of them put the same button at the
- * same place with the same size; only the stage above them changes. The pill numbers are the reference player's:
- * a 52 dp wide pill whose height is 92 % of that (47.84 dp), a 46 × 38.84 dp capsule inside it filled with the
- * artwork accent at 13 % alpha, no gap between pills in the column, and the menu → like → previous → play → next
- * order from top to bottom. There is no scrubber row here: a staged skin seeks through its own stage (the tonearm on
- * vinyl, the rim on poster).
+ * The staged player's controls: portrait keeps the credits beside a five-pill rail; landscape stacks the credits,
+ * origin caption, lyric line, scrubber and three-glyph transport like the reference player.
  */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun StagedControls(
     player: PlayerConnection,
@@ -128,16 +132,11 @@ internal fun StagedControls(
             player.isPlaying -> PlayerSkinIcons.Pause
             else -> PlayerSkinIcons.Play
         }
-
-    val orientationButton: @Composable () -> Unit = {
-        StagedPill(
-            icon = Icons.Rounded.ScreenRotation,
-            label = stringResource(if (landscape) R.string.vinyl_portrait else R.string.vinyl_landscape),
-            ink = ink,
-            enabled = onToggleOrientation != null,
-            onClick = { onToggleOrientation?.invoke() },
-        )
+    val source = remember(item?.mediaId, player.queueTitle) {
+        player.queueTitle?.takeIf { it.isNotBlank() } ?: item?.mediaMetadata?.albumTitle?.toString()
     }
+    val duration = player.durationMs
+
     val menuButton: @Composable () -> Unit = {
         StagedPill(
             icon = Icons.Rounded.MoreHoriz,
@@ -189,29 +188,103 @@ internal fun StagedControls(
         )
     }
 
-    Column(modifier.fillMaxWidth()) {
-        if (landscape) {
-            // The landscape pane scrolls as a whole, so the controls become one row instead of a rail.
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                CompositionLocalProvider(LocalContentColor provides ink.ink, LocalTextStyle provides Au.type.item) {
-                    title()
+    if (landscape) {
+        Column(
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    CompositionLocalProvider(LocalContentColor provides ink.ink, LocalTextStyle provides Au.type.item) {
+                        title()
+                    }
                 }
-                LyricSlot(ink) { lyricLine() }
+                DiscButton(
+                    icon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    label = stringResource(R.string.look_like),
+                    ink = ink,
+                    enabled = item != null,
+                    selected = liked,
+                    onClick = { if (item != null) toggleLike(graph, item, !liked) },
+                )
+                Spacer(Modifier.width(8.dp))
+                DiscButton(
+                    icon = Icons.Rounded.MoreHoriz,
+                    label = stringResource(R.string.look_player_menu),
+                    ink = ink,
+                    enabled = item != null,
+                    modifier = Modifier.onGloballyPositioned { moreBox[0] = it },
+                    onClick = more,
+                )
             }
-            Spacer(Modifier.height(8.dp))
+            if (!source.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    stringResource(R.string.look_playing_from, source),
+                    style = Au.type.label,
+                    color = ink.ink.copy(alpha = 0.55f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Spacer(Modifier.height(if (compact) 2.dp else 10.dp))
+            LyricSlot(ink) { lyricLine() }
+            PlayerSeekBar(
+                progress = { if (duration > 0) position.value.toFloat() / duration else 0f },
+                style = SliderStyle.IOS,
+                glass = false,
+                played = ink.ink,
+                unplayed = Color.White.copy(alpha = 0.25f),
+                thumb = ink.ink,
+                enabled = duration > 0,
+                onScrub = {},
+                onSeek = { player.seekTo((it * duration).toLong()) },
+            )
+            Spacer(Modifier.height(if (compact) 0.dp else 8.dp))
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                previousButton()
-                playButton()
-                nextButton()
-                likeButton()
-                menuButton()
-                orientationButton()
+                TransportGlyph(
+                    icon = PlayerSkinIcons.Previous,
+                    label = stringResource(R.string.look_previous),
+                    ink = ink,
+                    iconSize = 44.dp,
+                    touchSize = 53.dp,
+                    enabled = canPrevious,
+                    heightScale = 0.85f,
+                    onClick = { player.previous() },
+                )
+                TransportGlyph(
+                    icon = playIcon,
+                    label = stringResource(R.string.look_play_pause),
+                    ink = ink,
+                    iconSize = if (compact) 58.dp else 74.dp,
+                    touchSize = if (compact) 76.dp else 92.dp,
+                    enabled = ready,
+                    onClick = { player.playPauseOrReplay() },
+                )
+                TransportGlyph(
+                    icon = PlayerSkinIcons.Next,
+                    label = stringResource(R.string.look_next),
+                    ink = ink,
+                    iconSize = 44.dp,
+                    touchSize = 53.dp,
+                    enabled = canNext,
+                    heightScale = 0.85f,
+                    onClick = { player.next() },
+                )
             }
-        } else {
+            Spacer(Modifier.height(if (compact) 0.dp else 12.dp))
+            Box(Modifier.fillMaxWidth()) { footer() }
+        }
+    } else {
+        Column(modifier.fillMaxWidth()) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.Bottom,
@@ -224,36 +297,30 @@ internal fun StagedControls(
                     CompositionLocalProvider(LocalContentColor provides ink.ink, LocalTextStyle provides Au.type.item) {
                         title()
                     }
+                    if (!source.isNullOrBlank()) {
+                        Text(
+                            stringResource(R.string.look_playing_from, source),
+                            style = Au.type.label,
+                            color = ink.ink.copy(alpha = 0.55f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     LyricSlot(ink) { lyricLine() }
                 }
-                if (compact) {
-                    // Two shorter columns instead of a rail that would not fit beside the credits.
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            menuButton()
-                            likeButton()
-                            previousButton()
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            playButton()
-                            nextButton()
-                        }
-                    }
-                } else {
-                    // five pills, as the reference stacks them; the rotate pill moved to the corner of the stage
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        menuButton()
-                        likeButton()
-                        previousButton()
-                        playButton()
-                        nextButton()
-                    }
-                }
+                PillRail(
+                    compact = compact,
+                    menu = menuButton,
+                    like = likeButton,
+                    previous = previousButton,
+                    play = playButton,
+                    next = nextButton,
+                )
             }
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) { footer() }
+            Spacer(Modifier.height(6.dp))
         }
-        Spacer(Modifier.height(6.dp))
-        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) { footer() }
-        Spacer(Modifier.height(6.dp))
     }
 }
 
@@ -267,10 +334,52 @@ private fun LyricSlot(ink: PlayerInk, line: @Composable () -> Unit) {
     }
 }
 
+private val LocalPillWidth = compositionLocalOf { 52.dp }
+
 /**
- * One pill of the rail: a 52 dp wide, 47.84 dp tall touch target whose 46 × 38.84 dp capsule is the artwork accent at
- * 13 % alpha. Transport glyphs are drawn at 22 dp and the vector icons at 23 dp, as the reference sizes them.
+ * Five pills beside the portrait credits, sized to the reference's adaptive row: the width is the available width
+ * split five ways, clamped between 36 and 52 dp, and the height is 92 % of it clamped between 38 and 48 dp.
  */
+@Composable
+private fun PillRail(
+    compact: Boolean,
+    menu: @Composable () -> Unit,
+    like: @Composable () -> Unit,
+    previous: @Composable () -> Unit,
+    play: @Composable () -> Unit,
+    next: @Composable () -> Unit,
+) {
+    BoxWithConstraints {
+        val count = 5
+        val gap = if (maxWidth < 290.dp) 2.dp else 4.dp
+        val pillWidth = ((maxWidth - gap * (count - 1)) / count).coerceIn(36.dp, 52.dp)
+        CompositionLocalProvider(LocalPillWidth provides pillWidth) {
+            if (compact) {
+                Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Bottom) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap)) {
+                        menu()
+                        like()
+                        previous()
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap)) {
+                        play()
+                        next()
+                    }
+                }
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap)) {
+                    menu()
+                    like()
+                    previous()
+                    play()
+                    next()
+                }
+            }
+        }
+    }
+}
+
+/** One pill of the rail; the capsule inside leaves 3 dp either side and 4.5 dp above and below. */
 @Composable
 private fun StagedPill(
     icon: ImageVector,
@@ -283,17 +392,25 @@ private fun StagedPill(
     onClick: () -> Unit,
 ) {
     val interactions = remember { MutableInteractionSource() }
+    val pillWidth = LocalPillWidth.current
+    val pillHeight = (pillWidth * 0.92f).coerceIn(38.dp, 48.dp)
+    val iconSize: Dp =
+        if (drawable) {
+            if (pillWidth < 44.dp) 19.dp else 22.dp
+        } else {
+            if (pillWidth < 44.dp) 20.dp else 23.dp
+        }
     val active = selected == true
-    val capsule = when {
-        active -> ink.button.copy(alpha = 0.22f)
-        enabled -> ink.button.copy(alpha = 0.13f)
-        else -> ink.button.copy(alpha = 0.05f)
-    }
-    val iconSize: Dp = if (drawable) 22.dp else 23.dp
+    val capsule =
+        when {
+            active -> ink.button.copy(alpha = 0.22f)
+            enabled -> ink.button.copy(alpha = 0.13f)
+            else -> ink.button.copy(alpha = 0.05f)
+        }
     Box(
         modifier
-            .width(PillWidth)
-            .height(pillHeight())
+            .width(pillWidth)
+            .height(pillHeight)
             .pressScale(interactions, normal = 0.84f)
             .clip(CircleShape)
             .clickable(
@@ -308,8 +425,8 @@ private fun StagedPill(
     ) {
         Box(
             Modifier
-                .width(PillWidth - 6.dp)
-                .height(pillHeight() - 9.dp)
+                .width(pillWidth - 6.dp)
+                .height(pillHeight - 9.dp)
                 .background(capsule, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
@@ -323,8 +440,76 @@ private fun StagedPill(
     }
 }
 
-/** 52 dp wide pill; the capsule inside leaves 3 dp either side. */
-private val PillWidth = 52.dp
+/** Like and menu in the landscape credits row: a 40 dp ink-tinted disc with a 22 dp glyph. */
+@Composable
+private fun DiscButton(
+    icon: ImageVector,
+    label: String,
+    ink: PlayerInk,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    selected: Boolean? = null,
+    onClick: () -> Unit,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    Box(
+        modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(ink.ink.copy(alpha = 0.12f))
+            .clickable(
+                interactionSource = interactions,
+                indication = ripple(),
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics { if (selected != null) this.selected = selected },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            label,
+            tint = ink.ink.copy(alpha = if (enabled) 1f else 0.32f),
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
 
-/** The reference's pill height: 92 % of its width, clamped between 38 and 48 dp. */
-private fun pillHeight(): Dp = (PillWidth.value * 0.92f).coerceIn(38f, 48f).dp
+/** One glyph of the landscape transport: a touch-sized box with a press-scale and ripple, and the icon inside. */
+@Composable
+private fun TransportGlyph(
+    icon: ImageVector,
+    label: String,
+    ink: PlayerInk,
+    iconSize: Dp,
+    touchSize: Dp,
+    enabled: Boolean,
+    heightScale: Float = 1f,
+    onClick: () -> Unit,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    Box(
+        Modifier
+            .size(touchSize)
+            .pressScale(interactions, normal = 0.84f)
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = interactions,
+                indication = ripple(),
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = ink.ink.copy(alpha = if (enabled) 1f else 0.32f),
+            modifier = Modifier
+                .size(iconSize)
+                .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier),
+        )
+    }
+}

@@ -43,6 +43,7 @@ import androidx.media3.common.MediaItem
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.nocturne.music.ui.theme.Au
+import com.nocturne.music.ui.theme.CoverColor
 
 /**
  * The poster Now Playing stage (portrait only).
@@ -65,6 +66,10 @@ fun PosterStage(
     lyrics: (@Composable () -> Unit)? = null,
 ) {
     val colors = Au.colors
+    val cover = CoverColor.current
+    val accent = cover ?: colors.text
+    // Without a cover colour, keep the page-colour scrim so the white lyrics stay legible.
+    val scrim = cover ?: colors.background
     val context = LocalContext.current
     val insetPx = with(LocalDensity.current) { PosterRimDrop.toPx() }
     val uri = item?.mediaMetadata?.artworkUri
@@ -91,6 +96,7 @@ fun PosterStage(
     val expandedNow = rememberUpdatedState(expanded)
     val activeNow = rememberUpdatedState(active)
     val colorsNow = rememberUpdatedState(colors)
+    val accentNow = rememberUpdatedState(accent)
 
     Box(modifier) {
         Box(Modifier.fillMaxSize().clipToBounds()) {
@@ -111,7 +117,7 @@ fun PosterStage(
                 Box(
                     Modifier.align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, colors.background.copy(alpha = 0.78f))))
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, scrim.copy(alpha = 0.78f))))
                         .padding(horizontal = 20.dp, vertical = 14.dp),
                 ) { lyrics() }
             }
@@ -153,12 +159,13 @@ fun PosterStage(
                         onDrawBehind {
                             val progress = progressNow.value.coerceIn(0f, 1f)
                             val expand = expandedNow.value
-                            val accent = activeNow.value
+                            val energy = activeNow.value
                             val ink = colorsNow.value.text
-                            val stroke = (2.1f + 2.6f * expand).dp.toPx()
+                            val tint = accentNow.value
+                            val stroke = (4.2f + 2.8f * expand).dp.toPx()
                             drawPath(
                                 path = arc.path,
-                                color = ink.copy(alpha = 0.30f + 0.15f * accent),
+                                color = ink.copy(alpha = 0.59f),
                                 style = Stroke(stroke, cap = StrokeCap.Round),
                             )
                             if (measure.length > 0f) {
@@ -166,12 +173,12 @@ fun PosterStage(
                                 if (measure.getSegment(0f, measure.length * progress, played, true)) {
                                     drawPath(
                                         path = played,
-                                        color = ink.copy(alpha = 0.60f + 0.40f * accent),
+                                        color = tint,
                                         style = Stroke(stroke, cap = StrokeCap.Round),
                                     )
                                 }
                                 drawCircle(
-                                    color = ink.copy(alpha = 0.50f + 0.50f * accent),
+                                    color = tint.copy(alpha = 0.50f + 0.50f * energy),
                                     radius = (2.5f + 1.5f * expand).dp.toPx(),
                                     center = measure.getPosition(measure.length * progress),
                                 )

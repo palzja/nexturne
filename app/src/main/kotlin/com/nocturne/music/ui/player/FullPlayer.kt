@@ -320,6 +320,16 @@ fun FullPlayer(
             if (fullBleed) FullBleedTop(player, item, ink, morph, showHeader = !stagedSkin)
             // a staged skin keeps its rail at five pills, so the rotate control sits in the free top corner instead
             if (stagedSkin && !landscape && !lyricsFull) {
+                // the sheet's drag grip, over the stage art the way the reference draws it (the whole player is the
+                // drag target; this is the affordance, not a second gesture)
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(top = 6.dp)
+                        .size(36.dp, 4.dp)
+                        .background(Color.White.copy(alpha = 0.35f), RoundedCornerShape(2.dp)),
+                )
                 Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 6.dp, end = 10.dp)) {
                     com.nocturne.music.ui.components.GlassCircle(
                         Icons.Rounded.ScreenRotation,
@@ -1001,7 +1011,9 @@ private fun ColumnScope.Controls(
             graph = graph,
             item = item,
             ink = ink,
-            compact = config.orientation == Configuration.ORIENTATION_LANDSCAPE || config.screenHeightDp < 620,
+            // ReChord's landscape pane is "compact" only on a short window (under 440 dp tall); the portrait column is
+            // compact on a short phone. Passing landscape=true for every landscape window made the play glyph small.
+            compact = if (landscape) config.screenHeightDp < 440 else config.screenHeightDp < 620,
             landscape = landscape,
             onToggleOrientation = onToggleOrientation,
             onMore = onMore,
@@ -1425,7 +1437,7 @@ private fun ArtistLine(item: MediaItem?, ink: PlayerInk, glass: Boolean, onArtis
             }
         }
         Text(
-            meta.artist?.toString().orEmpty(),
+            meta.artist?.toString().orEmpty().capitalizedCredits(),
             style = if (glass) Au.type.item.copy(fontWeight = FontWeight.Medium) else Au.type.item,
             color = if (glass) ink.button.copy(alpha = 0.80f) else ink.sub,
             maxLines = 1,
@@ -1445,6 +1457,15 @@ private fun ArtistLine(item: MediaItem?, ink: PlayerInk, glass: Boolean, onArtis
         )
     }
 }
+
+/**
+ * YouTube sometimes spells a credit line in lower case. The player shows a credit line, not a raw tag, so a name that
+ * starts with a lower-case letter gets its first letter raised; anything already capitalised stays as it is.
+ */
+private fun String.capitalizedCredits(): String =
+    split(", ").joinToString(", ") { name ->
+        name.replaceFirstChar { if (it.isLowerCase()) it.uppercase() else it.toString() }
+    }
 
 /**
  * The transport row (7B.10): shuffle and repeat 26 dp in 48 dp, previous / next 42 dp in 64 dp circles, play 56 dp in
@@ -1610,13 +1631,22 @@ private fun LandscapePlayer(
                 }
             }
         }
-        Column(Modifier.weight(controlsWeight).fillMaxHeight().padding(top = status)) {
-            Spacer(Modifier.weight(1f))
+        // A staged skin's controls bring their own vertical scroll (VinylControls); the Default layout keeps its
+        // controls centred between two weights.
+        val staged = layout != NowPlayingLayout.DEFAULT
+        Column(
+            Modifier
+                .weight(controlsWeight)
+                .fillMaxHeight()
+                .padding(top = status)
+                .then(if (staged) Modifier.padding(bottom = 12.dp) else Modifier),
+        ) {
+            if (!staged) Spacer(Modifier.weight(1f))
             Controls(
                 player, graph, item, ink, sliderStyle, glass, showLyrics, false, open, onCollapse, onMore,
                 lyricsSlot != null, toggleLyrics, volume = volume, landscape = true, onToggleOrientation = onToggleOrientation,
             )
-            Spacer(Modifier.weight(1f))
+            if (!staged) Spacer(Modifier.weight(1f))
         }
     }
 }

@@ -1,53 +1,62 @@
 package com.nocturne.music.ui.player
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import com.nocturne.engine.lyrics.LyricLine
+import com.nocturne.engine.lyrics.LyricsTimeline
+import com.nocturne.music.feature.lyrics.LyricsRepository
 import com.nocturne.music.feature.lyrics.LyricsState
 import com.nocturne.music.graph
 import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.ui.theme.Au
+import com.nocturne.music.ui.theme.CoverColor
 
 /**
  * The poster stage's lyrics: the line being sung is drawn big, the line before and after stay small and dim, and the
- * words of the current line grow in one by one as their own timing starts (word-timed lyrics), or fill in word by word
- * across the line when only the line has a stamp.
+ * words of the current line light up in the cover's accent as their own timing starts (word-timed lyrics), or fill in
+ * word by word across the line when only the line has a stamp.
  *
  * This is the "expressive" treatment the poster card exists for: the words are the artwork, so the current line is set
- * in a heavy weight with per-word sizes (a short word is emphasised, a long one is kept small), and each new line
- * scales and fades in instead of the text simply swapping.
+ * in a heavy weight with per-word sizes (one short word is emphasised, a long one is kept small), and each new line
+ * scales and fades in instead of the text simply swapping. The proportions follow ReChord's PosterExpressiveLyrics.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PosterLyrics(player: PlayerConnection, ink: Color, modifier: Modifier = Modifier) {
     val graph = LocalContext.current.graph
-    val repo = remember(graph) { com.nocturne.music.feature.lyrics.LyricsRepository.get(graph) }
+    val repo = remember(graph) { LyricsRepository.get(graph) }
     val item: MediaItem? = player.current
     if (item == null) return
     val state by remember(repo, item.mediaId) { repo.state(item, lookUp = false) }.collectAsState(initial = LyricsState.Loading)
@@ -59,7 +68,7 @@ fun PosterLyrics(player: PlayerConnection, ink: Color, modifier: Modifier = Modi
     val time by produceState(player.positionMs() + lyrics.offsetMs, item.mediaId) {
         while (true) {
             value = player.positionMs() + lyrics.offsetMs
-            androidx.compose.runtime.withFrameNanos { }
+            withFrameNanos { }
         }
     }
 
@@ -68,45 +77,75 @@ fun PosterLyrics(player: PlayerConnection, ink: Color, modifier: Modifier = Modi
     val current = timeline.lines.getOrNull(currentIndex)
     val previous = previousMain(timeline, currentIndex)?.let { timeline.lines[it].text }
     val next = nextMain(timeline, currentIndex)?.let { timeline.lines[it].text }
+    // Sung words take the cover's colour; everything else keeps the stage ink, dimmed like the reference.
+    val accent = CoverColor.current ?: ink
+    val wordBase = Au.type.playerHeadline
+    val neighbourStyle = Au.type.item.copy(lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
+    val wordGap = (PosterBaseSize.value * 0.26f).sp
 
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(PosterNeighbourGap),
+    ) {
         if (!previous.isNullOrBlank()) {
             Text(
                 previous,
-                style = Au.type.small,
-                color = ink.copy(alpha = 0.38f),
+                style = neighbourStyle,
+                color = ink.copy(alpha = PosterPreviousAlpha),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
         AnimatedContent(
-            targetState = (current?.text ?: "").trim(),
+            targetState = current,
             transitionSpec = {
-                (fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.88f)) togetherWith fadeOut(tween(120))
+                val enter =
+                    fadeIn(tween(PosterEnterMs, easing = PosterEase)) +
+                        scaleIn(tween(PosterEnterMs, easing = PosterEase), initialScale = PosterEnterScale) +
+                        slideInVertically(tween(PosterEnterMs, easing = PosterEase)) { (it * 0.55f).toInt() }
+                val exit =
+                    fadeOut(tween(PosterExitMs, easing = PosterEase)) +
+                        slideOutVertically(tween(PosterExitMs, easing = PosterEase)) { (-it * 0.9f).toInt() }
+                enter togetherWith exit
             },
             label = "posterLine",
         ) { line ->
-            if (line.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    val words = line.split(' ').filter { it.isNotBlank() }
-                    val shortest = words.minOfOrNull { it.length } ?: 0
-                    words.forEachIndexed { index, word ->
-                        Text(
-                            word,
-                            style = Au.type.playerHeadline.copy(
-                                fontSize = wordSize(word, shortest),
-                                lineHeight = wordSize(word, shortest) * 1.02f,
-                                fontWeight = FontWeight.Bold,
-                            ),
-                            color = ink.copy(alpha = wordAlpha(current, index, words.size, now)),
-                            textAlign = TextAlign.Center,
-                        )
+            if (line != null) {
+                val words = remember(line.text) { line.text.trim().split(' ').filter { it.isNotBlank() } }
+                if (words.isNotEmpty()) {
+                    val scales = remember(words) { posterWordScales(words) }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(wordGap, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        words.forEachIndexed { index, word ->
+                            val alpha = wordAlpha(line, index, words.size, now)
+                            val color by animateColorAsState(
+                                targetValue = if (alpha >= 1f) accent else ink.copy(alpha = alpha),
+                                animationSpec = tween(PosterActiveFadeMs),
+                                label = "posterWord",
+                            )
+                            val size = (PosterBaseSize.value * scales[index]).sp
+                            Text(
+                                word,
+                                style = wordBase.copy(
+                                    fontSize = size,
+                                    lineHeight = size * 0.96f,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.035).em,
+                                    lineHeightStyle =
+                                        LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+                                ),
+                                color = color,
+                                maxLines = 1,
+                                softWrap = false,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 }
             }
@@ -114,19 +153,32 @@ fun PosterLyrics(player: PlayerConnection, ink: Color, modifier: Modifier = Modi
         if (!next.isNullOrBlank()) {
             Text(
                 next,
-                style = Au.type.small,
-                color = ink.copy(alpha = 0.42f),
+                style = neighbourStyle,
+                color = ink.copy(alpha = PosterNextAlpha),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
 }
 
+/** ReChord's base is an upper bound for its fitter; this renderer keeps the stage's existing 30 sp. */
+private val PosterBaseSize = 30.sp
+private const val PosterEnterMs = 560
+private const val PosterExitMs = 460
+private const val PosterEnterScale = 0.94f
+private const val PosterActiveFadeMs = 450
+private const val PosterUnsungAlpha = 0.32f
+private const val PosterUnsyncedAlpha = 0.9f
+private const val PosterPreviousAlpha = 0.34f
+private const val PosterNextAlpha = 0.56f
+private val PosterNeighbourGap = 8.dp
+private val PosterEase = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)
+
 /** The main line being sung at [now], or the last one that started when the words are between lines. */
-private fun currentMain(timeline: com.nocturne.engine.lyrics.LyricsTimeline, now: Long): Int {
+private fun currentMain(timeline: LyricsTimeline, now: Long): Int {
     val main = timeline.mainLines
     var found = -1
     for (i in main.indices) {
@@ -135,44 +187,51 @@ private fun currentMain(timeline: com.nocturne.engine.lyrics.LyricsTimeline, now
     return if (found >= 0) found else main[0]
 }
 
-private fun previousMain(timeline: com.nocturne.engine.lyrics.LyricsTimeline, current: Int): Int? {
+private fun previousMain(timeline: LyricsTimeline, current: Int): Int? {
     val main = timeline.mainLines
     val at = main.indexOf(current)
     return if (at > 0) main[at - 1] else null
 }
 
-private fun nextMain(timeline: com.nocturne.engine.lyrics.LyricsTimeline, current: Int): Int? {
+private fun nextMain(timeline: LyricsTimeline, current: Int): Int? {
     val main = timeline.mainLines
     val at = main.indexOf(current)
     return if (at >= 0 && at < main.lastIndex) main[at + 1] else null
 }
 
-/** A short word is set larger, a long one smaller: the line keeps one optical weight instead of ragged lengths. */
-private fun wordSize(word: String, shortest: Int): androidx.compose.ui.unit.TextUnit {
-    val base = 30f
-    val factor =
+/**
+ * One short word (>= 3 chars, the first shortest) is emphasised at 1.55x; very long words step down so the line keeps
+ * one optical weight instead of ragged lengths. Values from ReChord's posterWordScales.
+ */
+private fun posterWordScales(words: List<String>): FloatArray {
+    val emphasised =
+        words.withIndex()
+            .filter { it.value.length >= 3 }
+            .minByOrNull { it.value.length }?.index ?: -1
+    return FloatArray(words.size) { i ->
+        val length = words[i].length
         when {
-            word.length <= shortest + 1 -> 1.35f
-            word.length >= 11 -> 0.74f
-            word.length >= 9 -> 0.86f
+            i == emphasised && words.size > 1 -> 1.55f
+            length >= 11 -> 0.74f
+            length >= 9 -> 0.86f
             else -> 1f
         }
-    return (base * factor).sp
+    }
 }
 
 /**
- * How opaque a word is: with word timing, sung words are full and the rest wait at 45 %; with only a line stamp, the
+ * How opaque a word is: with word timing, sung words are full and the rest wait at 32 %; with only a line stamp, the
  * sweep crosses the line so the words light up in order as the line is sung.
  */
 private fun wordAlpha(line: LyricLine?, index: Int, count: Int, now: Long): Float {
-    if (line == null) return 0.45f
+    if (line == null) return PosterUnsungAlpha
     if (line.hasPieces) {
         val piece = line.pieces.getOrNull(index)
-        return if (piece != null && piece.startMs <= now) 1f else 0.45f
+        return if (piece != null && piece.startMs <= now) 1f else PosterUnsungAlpha
     }
-    if (line.startMs < 0) return 0.9f
+    if (line.startMs < 0) return PosterUnsyncedAlpha
     val span = (line.endMs.takeIf { it > line.startMs } ?: (line.startMs + count * 240L)) - line.startMs
     val progress = ((now - line.startMs).toFloat() / span.toFloat()).coerceIn(0f, 1f)
     val sung = (progress * count).toInt()
-    return if (index <= sung) 1f else 0.45f
+    return if (index <= sung) 1f else PosterUnsungAlpha
 }
