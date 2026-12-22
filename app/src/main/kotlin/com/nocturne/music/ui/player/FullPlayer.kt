@@ -280,13 +280,24 @@ fun FullPlayer(
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
             .draggable(dragState, Orientation.Vertical, onDragStopped = { v -> sheet.release(-v) }),
     ) {
-        if (layout == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL && !showLyrics) {
+        if (layout != com.nocturne.music.feature.appearance.NowPlayingLayout.DEFAULT && !showLyrics) {
             val more = { menuAnchor = null; showMenu = true }
             val rotate = { context.toggleOrientation() }
-            if (landscape) {
-                com.nocturne.music.ui.player.vinyl.VinylLandscape(player, graph, sheet, item, pickLayout, more, rotate) { morph.toggle() }
-            } else {
-                com.nocturne.music.ui.player.vinyl.VinylPlayer(player, graph, sheet, item, pickLayout, more, rotate) { morph.toggle() }
+            val openLyrics = { morph.toggle() }
+            when (layout) {
+                com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL ->
+                    if (landscape) {
+                        com.nocturne.music.ui.player.vinyl.VinylLandscape(player, graph, sheet, item, pickLayout, more, rotate, openLyrics)
+                    } else {
+                        com.nocturne.music.ui.player.vinyl.VinylPlayer(player, graph, sheet, item, pickLayout, more, rotate, openLyrics)
+                    }
+                com.nocturne.music.feature.appearance.NowPlayingLayout.POSTER ->
+                    if (landscape) {
+                        com.nocturne.music.ui.player.poster.PosterSkinLandscape(player, graph, sheet, item, pickLayout, more, rotate, openLyrics)
+                    } else {
+                        com.nocturne.music.ui.player.poster.PosterSkin(player, graph, sheet, item, pickLayout, more, rotate, openLyrics)
+                    }
+                else -> Unit
             }
         } else if (landscape) {
             LandscapePlayer(
@@ -356,8 +367,11 @@ fun FullPlayer(
                 selected = layout,
                 label = {
                     stringResource(
-                        if (it == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) R.string.look_layout_vinyl
-                        else R.string.look_layout_default,
+                        when (it) {
+                            com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL -> R.string.look_layout_vinyl
+                            com.nocturne.music.feature.appearance.NowPlayingLayout.POSTER -> R.string.look_layout_poster
+                            else -> R.string.look_layout_default
+                        },
                     )
                 },
                 onPick = {

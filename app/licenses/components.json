@@ -21,10 +21,10 @@
       "note": "Every AndroidX library ships the Apache License 2.0 as META-INF/androidx/<group>/<artifact>/LICENSE.txt; none ships a NOTICE file."
     },
     {
-      "id": "rechord-vinyl",
-      "name": "ReChord / BitChord (vinyl Now Playing skin)",
+      "id": "rechord-skins",
+      "name": "ReChord / BitChord (Now Playing skins)",
       "group": "data",
-      "use": "the vinyl disc, its tonearm, the staged pill row and the vinyl geometry of the Now Playing player",
+      "use": "the vinyl disc, its tonearm, the staged pill row, the poster's rim geometry and the two staged player layouts",
       "url": "https://github.com/dabestakoh/ReChord, a GPL-3.0 fork of https://github.com/kushagrasinghx/BitChord",
       "licences": ["GPL-3.0"],
       "copyright": [
@@ -37,10 +37,17 @@
         "src/main/kotlin/com/nocturne/music/ui/player/vinyl/VinylTonearm.kt",
         "src/main/kotlin/com/nocturne/music/ui/player/vinyl/VinylPills.kt",
         "src/main/kotlin/com/nocturne/music/ui/player/vinyl/VinylPlayer.kt",
-        "src/main/kotlin/com/nocturne/music/ui/player/vinyl/VinylLandscape.kt"
+        "src/main/kotlin/com/nocturne/music/ui/player/vinyl/VinylLandscape.kt",
+        "src/main/kotlin/com/nocturne/music/ui/player/vinyl/VinylInk.kt",
+        "src/main/kotlin/com/nocturne/music/ui/player/vinyl/VinylBackdrop.kt",
+        "src/main/kotlin/com/nocturne/music/ui/player/vinyl/VinylLyricStrip.kt",
+        "src/main/kotlin/com/nocturne/music/ui/player/poster/PosterRim.kt",
+        "src/main/kotlin/com/nocturne/music/ui/player/poster/PosterCard.kt",
+        "src/main/kotlin/com/nocturne/music/ui/player/poster/PosterSkin.kt",
+        "src/main/kotlin/com/nocturne/music/ui/player/poster/PosterSkinLandscape.kt"
       ],
       "shared": ["gpl-3.0.txt"],
-      "note": "Ported by hand from ReChord's sharedUi now-playing player; the vinyl skin is the reference's own geometry, drawing and control sizes."
+      "note": "Ported by hand from ReChord's sharedUi now-playing player: the vinyl skin and the poster's rim are the reference's own geometry and drawing."
     },
     {
       "id": "protobuf",

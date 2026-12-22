@@ -172,7 +172,13 @@ internal object LookPage {
             SettingsSection(R.string.look_group_player) {
                 ChoiceRow(
                     prefs, NowPlayingPrefs.Layout, R.string.look_now_playing_layout, NowPlayingLayout.entries,
-                    { stringResource(if (it == NowPlayingLayout.VINYL) R.string.look_layout_vinyl else R.string.look_layout_default) },
+                    { stringResource(
+                        when (it) {
+                            NowPlayingLayout.VINYL -> R.string.look_layout_vinyl
+                            NowPlayingLayout.POSTER -> R.string.look_layout_poster
+                            else -> R.string.look_layout_default
+                        },
+                    ) },
                     icon = AuIcons.Album,
                 )
                 ChoiceRow(

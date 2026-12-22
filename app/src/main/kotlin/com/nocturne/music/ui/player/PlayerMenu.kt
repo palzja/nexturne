@@ -117,8 +117,11 @@ internal fun PlayerMenuHost(
             selected = layoutNow,
             label = {
                 stringResource(
-                    if (it == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) R.string.look_layout_vinyl
-                    else R.string.look_layout_default,
+                    when (it) {
+                        com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL -> R.string.look_layout_vinyl
+                        com.nocturne.music.feature.appearance.NowPlayingLayout.POSTER -> R.string.look_layout_poster
+                        else -> R.string.look_layout_default
+                    },
                 )
             },
             onPick = {
@@ -232,8 +235,11 @@ private fun PlayerMenu(
             trailing = {
                 MenuValue(
                     stringResource(
-                        if (layoutNow == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) R.string.look_layout_vinyl
-                        else R.string.look_layout_default,
+                        when (layoutNow) {
+                            com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL -> R.string.look_layout_vinyl
+                            com.nocturne.music.feature.appearance.NowPlayingLayout.POSTER -> R.string.look_layout_poster
+                            else -> R.string.look_layout_default
+                        },
                     ),
                 )
             },

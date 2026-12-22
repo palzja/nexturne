@@ -112,6 +112,7 @@
     <string name="look_now_playing_layout">Tata letak pemutar</string>
     <string name="look_layout_default">Bawaan</string>
     <string name="look_layout_vinyl">Piringan hitam</string>
+    <string name="look_layout_poster">Poster</string>
     <string name="look_vinyl_disc">Gaya piringan</string>
     <string name="look_disc_label">Label di tengah</string>
     <string name="look_disc_picture">Gambar penuh</string>
