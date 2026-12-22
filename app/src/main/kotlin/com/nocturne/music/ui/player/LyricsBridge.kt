@@ -36,6 +36,12 @@ object LyricsBridge {
     /** While the progress bar is held: the position the finger points at (the lyrics follow it), else -1. */
     var scrubMs by mutableStateOf(-1L)
 
+    /**
+     * The ink of a staged skin (its cover-derived colour). The lyrics view belongs to the player, so a staged layout
+     * paints it with its own ink instead of the theme's; null while the Default layout is on.
+     */
+    var ink: androidx.compose.ui.graphics.Color? by mutableStateOf(null)
+
     fun requestMenu() {
         menuRequests++
     }

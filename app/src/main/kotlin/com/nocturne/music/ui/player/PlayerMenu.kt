@@ -94,6 +94,7 @@ internal fun PlayerMenuHost(
     val listed = remember(IconFamily.style) { lazy(LazyThreadSafetyMode.NONE) { Features.playerActions() } }
     var shareChoice by remember { mutableStateOf(false) }
     var layoutChoice by remember { mutableStateOf(false) }
+    var discChoice by remember { mutableStateOf(false) }
     // "Playlist": the song menu's add-to-playlist dialog straight away (not the whole song menu); it outlives the menu
     var addTo by remember { mutableStateOf<PlaylistTarget?>(null) }
     val scope = rememberCoroutineScope()
@@ -106,7 +107,7 @@ internal fun PlayerMenuHost(
                 val stored = runCatching { graph.db.songs().get(track.videoId) }.getOrNull()
                 addTo = PlaylistTarget(track, online = stored == null)
             }
-        }, onPickLayout = { layoutChoice = true }) { shareChoice = true }
+        }, onPickLayout = { layoutChoice = true }, onPickDisc = { discChoice = true }) { shareChoice = true }
     }
     if (layoutChoice) {
         val layoutNow by graph.prefs.state(com.nocturne.music.feature.appearance.NowPlayingPrefs.Layout)
@@ -125,6 +126,25 @@ internal fun PlayerMenuHost(
                 layoutChoice = false
             },
             onDismiss = { layoutChoice = false },
+        )
+    }
+    if (discChoice) {
+        val discNow by graph.prefs.state(com.nocturne.music.feature.appearance.NowPlayingPrefs.Disc)
+        com.nocturne.music.ui.settings.ChoiceDialog(
+            title = R.string.look_vinyl_disc,
+            options = com.nocturne.music.feature.appearance.VinylDisc.entries,
+            selected = discNow,
+            label = {
+                stringResource(
+                    if (it == com.nocturne.music.feature.appearance.VinylDisc.PICTURE) R.string.look_disc_picture
+                    else R.string.look_disc_label,
+                )
+            },
+            onPick = {
+                graph.prefs.put(com.nocturne.music.feature.appearance.NowPlayingPrefs.Disc, it)
+                discChoice = false
+            },
+            onDismiss = { discChoice = false },
         )
     }
     addTo?.let { target ->
@@ -170,6 +190,7 @@ private fun PlayerMenu(
     onDismiss: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onPickLayout: () -> Unit,
+    onPickDisc: () -> Unit,
     onShareChoice: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -212,6 +233,22 @@ private fun PlayerMenu(
                     stringResource(
                         if (graph.prefs.now(com.nocturne.music.feature.appearance.NowPlayingPrefs.Layout) == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) R.string.look_layout_vinyl
                         else R.string.look_layout_default,
+                    ),
+                )
+            },
+        )
+        AuMenuItem(
+            stringResource(R.string.look_vinyl_disc),
+            onClick = {
+                onDismiss()
+                onPickDisc()
+            },
+            icon = AuIcons.Album,
+            trailing = {
+                MenuValue(
+                    stringResource(
+                        if (graph.prefs.now(com.nocturne.music.feature.appearance.NowPlayingPrefs.Disc) == com.nocturne.music.feature.appearance.VinylDisc.PICTURE) R.string.look_disc_picture
+                        else R.string.look_disc_label,
                     ),
                 )
             },

@@ -170,7 +170,7 @@ internal fun LyricsScreen(
     modifier: Modifier,
     @Suppress("UNUSED_PARAMETER") fullscreen: Boolean,
     @Suppress("UNUSED_PARAMETER") onToggleFullscreen: () -> Unit,
-    ink: Color = Au.colors.text,
+    ink: Color = com.nocturne.music.ui.player.LyricsBridge.ink ?: Au.colors.text,
 ) {
     val context = LocalContext.current
     val graph = context.graph

@@ -79,11 +79,17 @@ internal fun VinylPlayer(
     val glyph = pillInk(accent, darkTheme)
     val capsule = capsuleInk(accent, darkTheme)
     val liked = rememberLiked(graph, item)
+    val disc by graph.prefs.state(com.nocturne.music.feature.appearance.NowPlayingPrefs.Disc)
+    val style = remember(disc) {
+        VinylAppearance(
+            finish = if (disc == com.nocturne.music.feature.appearance.VinylDisc.PICTURE) VinylFinish.PICTURE_DISC else VinylFinish.PLAIN,
+        )
+    }
+    val navInset = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val position by rememberPositionState(player)
     val duration = player.durationMs
     val shown: () -> Float = { if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f }
     val topInset = WindowInsets.statusBars.getTop(density)
-    val navInset = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val clearance = with(density) { 8.dp.toPx() }
     var stageCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var maxDiscBottom by remember { mutableStateOf<Float?>(null) }
@@ -100,7 +106,7 @@ internal fun VinylPlayer(
             VinylDisc(
                 artwork = artwork,
                 trackKey = trackKey,
-                style = remember { VinylAppearance() },
+                style = style,
                 palette = accent,
                 spin = player.isPlaying,
                 shown = shown,

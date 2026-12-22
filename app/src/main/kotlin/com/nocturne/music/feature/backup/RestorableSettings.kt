@@ -49,7 +49,7 @@ internal object RestorableSettings {
             "look_default_tab", "look_density", "look_display_style", "look_dynamic_icon_colors", "look_font", "look_font_weight",
             "look_full_screen_cover", "look_glass_blur", "look_glass_lens", "look_hide_player_thumbnail", "look_high_refresh_rate",
             "look_icon_style", "look_ios_motion", "look_mini_background", "look_now_playing_layout", "look_player_background", "look_player_button_colors", "look_shade",
-            "look_slider_style", "look_slim_bar", "look_squircle_covers", "look_swipe_songs", "look_swipe_to_change_song", "look_theme_mode", "lyrics_agent_positions",
+            "look_slider_style", "look_slim_bar", "look_squircle_covers", "look_swipe_songs", "look_swipe_to_change_song", "look_theme_mode", "look_vinyl_disc", "lyrics_agent_positions",
             "lyrics_auto_scroll", "lyrics_blur_other_lines", "lyrics_hide_status_bar", "lyrics_interval_dots", "lyrics_line_spacing",
             "lyrics_lock_screen", "lyrics_roman_as_main", "lyrics_roman_languages", "lyrics_roman_line_by_line", "lyrics_small_line",
             "lyrics_source_order", "lyrics_sources_off", "lyrics_style", "lyrics_tap_to_seek", "lyrics_text_position", "lyrics_text_size",

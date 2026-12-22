@@ -114,6 +114,9 @@
     <string name="look_now_playing_layout">Now playing layout</string>
     <string name="look_layout_default">Default</string>
     <string name="look_layout_vinyl">Vinyl</string>
+    <string name="look_vinyl_disc">Disc style</string>
+    <string name="look_disc_label">Centre label</string>
+    <string name="look_disc_picture">Full picture</string>
     <string name="look_bg_theme">Follow theme</string>
     <string name="look_bg_transparent">Transparent</string>
     <string name="look_bg_blur">Blur</string>

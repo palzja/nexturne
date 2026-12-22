@@ -231,6 +231,14 @@ fun FullPlayer(
         } else {
             ink
         }
+    // the lyrics view belongs to the player: a staged skin paints it with its own cover-derived ink
+    val skinInk = com.nocturne.music.ui.player.vinyl.stagedInk(
+        com.nocturne.music.ui.player.vinyl.coverAccent(),
+        Au.colors.dark,
+    ).ink
+    androidx.compose.runtime.SideEffect {
+        LyricsBridge.ink = if (layout == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) skinInk else null
+    }
 
     sheet.flightAllowed = !landscape && !hideThumb && !showLyrics
     LyricsMorphEffects(morph, sheet, fullBleed)
