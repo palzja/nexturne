@@ -221,9 +221,10 @@ fun FullPlayer(
     val fullBleed = fullCoverPref && !hideThumb && !landscape
     val lyricsFull = showLyrics && LyricsBridge.fullscreen
     val ink = playerInk()
-    // the queue dock at the foot of the screen wears the skin's ink when the vinyl layout is on, the theme's otherwise
+    // every staged skin (vinyl, poster) paints its chrome and the lyrics view with the cover's ink; Default keeps the theme's
+    val staged = layout != com.nocturne.music.feature.appearance.NowPlayingLayout.DEFAULT
     val dockInk =
-        if (layout == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) {
+        if (staged) {
             com.nocturne.music.ui.player.vinyl.stagedInk(
                 com.nocturne.music.ui.player.vinyl.coverAccent(),
                 Au.colors.dark,
@@ -237,7 +238,7 @@ fun FullPlayer(
         Au.colors.dark,
     ).ink
     androidx.compose.runtime.SideEffect {
-        LyricsBridge.ink = if (layout == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) skinInk else null
+        LyricsBridge.ink = if (staged) skinInk else null
     }
 
     sheet.flightAllowed = !landscape && !hideThumb && !showLyrics
