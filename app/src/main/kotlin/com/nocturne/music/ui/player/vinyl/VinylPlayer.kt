@@ -51,6 +51,7 @@ import com.nocturne.music.AppGraph
 import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.ui.icons.AuIcons
 import com.nocturne.music.ui.player.PlayerSheetState
+import com.nocturne.music.ui.player.STAGED_DOCK_HEIGHT
 import com.nocturne.music.ui.player.VolumeRow
 import com.nocturne.music.ui.player.artistText
 import com.nocturne.music.ui.player.playPauseOrReplay
@@ -205,7 +206,7 @@ internal fun VinylPlayer(
                 VolumeRow(player, ink, Modifier.fillMaxWidth(), ios = Au.look.iosMotion)
                 Spacer(Modifier.height(6.dp))
                 // the queue dock this app draws at the bottom stays reachable: leave its 65 dp and the nav bar clear
-                Spacer(Modifier.height(65.dp + navInset))
+                Spacer(Modifier.height(STAGED_DOCK_HEIGHT + navInset))
             }
         }
 

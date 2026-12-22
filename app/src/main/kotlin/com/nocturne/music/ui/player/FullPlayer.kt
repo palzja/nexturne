@@ -151,6 +151,7 @@ import com.nocturne.music.ui.theme.smoothstep
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 /** Colours of the player's content: the theme ink tokens (7B.2), never contrast-computed. */
 internal class PlayerInk(val ink: Color, val sub: Color, val rest: Color, val button: Color, val onButton: Color)
@@ -216,6 +217,7 @@ fun FullPlayer(
     var showMenu by remember { mutableStateOf(false) }
     var menuAnchor by remember { mutableStateOf<MenuAnchor?>(null) }
     val queue = rememberQueueSheet()
+    val dockScope = rememberCoroutineScope()
     val lyricsSlot = PlayerSlots.lyrics
     // the cover keeps its look while the lyrics are open (it only flies away and back), so it is never built again
     val fullBleed = fullCoverPref && !hideThumb && !landscape
@@ -344,16 +346,29 @@ fun FullPlayer(
             exit = shrinkVertically(shrinkTowards = Alignment.Top) + slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            QueueDock(
-                state = queue,
-                player = player,
-                graph = graph,
-                ink = dockInk,
-                lyricsOpen = showLyrics,
-                hasLyrics = lyricsSlot != null,
-                onLyrics = { morph.toggle() },
-                open = open,
-            )
+            if (staged) {
+                // the reference's dock: three 44 dp targets and the output's name, not the Default four-icon row
+                StagedDock(
+                    ink = dockInk,
+                    hasLyrics = lyricsSlot != null,
+                    lyricsOpen = showLyrics,
+                    outputLabel = stringResource(R.string.look_output_this_phone),
+                    onLyrics = { morph.toggle() },
+                    onQueue = { dockScope.launch { queue.open() } },
+                    onOutput = { openOutputSwitcher(context) },
+                )
+            } else {
+                QueueDock(
+                    state = queue,
+                    player = player,
+                    graph = graph,
+                    ink = dockInk,
+                    lyricsOpen = showLyrics,
+                    hasLyrics = lyricsSlot != null,
+                    onLyrics = { morph.toggle() },
+                    open = open,
+                )
+            }
         }
 
         // sleep timer, tempo and sound style dialogs that the player's buttons open

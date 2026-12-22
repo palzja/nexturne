@@ -41,6 +41,7 @@ import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.ui.icons.AuIcons
 import com.nocturne.music.ui.player.PlayerSheetState
 import com.nocturne.music.ui.player.QualityLabel
+import com.nocturne.music.ui.player.STAGED_DOCK_HEIGHT
 import com.nocturne.music.ui.player.VolumeRow
 import com.nocturne.music.ui.player.artistText
 import com.nocturne.music.ui.player.playPauseOrReplay
@@ -176,7 +177,7 @@ internal fun PosterSkinLandscape(
                 }
             }
             // the queue dock is drawn across the whole width at the bottom: keep its band out of both panes
-            Spacer(Modifier.height(bottomInset + 65.dp + 8.dp))
+            Spacer(Modifier.height(bottomInset + STAGED_DOCK_HEIGHT + 8.dp))
         }
     }
 }

@@ -118,6 +118,7 @@
     <string name="look_vinyl_disc">Disc style</string>
     <string name="look_disc_label">Centre label</string>
     <string name="look_disc_picture">Full picture</string>
+    <string name="look_output_this_phone">This phone</string>
     <string name="look_bg_theme">Follow theme</string>
     <string name="look_bg_transparent">Transparent</string>
     <string name="look_bg_blur">Blur</string>
