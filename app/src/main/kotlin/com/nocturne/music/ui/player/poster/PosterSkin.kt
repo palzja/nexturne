@@ -95,10 +95,10 @@ internal fun PosterSkin(
     val trackKey = item?.mediaId.orEmpty()
     var expand by remember { mutableStateOf(0f) }
     var footerHeightPx by remember { mutableStateOf(0) }
-    // the band shows this app's lyrics view, whose ticker stays paused unless the player says it is on screen
+    // the band shows this app's lyrics view, whose ticker stays paused unless a player says it is on screen
     DisposableEffect(Unit) {
-        com.nocturne.music.ui.player.LyricsBridge.shown = true
-        onDispose { com.nocturne.music.ui.player.LyricsBridge.shown = false }
+        com.nocturne.music.ui.player.LyricsBridge.bandVisible = true
+        onDispose { com.nocturne.music.ui.player.LyricsBridge.bandVisible = false }
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {

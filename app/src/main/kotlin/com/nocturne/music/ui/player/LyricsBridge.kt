@@ -37,6 +37,12 @@ object LyricsBridge {
     var scrubMs by mutableStateOf(-1L)
 
     /**
+     * A staged skin (poster) shows the lyrics view in its own band, not through the cover-to-lyrics motion. The view
+     * ticks while either this or [shown] is true, so the skin's band no longer fights the motion's own flag.
+     */
+    var bandVisible by mutableStateOf(false)
+
+    /**
      * The ink of a staged skin (its cover-derived colour). The lyrics view belongs to the player, so a staged layout
      * paints it with its own ink instead of the theme's; null while the Default layout is on.
      */

@@ -221,7 +221,7 @@ internal fun LyricsScreen(
             offset,
             frozen = { frozen },
             busy = { modelHolder[0]?.busy(System.nanoTime()) == true },
-            paused = { !com.nocturne.music.ui.player.LyricsBridge.shown },
+            paused = { !com.nocturne.music.ui.player.LyricsBridge.shown && !com.nocturne.music.ui.player.LyricsBridge.bandVisible },
         )
 
     var menuOpen by remember { mutableStateOf(false) }
