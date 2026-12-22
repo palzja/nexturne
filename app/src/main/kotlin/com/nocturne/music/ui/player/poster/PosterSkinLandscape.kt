@@ -6,7 +6,6 @@
  */
 package com.nocturne.music.ui.player.poster
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -20,8 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material3.Text
@@ -133,36 +130,32 @@ internal fun PosterSkinLandscape(
                     .fillMaxHeight()
                     .padding(start = if (short) 8.dp else 14.dp, end = if (short) 10.dp else 18.dp, top = 44.dp),
             ) {
-                // only the credits and the lyrics scroll; the transport and the volume stay put above the dock
-                Column(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(if (short) 2.dp else 4.dp),
+                Text(
+                    item?.titleText.orEmpty(),
+                    style = Au.type.playerHeadline,
+                    color = ink.ink,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    item?.artistText.orEmpty(),
+                    style = Au.type.small,
+                    color = ink.sub,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                // no scroll: the lyrics take whatever the credits, the transport and the volume leave, and the dock's
+                // own 65 dp stay reserved at the very bottom so nothing draws under it
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        // the lyrics view puts its source chip 32 dp above its first row
+                        .padding(top = 34.dp)
+                        .clipToBounds(),
                 ) {
-                    Text(
-                        item?.titleText.orEmpty(),
-                        style = Au.type.playerHeadline,
-                        color = ink.ink,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        item?.artistText.orEmpty(),
-                        style = Au.type.small,
-                        color = ink.sub,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(if (short) 180.dp else 240.dp)
-                            // the lyrics view puts its source chip 32 dp above its first row
-                            .padding(top = 34.dp)
-                            .clipToBounds(),
-                    ) {
-                        val slot = PlayerSlots.lyrics
-                        if (slot != null) slot(player, Modifier.fillMaxSize()) else VinylLyricStrip(player, ink.ink, Modifier.fillMaxWidth(), onOpenLyrics)
-                    }
+                    val slot = PlayerSlots.lyrics
+                    if (slot != null) slot(player, Modifier.fillMaxSize()) else VinylLyricStrip(player, ink.ink, Modifier.fillMaxWidth(), onOpenLyrics)
                 }
                 Spacer(Modifier.height(4.dp))
                 AdaptivePillRow(buttonCount = 6, modifier = Modifier.fillMaxWidth()) {
@@ -180,7 +173,6 @@ internal fun PosterSkinLandscape(
                     VinylPill(Icons.Rounded.ScreenRotation, "Rotate", tint = glyph, capsule = capsule, onClick = onRotate)
                 }
                 VolumeRow(player, ink, Modifier.fillMaxWidth(), ios = Au.look.iosMotion)
-                // the queue dock is drawn over the player at the bottom: keep its room out of the scroll
                 Spacer(Modifier.height(bottomInset + 65.dp + 14.dp))
             }
         }
