@@ -147,10 +147,12 @@ internal fun PosterSkinLandscape(
                         )
                     }
                     Spacer(Modifier.height(10.dp))
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                    // the sung line keeps a fixed band (the reference shows two lines here); the slack goes below the
+                    // volume, not between the lyric and the transport
+                    Box(Modifier.fillMaxWidth().height(74.dp)) {
                         VinylLyricStrip(player, ink.ink, Modifier.fillMaxWidth(), onOpenLyrics)
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(10.dp))
                     AdaptivePillRow(buttonCount = 6, modifier = Modifier.fillMaxWidth()) {
                         VinylPill(AuIcons.Previous, "Previous", tint = glyph, capsule = capsule, enabled = player.hasPrevious) { player.previous() }
                         VinylPill(if (player.isPlaying) AuIcons.Pause else AuIcons.Play, "Play", tint = glyph, capsule = capsule) { player.playPauseOrReplay() }
@@ -174,6 +176,7 @@ internal fun PosterSkinLandscape(
                         Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     )
                     VolumeRow(player, ink, Modifier.fillMaxWidth(), ios = Au.look.iosMotion)
+                    Spacer(Modifier.weight(1f))
                 }
             }
             // the queue dock is drawn across the whole width at the bottom: keep its band out of both panes

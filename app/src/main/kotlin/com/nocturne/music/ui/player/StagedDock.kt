@@ -7,6 +7,8 @@
 package com.nocturne.music.ui.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,16 +17,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +38,7 @@ internal val STAGED_DOCK_HEIGHT = 78.dp
 private val DOCK_TARGET = 44.dp
 private val DOCK_GLYPH = 26.dp
 private val DOCK_TILE = 35.dp
+private val DOCK_CAPSULE_CORNER = 18.dp
 
 @Composable
 internal fun StagedDock(
@@ -51,8 +52,14 @@ internal fun StagedDock(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth().height(STAGED_DOCK_HEIGHT), horizontalAlignment = Alignment.CenterHorizontally) {
+        // the reference's row is one capsule, not three bare glyphs: a rounded bar at 12 % of the ink
         Row(
-            Modifier.fillMaxWidth().height(DOCK_TARGET).padding(horizontal = 8.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .height(DOCK_TARGET)
+                .clip(RoundedCornerShape(DOCK_CAPSULE_CORNER))
+                .background(ink.ink.copy(alpha = 0.12f)),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -68,7 +75,7 @@ internal fun StagedDock(
             color = ink.sub,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
         )
     }
 }
