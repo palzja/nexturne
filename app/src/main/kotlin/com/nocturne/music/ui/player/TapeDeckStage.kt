@@ -101,9 +101,10 @@ fun TapeDeckStage(
     val progress = if (durationMs > 0L) (positionMs().toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     var scrub by remember { mutableStateOf<Float?>(null) }
     val shown = scrub ?: progress
-    val shownLatest by rememberUpdatedState(shown)
-    val seekLatest by rememberUpdatedState(onSeek)
-    val lengthLatest by rememberUpdatedState(durationMs)
+    // read through State objects: the draw scope and the gesture lambda outlive a recomposition
+    val shownState = rememberUpdatedState(shown)
+    val seekState = rememberUpdatedState(onSeek)
+    val lengthState = rememberUpdatedState(durationMs)
 
     // Deck colours step up from the artwork's accent so the deck reads as dark metal, never as a flat block.
     val palette = c.accent
@@ -136,9 +137,9 @@ fun TapeDeckStage(
 
         Canvas(Modifier.fillMaxSize()) {
             // the tape first: it runs behind both packs
-            drawTape(supply, takeUp, g.radius, shownLatest(), tape)
-            drawReel(takeUp, g.radius, -rotation, g.takeUpPack(shownLatest()), flange, flangeRim, window, pack, packRim, hole)
-            drawReel(supply, g.radius, rotation, g.supplyPack(shownLatest()), flange, flangeRim, window, pack, packRim, hole)
+            drawTape(supply, takeUp, g.radius, shownState.value, tape)
+            drawReel(takeUp, g.radius, -rotation, g.takeUpPack(shownState.value), flange, flangeRim, window, pack, packRim, hole)
+            drawReel(supply, g.radius, rotation, g.supplyPack(shownState.value), flange, flangeRim, window, pack, packRim, hole)
             // the hub's rim and centre hole are drawn over the artwork, which is a composable below
             drawCircle(flangeRim, radius = hubPx, center = supply, style = Stroke(width = hubPx * 0.06f))
             drawCircle(hole, radius = g.radius * 0.075f, center = supply)
@@ -174,14 +175,14 @@ fun TapeDeckStage(
                             dx += change.positionChange().x
                             if (!dragging && abs(dx) > viewConfiguration.touchSlop) dragging = true
                             if (dragging) {
-                                scrub = (shownLatest() + dx / (stageW * 0.9f)).coerceIn(0f, 1f)
+                                scrub = (shownState.value + dx / (stageW * 0.9f)).coerceIn(0f, 1f)
                                 change.consume()
                             }
                             if (!change.pressed) break
                         }
                         if (dragging) {
                             val target = scrub ?: return@awaitEachGesture
-                            if (lengthLatest > 0L) seekLatest?.invoke((target * lengthLatest).toLong())
+                            if (lengthState.value > 0L) seekState.value?.invoke((target * lengthState.value).toLong())
                         }
                         scrub = null
                     }

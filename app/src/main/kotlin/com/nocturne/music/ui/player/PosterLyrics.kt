@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import com.nocturne.engine.lyrics.LyricLine
 import com.nocturne.music.feature.lyrics.LyricsState
+import com.nocturne.music.graph
 import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.ui.theme.Au
 
