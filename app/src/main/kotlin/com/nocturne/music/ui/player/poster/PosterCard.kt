@@ -82,6 +82,7 @@ internal fun PosterCard(
     val referencePx = with(density) { curveHeight.toPx() }
     val gapPx = with(density) { 9.dp.toPx() }
     val gutterPx = with(density) { gutter.toPx() }
+    val labelMarginPx = with(density) { 4.dp.toPx() }
     val tolerancePx = with(density) { POSTER_RIM_TOUCH_DP.dp.toPx() }
     val endLabel = remember(durationMs, timeStyle) {
         if (durationMs > 0L) measurer.measure(formatTime(durationMs), timeStyle) else null
@@ -99,7 +100,7 @@ internal fun PosterCard(
         val cover = Size((size.width - gutterPx).coerceAtLeast(1f), size.height)
         val original = (endLabel?.let { it.size.height + gapPx * 2.2f } ?: (cover.height * 0.08f))
             .coerceAtLeast(18f).coerceAtMost(cover.height * 0.22f)
-        val clearance = (endLabel?.size?.height ?: 0) + 4.dp.toPx() + gapPx * 0.55f
+        val clearance = (endLabel?.size?.height ?: 0) + labelMarginPx + gapPx * 0.55f
         val inset = maxOf(original, clearance).coerceAtMost(cover.height * 0.45f)
         return PosterSidewaysArc(cover, gapPx, inset)
     }
