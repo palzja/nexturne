@@ -933,6 +933,8 @@ private fun CoverImage(player: PlayerConnection, item: MediaItem?, hideThumb: Bo
                     durationMs = player.durationMs.toLong(),
                     onSeek = { player.seekTo(it) },
                     modifier = Modifier.fillMaxSize(),
+                    // the poster card exists for its lyrics: the sung line is set big, its neighbours dim
+                    lyrics = { PosterLyrics(player, playerInk(onDark = true).ink, Modifier) },
                 )
             } else if (current && layout == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) {
                 // the vinyl layout: the record and tonearm instead of the cover
