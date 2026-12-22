@@ -68,6 +68,8 @@ internal fun AdaptivePillRow(
 internal fun VinylPill(
     icon: ImageVector,
     label: String,
+    tint: Color,
+    capsule: Color,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     onClick: () -> Unit,
@@ -84,7 +86,7 @@ internal fun VinylPill(
         animationSpec = spring(dampingRatio = 0.54f, stiffness = 720f),
         label = "pillPressScale",
     )
-    val accent = coverAccent()
+    val accent = tint
     Box(
         modifier
             .size(pillW, pillH)
@@ -96,7 +98,7 @@ internal fun VinylPill(
                 .size(capsuleW, capsuleH)
                 .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
                 .clip(CircleShape)
-                .background(accent.copy(alpha = 0.13f)),
+                .background(capsule),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

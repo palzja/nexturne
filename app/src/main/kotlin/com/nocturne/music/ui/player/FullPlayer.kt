@@ -221,6 +221,16 @@ fun FullPlayer(
     val fullBleed = fullCoverPref && !hideThumb && !landscape
     val lyricsFull = showLyrics && LyricsBridge.fullscreen
     val ink = playerInk()
+    // the queue dock at the foot of the screen wears the skin's ink when the vinyl layout is on, the theme's otherwise
+    val dockInk =
+        if (layout == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL) {
+            com.nocturne.music.ui.player.vinyl.stagedInk(
+                com.nocturne.music.ui.player.vinyl.coverAccent(),
+                Au.colors.dark,
+            )
+        } else {
+            ink
+        }
 
     sheet.flightAllowed = !landscape && !hideThumb && !showLyrics
     LyricsMorphEffects(morph, sheet, fullBleed)
@@ -318,7 +328,7 @@ fun FullPlayer(
                 state = queue,
                 player = player,
                 graph = graph,
-                ink = ink,
+                ink = dockInk,
                 lyricsOpen = showLyrics,
                 hasLyrics = lyricsSlot != null,
                 onLyrics = { morph.toggle() },

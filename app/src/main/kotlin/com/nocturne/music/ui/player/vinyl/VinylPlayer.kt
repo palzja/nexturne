@@ -15,16 +15,18 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,11 +35,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -47,13 +47,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ScreenRotation
 import com.nocturne.music.AppGraph
-import com.nocturne.music.core.feature.PlayerSlots
 import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.ui.icons.AuIcons
-import com.nocturne.music.ui.player.PlayerInk
 import com.nocturne.music.ui.player.PlayerSheetState
 import com.nocturne.music.ui.player.VolumeRow
 import com.nocturne.music.ui.player.artistText
@@ -64,10 +60,7 @@ import com.nocturne.music.ui.player.titleText
 import com.nocturne.music.ui.player.toggleLike
 import com.nocturne.music.ui.theme.Au
 
-/** Light ink of a staged skin: white type, the cover's colour on the controls. */
-private fun stagedInk(accent: Color) =
-    PlayerInk(ink = Color.White, sub = Color.White.copy(alpha = 0.74f), rest = Color.White.copy(alpha = 0.24f), button = accent, onButton = Color.Black)
-
+/** The portrait vinyl skin: the disc above, the reference's deck below it. */
 @Composable
 internal fun VinylPlayer(
     player: PlayerConnection,
@@ -80,6 +73,10 @@ internal fun VinylPlayer(
 ) {
     val density = LocalDensity.current
     val accent = coverAccent()
+    val darkTheme = Au.colors.dark
+    val ink = stagedInk(accent, darkTheme)
+    val glyph = pillInk(accent, darkTheme)
+    val capsule = capsuleInk(accent, darkTheme)
     val liked = rememberLiked(graph, item)
     val position by rememberPositionState(player)
     val duration = player.durationMs
@@ -160,32 +157,35 @@ internal fun VinylPlayer(
                     Text(
                         item?.titleText.orEmpty(),
                         style = Au.type.playerHeadline,
-                        color = accent,
+                        color = ink.ink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         item?.artistText.orEmpty(),
                         style = Au.type.small,
-                        color = accent.copy(alpha = 0.74f),
+                        color = ink.sub,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    // The 32 dp strip the reference reserves for the current lyric line, in every pane.
-                    Box(Modifier.fillMaxWidth().height(32.dp).clipToBounds(), contentAlignment = Alignment.CenterStart) {
-                        PlayerSlots.lyricLine?.let { slot -> slot(player, {}, Modifier.fillMaxWidth()) }
+                    // The strip the reference reserves for the sung line. This app's line needs 14 dp above its 22 dp
+                    // of type, so the strip is 38 dp: at 32 dp the descenders were cut.
+                    Box(Modifier.fillMaxWidth().height(38.dp), contentAlignment = Alignment.CenterStart) {
+                        VinylLyricStrip(player, ink.ink, Modifier.fillMaxWidth())
                     }
                 }
                 Column {
-                    VinylPill(AuIcons.More, "More", onClick = onMore)
+                    VinylPill(AuIcons.More, "More", tint = glyph, capsule = capsule, onClick = onMore)
                     VinylPill(
                         if (liked) AuIcons.HeartFilled else AuIcons.Heart,
                         "Like",
+                        tint = glyph,
+                        capsule = capsule,
                         onClick = { item?.let { toggleLike(graph, it, liked) } },
                     )
-                    VinylPill(AuIcons.Previous, "Previous", enabled = player.hasPrevious) { player.previous() }
-                    VinylPill(if (player.isPlaying) AuIcons.Pause else AuIcons.Play, "Play") { player.playPauseOrReplay() }
-                    VinylPill(AuIcons.SkipNext, "Next", enabled = player.hasNext) { player.next() }
+                    VinylPill(AuIcons.Previous, "Previous", tint = glyph, capsule = capsule, enabled = player.hasPrevious) { player.previous() }
+                    VinylPill(if (player.isPlaying) AuIcons.Pause else AuIcons.Play, "Play", tint = glyph, capsule = capsule) { player.playPauseOrReplay() }
+                    VinylPill(AuIcons.SkipNext, "Next", tint = glyph, capsule = capsule, enabled = player.hasNext) { player.next() }
                 }
             }
             Column(
@@ -195,7 +195,7 @@ internal fun VinylPlayer(
                     .padding(horizontal = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                VolumeRow(player, stagedInk(accent), Modifier.fillMaxWidth(), ios = Au.look.iosMotion)
+                VolumeRow(player, ink, Modifier.fillMaxWidth(), ios = Au.look.iosMotion)
                 Spacer(Modifier.height(6.dp))
                 // the queue dock this app draws at the bottom stays reachable: leave its 65 dp and the nav bar clear
                 Spacer(Modifier.height(65.dp + navInset))
@@ -210,7 +210,7 @@ internal fun VinylPlayer(
                 .padding(end = 14.dp)
                 .offset { IntOffset(0, -(footerHeightPx + controlsHeightPx)) },
         ) {
-            VinylPill(Icons.Rounded.ScreenRotation, "Rotate", onClick = onRotate)
+            VinylPill(Icons.Rounded.ScreenRotation, "Rotate", tint = glyph, capsule = capsule, onClick = onRotate)
         }
 
         // The handle strip: 44 dp with the reference's 32 x 3.5 dp grabber; a long press opens the layout picker.

@@ -1,47 +1,41 @@
 /*
  * The landscape vinyl player, from ReChord's AlternateNowPlaying.kt (GPL-3.0, see licenses/components.json): the disc
- * owns the left pane (45 % of the width under 680 dp, 50 % above it) and the credits, lyric strip, pills and volume sit
- * in the right column with the reference's insets. No rotate control: this app does not offer one.
+ * owns the left pane (45 % of the width under 680 dp, 50 % above it) and the credits, the like and menu discs, the sung
+ * line, the transport and the volume sit in the right column with the reference's insets.
  */
 package com.nocturne.music.ui.player.vinyl
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ScreenRotation
 import com.nocturne.music.AppGraph
 import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.ui.icons.AuIcons
-import com.nocturne.music.ui.player.PlayerInk
 import com.nocturne.music.ui.player.PlayerSheetState
 import com.nocturne.music.ui.player.VolumeRow
 import com.nocturne.music.ui.player.artistText
@@ -64,6 +58,10 @@ internal fun VinylLandscape(
 ) {
     val density = LocalDensity.current
     val accent = coverAccent()
+    val darkTheme = Au.colors.dark
+    val ink = stagedInk(accent, darkTheme)
+    val glyph = pillInk(accent, darkTheme)
+    val capsule = capsuleInk(accent, darkTheme)
     val liked = rememberLiked(graph, item)
     val position by rememberPositionState(player)
     val duration = player.durationMs
@@ -118,42 +116,44 @@ internal fun VinylLandscape(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(if (short) 2.dp else 4.dp),
             ) {
-                Text(
-                    item?.titleText.orEmpty(),
-                    style = Au.type.playerHeadline,
-                    color = accent,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    item?.artistText.orEmpty(),
-                    style = Au.type.small,
-                    color = accent.copy(alpha = 0.74f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Box(Modifier.fillMaxWidth().height(32.dp)) {
-                    com.nocturne.music.core.feature.PlayerSlots.lyricLine?.let { slot -> slot(player, {}, Modifier.fillMaxWidth()) }
-                }
-                Spacer(Modifier.height(4.dp))
-                AdaptivePillRow(buttonCount = 6, modifier = Modifier.fillMaxWidth()) {
-                    VinylPill(AuIcons.More, "More", onClick = onMore)
+                // the title block with the reference's two discs beside it: like, then the player menu
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            item?.titleText.orEmpty(),
+                            style = Au.type.playerHeadline,
+                            color = ink.ink,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            item?.artistText.orEmpty(),
+                            style = Au.type.small,
+                            color = ink.sub,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     VinylPill(
                         if (liked) AuIcons.HeartFilled else AuIcons.Heart,
                         "Like",
+                        tint = glyph,
+                        capsule = capsule,
                         onClick = { item?.let { toggleLike(graph, it, liked) } },
                     )
-                    VinylPill(AuIcons.Previous, "Previous", enabled = player.hasPrevious) { player.previous() }
-                    VinylPill(if (player.isPlaying) AuIcons.Pause else AuIcons.Play, "Play") { player.playPauseOrReplay() }
-                    VinylPill(AuIcons.SkipNext, "Next", enabled = player.hasNext) { player.next() }
-                    VinylPill(Icons.Rounded.ScreenRotation, "Rotate", onClick = onRotate)
+                    VinylPill(AuIcons.More, "More", tint = glyph, capsule = capsule, onClick = onMore)
                 }
-                VolumeRow(player, stagedInk(accent), Modifier.fillMaxWidth(), ios = Au.look.iosMotion)
+                VinylLyricStrip(player, ink.ink, Modifier.fillMaxWidth())
+                Spacer(Modifier.height(4.dp))
+                AdaptivePillRow(buttonCount = 4, modifier = Modifier.fillMaxWidth()) {
+                    VinylPill(AuIcons.Previous, "Previous", tint = glyph, capsule = capsule, enabled = player.hasPrevious) { player.previous() }
+                    VinylPill(if (player.isPlaying) AuIcons.Pause else AuIcons.Play, "Play", tint = glyph, capsule = capsule) { player.playPauseOrReplay() }
+                    VinylPill(AuIcons.SkipNext, "Next", tint = glyph, capsule = capsule, enabled = player.hasNext) { player.next() }
+                    VinylPill(Icons.Rounded.ScreenRotation, "Rotate", tint = glyph, capsule = capsule, onClick = onRotate)
+                }
+                VolumeRow(player, ink, Modifier.fillMaxWidth(), ios = Au.look.iosMotion)
                 Spacer(Modifier.height(bottomInset + 65.dp + 14.dp))
             }
         }
     }
 }
-
-private fun stagedInk(accent: Color) =
-    PlayerInk(ink = Color.White, sub = Color.White.copy(alpha = 0.74f), rest = Color.White.copy(alpha = 0.24f), button = accent, onButton = Color.Black)
