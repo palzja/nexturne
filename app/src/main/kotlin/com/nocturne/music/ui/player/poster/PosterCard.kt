@@ -173,9 +173,12 @@ internal fun PosterCard(
                 if (sideways) {
                     // the arc runs bottom to top: elapsed at the bottom end, what is left above the top end
                     drawText(elapsed, timeColor, topLeft = Offset(start.x + 2.dp.toPx(), start.y + 2.dp.toPx()))
-                    val left = (durationMs - (durationMs * progress).toLong()).coerceAtLeast(0L)
-                    val remaining = measurer.measure("-" + formatTime(left), timeStyle)
-                    drawText(remaining, timeColor, topLeft = Offset(end.x + 2.dp.toPx(), end.y - remaining.size.height - 2.dp.toPx()))
+                    // a live stream or a song of unknown length has nothing to count down from
+                    if (durationMs > 0L) {
+                        val left = (durationMs - (durationMs * progress).toLong()).coerceAtLeast(0L)
+                        val remaining = measurer.measure("-" + formatTime(left), timeStyle)
+                        drawText(remaining, timeColor, topLeft = Offset(end.x + 2.dp.toPx(), end.y - remaining.size.height - 2.dp.toPx()))
+                    }
                 } else {
                     drawText(elapsed, timeColor, topLeft = Offset(start.x + 2.dp.toPx(), start.y + 6.dp.toPx()))
                     endLabel?.let { label ->

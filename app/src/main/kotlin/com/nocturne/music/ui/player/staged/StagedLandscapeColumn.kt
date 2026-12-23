@@ -55,7 +55,7 @@ import com.nocturne.music.ui.theme.Au
  * The line the reference keeps under the volume row for its lossless badge, empty here: the slot is held so
  * the volume and the dock sit where the reference puts them (PlayerControls.kt:386-402).
  */
-private val BADGE_SLOT = 22.dp
+private val BADGE_SLOT = 30.dp
 
 /**
  * The column beside the picture. [short] is the reference's `shortLandscape` (under 420 dp of height) and drives the
@@ -143,9 +143,12 @@ internal fun StagedLandscapeColumn(
                         VinylPill(Icons.Rounded.ScreenRotation, "Rotate", tint = glyph, capsule = capsule, onClick = onRotate)
                     }
                     // the reference's order under the pill row: the stream's own description, then the
-                    // volume, then the slot it keeps empty for a lossless badge
-                    StagedStreamLine(player, ink.ink, Modifier.fillMaxWidth())
-                    VolumeRow(player, ink, Modifier.fillMaxWidth(), ios = Au.look.iosMotion, minimal = true)
+                    // volume, then the slot it keeps empty for a lossless badge. The stats line sits on the
+                    // volume row with no gap between them, so they are one block rather than two siblings.
+                    Column(Modifier.fillMaxWidth()) {
+                        StagedStreamLine(player, ink.ink, Modifier.fillMaxWidth())
+                        VolumeRow(player, ink, Modifier.fillMaxWidth(), ios = Au.look.iosMotion, minimal = true)
+                    }
                     Spacer(Modifier.height(BADGE_SLOT))
                 }
             }

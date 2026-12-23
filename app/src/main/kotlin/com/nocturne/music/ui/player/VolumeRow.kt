@@ -94,7 +94,7 @@ internal fun VolumeRow(
         player.uiSetSystemVolume(context, f)
     }
     val level = scrub ?: shown.value
-    val rowHeight = if (minimal) 32.dp else 48.dp
+    val rowHeight = if (minimal) 24.dp else 48.dp
     Row(modifier.fillMaxWidth().height(rowHeight), verticalAlignment = Alignment.CenterVertically) {
         if (minimal) {
             Box(Modifier.padding(start = 2.dp)) {

@@ -361,7 +361,7 @@ fun FullPlayer(
         AnimatedVisibility(
             // In landscape the action row lives at the foot of the right column, inside the staged column itself;
             // the Default layout keeps the row it always had.
-            !lyricsFull && !(staged && landscape),
+            !lyricsFull && !(landscape && (layout == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL || layout == com.nocturne.music.feature.appearance.NowPlayingLayout.POSTER)),
             enter = slideInVertically { it } + fadeIn(),
             exit = shrinkVertically(shrinkTowards = Alignment.Top) + slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -571,7 +571,7 @@ private fun SheetEffects(sheet: PlayerSheetState, player: PlayerConnection, keep
     // landscape shows the status bar while the player is open (AppRoot.LandscapeStatusBar): the lyrics' own
     // "hide the status bar" still applies on top of that and must give it back on close
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val hideStatus = hideStatusWanted && expandedNow && !landscape
+    val hideStatus = hideStatusWanted && expandedNow
     DisposableEffect(hideStatus) {
         val window = activity?.window
         if (window != null && hideStatus) {

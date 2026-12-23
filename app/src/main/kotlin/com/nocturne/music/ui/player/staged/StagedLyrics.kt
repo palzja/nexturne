@@ -89,7 +89,8 @@ internal fun StagedLyrics(player: PlayerConnection, ink: Color, onOpenLyrics: ()
     val state by remember(item.mediaId) { repo.state(item, lookUp = true) }.collectAsState(initial = LyricsState.Loading)
     val lyrics =
         (state as? LyricsState.Ready)?.lyrics
-            ?.takeIf { it.timeline.mainLines.isNotEmpty() && it.songId == item.mediaId }
+            // a found source with no visible line is nothing to draw: `isEmpty` is the doc's own answer
+            ?.takeIf { it.songId == item.mediaId && !it.doc.isEmpty }
 
     if (lyrics == null) {
         val text =
@@ -120,17 +121,35 @@ internal fun StagedLyrics(player: PlayerConnection, ink: Color, onOpenLyrics: ()
 
     val timeline = lyrics.timeline
     val ticker = rememberLyricsTicker(player, lyrics.offsetMs)
+    val mains = timeline.mainLines
     val index by remember(timeline) {
         derivedStateOf {
-            val t = ticker.time
-            val i = timeline.singleLineAt(t, 120)
-            if (i >= 0) i else timeline.latestStarted(t)
+            if (mains.isEmpty()) {
+                -1
+            } else {
+                val t = ticker.time
+                val i = timeline.singleLineAt(t, 120)
+                if (i >= 0) i else timeline.latestStarted(t)
+            }
         }
     }
-    // a source without timings never moves: its first line stands still
-    val line = if (lyrics.synced) (if (index >= 0) index else 0) else timeline.mainLines.first()
-    val text = timeline.lines[line].text
-    val filled = if (lyrics.synced && index >= 0) timeline.filledChars(line, ticker.time).toInt() else 0
+    // A source without timings never moves: its first visible line stands still. A timed one
+    // follows the clock, and falls back to the first sung line before the first stamp.
+    val line =
+        when {
+            !lyrics.synced -> -1
+            index >= 0 -> index
+            mains.isNotEmpty() -> mains.first()
+            else -> -1
+        }
+    val text =
+        if (line >= 0) {
+            timeline.lines[line].text
+        } else {
+            lyrics.doc.lines.firstOrNull { it.text.isNotBlank() }?.text.orEmpty()
+        }
+    if (text.isBlank()) return
+    val filled = if (line >= 0 && lyrics.synced) timeline.filledChars(line, ticker.time).toInt() else 0
 
     val words = remember(text) { text.split(' ').filter { it.isNotEmpty() } }
     val scales = remember(text) { stagedWordScales(words) }

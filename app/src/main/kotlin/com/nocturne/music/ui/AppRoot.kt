@@ -220,8 +220,11 @@ fun AppRoot(graph: AppGraph, player: PlayerConnection, onExit: () -> Unit) {
     val fullyOpenState = remember { derivedStateOf { sheet.progress.value >= 0.999f } }
     val fullyOpen by fullyOpenState
     SheetWindowEffects(activity, lightTheme = !c.dark, open = fullyOpenState, sheet = sheet, highRefresh = highRefresh)
-    // landscape hides the status bar everywhere except the open player, which shows it as the reference does
-    LandscapeStatusBar(activity, LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE && !fullyOpen)
+    // Landscape hides the status bar except while the player is open, where the reference shows it. The bar comes
+    // back as soon as the sheet starts opening, not once it settles: the staged landscape column reads the status-bar
+    // inset for its top padding, and a bar that appears at the last frame would drop the column by ~24 dp on screen.
+    val playerOpening by remember { derivedStateOf { sheet.progress.value > 0.05f } }
+    LandscapeStatusBar(activity, LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE && !playerOpening)
 
     val hasPlayer = player.current != null
     sheet.onDismiss = { player.uiDismiss() }

@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nocturne.music.playback.NowQuality
 import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.playback.QualityText
@@ -31,7 +32,7 @@ import java.util.Locale
 private const val SEPARATOR = " \u00B7 "
 
 /** The line's own height, held even when there is nothing to say so nothing below it moves. */
-private val LINE_HEIGHT = 14.dp
+private val LINE_HEIGHT = 11.dp
 
 /**
  * "Opus · 24-bit · 96.0 kHz · 141 kbps · Stereo", without the parts the stream did not report.
@@ -71,7 +72,8 @@ internal fun StagedStreamLine(player: PlayerConnection, ink: Color, modifier: Mo
     }
     Text(
         text,
-        style = Au.type.label.copy(shadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 1f), 4f)),
+        // the line box is the glyphs and almost nothing else: the reference stacks this line on the volume row
+        style = Au.type.label.copy(lineHeight = 11.sp, shadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 1f), 4f)),
         color = ink.copy(alpha = 0.65f),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
