@@ -2,6 +2,18 @@
 
 Last updated: 23 December 2026
 
+## Build 81 - the lyric word drawn per cell, and a full-bleed staged player
+
+- `main` = `a35671d`, beta `153`, release stays `1.36.0` / code `70` (fixes to the same feature).
+- **The lyric renderer now works like the reference's.** Positions are not invented: the line is laid out once at a size fitted through 24 / 22 / 20 / 18 / 17 / 16 sp, and every word is drawn **once**, where that layout puts it — the character box for x, the row's baseline for y. The word under the playhead is the same cell scaled about its own box, so a second copy of a lyric is impossible by construction. Two earlier attempts failed for structural reasons worth remembering: drawing the whole line and painting the grown word over it (any metric mismatch leaves both visible), and a hand-written pen/wrap that computed x and the row baselines wrongly (every word landed in one pile).
+- **Timing**: a word grows 0.55 of its size, starting 60 ms early, easing over 90-180 ms, and falls back once sung. Its window is the line's real span (until the next line starts), not a reading-time estimate.
+- **The staged player owns the whole window**: the player is normally a card 12 dp from each side that grows with the sheet's own progress, which left a measured 23 px strip on the left and 38 px on the right of a 1080 px window. With a staged layout the card now starts at full width with square corners.
+- **Portrait deck**: the rail and the floating rotate are lifted by the footer alone (the dock's band is already reserved inside the footer), and a 144 dp vinyl deck splits its five pills into two columns the way the reference does.
+- **Backdrop**: the veil is built from the cover's accent again (accent 0.50 to black 0.88) with an accent wash, so the song's colour reads; the staged ink and the pill glyphs are always the light variant, because the staged backdrop is always dark.
+- Run #143 / `51366970080`: **success in 5m 48s** (`BUILD SUCCESSFUL in 4m 38s`), cert stable `6ad7295b...a576d7`, `apksigner exit=0`. APK `D:\Downloads\Nocturne-rebase-Build81-arm64.apk`, **41,968,538 bytes**, SHA-256 `B6F4B9724DEDC116644A8B80FCA2E92F1D0EFCE2EACC4758500739A157F0DBD4`.
+- **Confirmed on the phone** by the operator: lyric single-layered, full-bleed, word growth on time.
+- **Still open, in order of value**: the full lyrics view (`LandscapeLyricsPane` / `LyricsPanel`) has no per-word animation — deliberately out of scope (the operator judged it too heavy); the vinyl portrait disc and arm were never compared against a reference frame; the dock's queue-open mode capsule (shuffle / repeat / autoplay) is not ported, which is the reference's way of reaching shuffle in a staged layout; the song swipe between tracks and the rim visualizer remain unported.
+
 ## Build 76 - one portrait deck, and the sung word drawn as a slice
 
 - `main` = `a7ffb24`, beta `148`, release stays `1.36.0` / code `70` (fixes to the same feature).
