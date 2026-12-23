@@ -288,16 +288,19 @@ internal fun StagedLyrics(
             }
         val layout = layoutAndSize.first
         val lineStyle = layoutAndSize.second
+        val starts = remember(words) {
+            IntArray(words.size).also {
+                var pos = 0
+                for (i in words.indices) {
+                    it[i] = pos
+                    pos += words[i].length + 1
+                }
+            }
+        }
         val wordLayouts = remember(lineStyle, words) { words.map { measurer.measure(AnnotatedString(it), lineStyle) } }
         // the word rects, so the grown word can be drawn as a slice of the same layout
         val wordRects =
-            remember(layout, words) {
-                val starts = IntArray(words.size)
-                var p = 0
-                for (i in words.indices) {
-                    starts[i] = p
-                    p += words[i].length + 1
-                }
+            remember(layout, starts) {
                 Array(words.size) { i ->
                     val from = starts[i]
                     val to = (from + words[i].length - 1).coerceAtLeast(from)
@@ -329,14 +332,17 @@ internal fun StagedLyrics(
                 val g = grow(t0, t1, now)
                 if (g <= 0.02f) continue
                 val rect = wordRects[i]
-                val centre = Offset((rect.left + rect.right) / 2f, (rect.top + rect.bottom) / 2f)
                 val k = 1f + POP * g
-                // only the word itself is drawn again, scaled about its own centre: drawing the whole
-                // layout through a clip puts a second copy of the line on screen beside this one
+                // The word is drawn again on its own baseline so it covers the base copy exactly instead of
+                // sitting beside it: an offset copy is what read as a second lyric. Scaling about the same
+                // point on the baseline keeps the glyphs planted on the line.
                 val wordLayout = wordLayouts[i]
-                val topLeft = Offset(centre.x - wordLayout.size.width / 2f, centre.y - wordLayout.size.height / 2f)
+                val layoutLine = layout.getLineForOffset(starts[i].coerceIn(0, layout.layoutInput.text.length - 1))
+                val baseline = layout.getLineBaseline(layoutLine)
+                val pivot = Offset((rect.left + rect.right) / 2f, baseline)
+                val topLeft = Offset(pivot.x - wordLayout.size.width / 2f, baseline - wordLayout.getLineBaseline(0))
                 val colour = if (i < sungWords) ink else ink.copy(alpha = UNSUNG_ALPHA)
-                scale(k, k, pivot = centre) {
+                scale(k, k, pivot = pivot) {
                     drawText(wordLayout, color = colour, topLeft = topLeft)
                 }
             }

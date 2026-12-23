@@ -96,6 +96,8 @@ internal fun StagedPortraitDeck(
     onRotate: () -> Unit,
     onOpenLyrics: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The whole window behind everything: the skin's blurred cover. */
+    backdrop: @Composable () -> Unit,
     stage: StagedStage,
 ) {
     val density = LocalDensity.current
@@ -106,8 +108,13 @@ internal fun StagedPortraitDeck(
         player.queueTitle?.takeIf { it.isNotBlank() }
             ?: item?.mediaMetadata?.albumTitle?.toString()?.takeIf { it.isNotBlank() }
     var footerHeightPx by remember { mutableIntStateOf(0) }
+    // the reference measures its footer with the action row inside it, so its rail parks above the dock;
+    // here the dock is the host's, and the same band is added to the offset
+    val dockBandPx = with(density) { (STAGED_DOCK_HEIGHT + navInset).roundToPx() }
+    val railLiftPx = footerHeightPx + dockBandPx
 
     BoxWithConstraints(modifier.fillMaxSize()) {
+        backdrop()
         val deckHeight = if (vinyl) (if (maxHeight < 465.dp) VINYL_DECK_SHORT else VINYL_DECK) else maxOf(86.dp, 75.dp * fontScale)
         Column(Modifier.fillMaxSize()) {
             // the stage takes what the deck leaves
@@ -195,7 +202,7 @@ internal fun StagedPortraitDeck(
                 Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 14.dp)
-                    .offset { IntOffset(0, -footerHeightPx) },
+                    .offset { IntOffset(0, -railLiftPx) },
             ) {
                 VinylPill(Icons.Rounded.ScreenRotation, "Rotate", tint = glyph, capsule = capsule, onClick = onRotate)
                 VinylPill(AuIcons.More, "More", tint = glyph, capsule = capsule, onClick = onMore)
@@ -216,7 +223,7 @@ internal fun StagedPortraitDeck(
                 Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 14.dp)
-                    .offset { IntOffset(0, -(footerHeightPx + deckHeight.roundToPx())) },
+                    .offset { IntOffset(0, -(railLiftPx + deckHeight.roundToPx())) },
             ) {
                 VinylPill(Icons.Rounded.ScreenRotation, "Rotate", tint = glyph, capsule = capsule, onClick = onRotate)
             }

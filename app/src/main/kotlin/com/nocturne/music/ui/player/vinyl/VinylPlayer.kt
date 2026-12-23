@@ -69,9 +69,9 @@ internal fun VinylPlayer(
         onMore = onMore,
         onRotate = onRotate,
         onOpenLyrics = onOpenLyrics,
+        backdrop = { VinylBackdrop(artwork, accent, Modifier.fillMaxSize()) },
     ) { stageModifier ->
         BoxWithConstraints(stageModifier) {
-            VinylBackdrop(artwork, accent, Modifier.fillMaxSize())
             // the deck starts right under the stage, so the disc is clamped 8 dp above it
             val maxDiscBottom = constraints.maxHeight - clearance
             VinylDisc(
