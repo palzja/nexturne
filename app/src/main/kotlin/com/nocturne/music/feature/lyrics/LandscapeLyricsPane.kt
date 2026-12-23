@@ -73,6 +73,9 @@ private val ROW_GAP = 20.dp
 internal val LYRIC_EASE = CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f)
 private const val SETTLE_MS = 400
 
+/** How far ahead of the singing the stack moves, as the reference's `scrollLead` (350-500 ms). */
+private const val SCROLL_LEAD_MS = 420L
+
 /**
  * The landscape lyrics pane: [modifier] is the column the skin hands over (landscape: the right column's whole height,
  * the dock sitting below it).
@@ -105,10 +108,11 @@ private fun Lines(player: PlayerConnection, lyrics: SongLyrics, ink: Color) {
     val timeline = lyrics.timeline
     val ticker = rememberLyricsTicker(player, lyrics.offsetMs)
     val mains = timeline.mainLines
-    // the row the panel follows: the newest line that has started (the reference's focus line)
+    // the row the panel follows: the newest line that has started, a beat before its own stamp (the reference's
+    // scrollLead), so the movement is over by the time the words are heard
     val focus by remember(timeline) {
         derivedStateOf {
-            val line = timeline.latestStarted(ticker.time)
+            val line = timeline.latestStarted(ticker.time + SCROLL_LEAD_MS)
             if (line < 0) 0 else mains.binarySearch(line).coerceIn(0, mains.size - 1)
         }
     }
@@ -126,14 +130,18 @@ private fun Lines(player: PlayerConnection, lyrics: SongLyrics, ink: Color) {
                 Line(timeline, index, distance = position - focus, ink = ink, ticker = ticker)
             }
         }
-        // half a viewport of padding can reach the sung line only for the later rows, so it is brought to the middle
-        // after the jump: the row's own height is what decides where its centre is (the reference's focusOffset)
+        // jump first, then correct from the measured layout: the row's own height decides where its centre is (the
+        // reference's focusOffset). Animating before measuring read the previous layout and left the row low.
         LaunchedEffect(focus) {
-            listState.animateScrollToItem(focus)
-            val info = listState.layoutInfo
-            val row = info.visibleItemsInfo.firstOrNull { it.index == focus } ?: return@LaunchedEffect
-            val middle = (info.viewportSize.height - row.size) / 2f
-            listState.animateScrollBy(row.offset - middle, tween(SETTLE_MS, easing = LYRIC_EASE))
+            listState.scrollToItem(focus)
+            repeat(2) {
+                val info = listState.layoutInfo
+                val row = info.visibleItemsInfo.firstOrNull { it.index == focus } ?: return@repeat
+                val middle = (info.viewportSize.height - row.size) / 2f
+                val delta = row.offset - middle
+                if (kotlin.math.abs(delta) < 1f) return@repeat
+                listState.animateScrollBy(delta, tween(SETTLE_MS, easing = LYRIC_EASE))
+            }
         }
     }
 }

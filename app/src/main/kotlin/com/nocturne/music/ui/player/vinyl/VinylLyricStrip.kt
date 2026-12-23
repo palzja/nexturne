@@ -50,6 +50,8 @@ internal fun VinylLyricStrip(
     tint: Color,
     modifier: Modifier = Modifier,
     onOpen: (() -> Unit)? = null,
+    /** Keep the last line through long instrumentals instead of letting the strip go blank after three seconds. */
+    holdLast: Boolean = false,
 ) {
     val context = LocalContext.current
     val graph = context.graph
@@ -70,7 +72,7 @@ internal fun VinylLyricStrip(
             val i = timeline.singleLineAt(t, 120)
             if (i >= 0) return@derivedStateOf i
             val last = timeline.latestStarted(t)
-            if (last >= 0 && t - timeline.singleLineEnd(last) < 3_000) last else -1
+            if (last >= 0 && (holdLast || t - timeline.singleLineEnd(last) < 3_000)) last else -1
         }
     }
     val measurer = rememberTextMeasurer(cacheSize = 8)

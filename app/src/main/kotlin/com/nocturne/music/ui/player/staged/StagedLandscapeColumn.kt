@@ -111,9 +111,10 @@ internal fun StagedLandscapeColumn(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    // the sung line takes whatever the credits and the transport leave
+                    // the sung line takes whatever the credits and the transport leave; it keeps the last line through
+                    // the instrumentals rather than going blank
                     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.CenterStart) {
-                        VinylLyricStrip(player, ink.ink, Modifier.fillMaxWidth(), onOpenLyrics)
+                        VinylLyricStrip(player, ink.ink, Modifier.fillMaxWidth(), onOpenLyrics, holdLast = true)
                     }
                     AdaptivePillRow(buttonCount = 6, modifier = Modifier.fillMaxWidth()) {
                         VinylPill(AuIcons.Previous, "Previous", tint = glyph, capsule = capsule, enabled = player.hasPrevious) { player.previous() }
