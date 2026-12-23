@@ -111,8 +111,15 @@ private fun Lines(player: PlayerConnection, lyrics: SongLyrics, ink: Color) {
     val mains = timeline.mainLines
     // a source without timings is read from the top, the way the reference leaves `centered` off there
     val synced = lyrics.synced
-    // the row the panel follows: the newest line that has started, a beat before its own stamp (the reference's
-    // scrollLead), so the movement is over by the time the words are heard
+    // Two indexes, as the reference keeps them: the row the stack moves to runs a beat ahead of the singing
+    // ([focus]), while brightness follows the row that is actually being sung right now ([active]). One index for both
+    // painted the next line in full ink before a word of it was heard, and left the singing line looking lighter.
+    val active by remember(timeline) {
+        derivedStateOf {
+            val line = timeline.latestStarted(ticker.time)
+            if (line < 0) 0 else mains.binarySearch(line).coerceIn(0, mains.size - 1)
+        }
+    }
     val focus by remember(timeline) {
         derivedStateOf {
             val line = timeline.latestStarted(ticker.time + SCROLL_LEAD_MS)
@@ -130,7 +137,14 @@ private fun Lines(player: PlayerConnection, lyrics: SongLyrics, ink: Color) {
         ) {
             items(count = mains.size, key = { mains[it] }) { position ->
                 val index = mains[position]
-                Line(timeline, index, distance = if (synced) position - focus else 0, synced = synced, ink = ink, ticker = ticker)
+                Line(
+                    timeline,
+                    index,
+                    distance = if (synced) position - active else 0,
+                    synced = synced,
+                    ink = ink,
+                    ticker = ticker,
+                )
             }
         }
         // The reference's focusOffset, expression for expression: LazyListItemInfo.offset is measured from the start of
