@@ -161,8 +161,7 @@ internal fun PosterSkin(
                             .clipToBounds()
                             .graphicsLayer { translationY = expand * 14.dp.toPx() },
                     ) {
-                        val slot = PlayerSlots.lyrics
-                        if (slot != null) slot(player, Modifier.fillMaxSize()) else VinylLyricStrip(player, ink.ink, Modifier.fillMaxWidth(), onOpenLyrics)
+                        PosterLyricLine(player, ink.ink, portrait = true, Modifier.fillMaxSize())
                     }
                 }
             }
