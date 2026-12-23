@@ -1,4 +1,4 @@
-﻿/*
+/*
  * The landscape vinyl player, from ReChord's AlternateNowPlaying.kt (GPL-3.0, see licenses/components.json): the disc
  * owns the left pane (45 % of the width under 680 dp, 50 % above it) and the credits, the like and menu discs, the sung
  * line, the transport and the volume sit in the right column with the reference's insets.

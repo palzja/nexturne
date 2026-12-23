@@ -1,4 +1,4 @@
-﻿/*
+/*
  * The landscape poster skin, from ReChord's AlternateNowPlaying.kt (GPL-3.0, see licenses/components.json): the picture
  * fills the left pane edge to edge with its rim curving down the inner edge (gutter 42 dp, times at the rim's ends), and
  * the right column carries the credits, the sung line, the transport pills, the quality line and the volume, in that

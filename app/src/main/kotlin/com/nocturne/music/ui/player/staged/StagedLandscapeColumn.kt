@@ -1,4 +1,4 @@
-﻿/*
+/*
  * The right-hand column of the staged landscape player, shared by every skin so that the poster and the vinyl differ only
  * in their picture: the credits, the sung line, the transport, the volume and the quality line, in the reference's order
  * (AlternateNowPlaying.kt:964-1001, GPL-3.0, see licenses/components.json), and the lyrics pane in their place while it
