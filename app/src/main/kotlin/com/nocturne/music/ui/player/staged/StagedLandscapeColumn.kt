@@ -150,7 +150,7 @@ internal fun StagedLandscapeColumn(
                         VinylPill(AuIcons.More, "More", tint = glyph, capsule = capsule, onClick = onMore)
                         VinylPill(Icons.Rounded.ScreenRotation, "Rotate", tint = glyph, capsule = capsule, onClick = onRotate)
                     }
-                    VolumeRow(player, ink, Modifier.fillMaxWidth(), ios = Au.look.iosMotion)
+                    // the reference puts the codec line directly under the transport and the volume below it
                     QualityLabel(
                         player,
                         duration,
@@ -159,6 +159,7 @@ internal fun StagedLandscapeColumn(
                         Color.Transparent,
                         Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     )
+                    VolumeRow(player, ink, Modifier.fillMaxWidth(), ios = Au.look.iosMotion)
                 }
             }
         }

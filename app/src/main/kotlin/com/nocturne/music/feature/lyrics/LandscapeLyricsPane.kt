@@ -11,22 +11,19 @@
  */
 package com.nocturne.music.feature.lyrics
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,10 +34,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -69,6 +68,12 @@ private const val UNSUNG_ALPHA = 0.45f
 private const val INACTIVE_SCALE = 0.98f
 
 private val ROW_GAP = 20.dp
+
+/** One row's slot: two rows of 41 sp type. Fixed, so the stack needs no scrolling to centre the sung row. */
+private val ROW_SLOT = 82.dp
+
+/** Rows drawn above and below the sung one. */
+private const val ROWS_ABOVE = 2
 
 internal val LYRIC_EASE = CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f)
 private const val SETTLE_MS = 400
@@ -103,7 +108,14 @@ internal fun LandscapeLyricsPane(player: PlayerConnection, ink: Color, modifier:
     }
 }
 
-/** The stack of lines, the sung one held in the middle of the box. */
+/**
+ * The stack of lines, the sung one held in the middle of the box.
+ *
+ * No list and no scrolling: the stack is exactly [ROWS_ABOVE] rows above and below the sung row, every row takes the same
+ * slot height, and the whole column is centred in the box. The sung row is therefore in the middle by construction, at
+ * whatever height, whatever the padding and whatever the platform reports for item offsets - three builds were lost to
+ * the scroll maths behind that, and a stack this shallow needs no scroll at all.
+ */
 @Composable
 private fun Lines(player: PlayerConnection, lyrics: SongLyrics, ink: Color) {
     val timeline = lyrics.timeline
@@ -111,60 +123,51 @@ private fun Lines(player: PlayerConnection, lyrics: SongLyrics, ink: Color) {
     val mains = timeline.mainLines
     // a source without timings is read from the top, the way the reference leaves `centered` off there
     val synced = lyrics.synced
-    // Two indexes, as the reference keeps them: the row the stack moves to runs a beat ahead of the singing
-    // ([focus]), while brightness follows the row that is actually being sung right now ([active]). One index for both
-    // painted the next line in full ink before a word of it was heard, and left the singing line looking lighter.
+    // Brightness follows the row being sung right now; the stack slides to the row that starts a beat later, which is
+    // the reference's scrollLead. One index for both painted the next line in full ink before a word was heard.
     val active by remember(timeline) {
         derivedStateOf {
             val line = timeline.latestStarted(ticker.time)
             if (line < 0) 0 else mains.binarySearch(line).coerceIn(0, mains.size - 1)
         }
     }
-    val focus by remember(timeline) {
+    val lead by remember(timeline) {
         derivedStateOf {
             val line = timeline.latestStarted(ticker.time + SCROLL_LEAD_MS)
             if (line < 0) 0 else mains.binarySearch(line).coerceIn(0, mains.size - 1)
         }
     }
-    val listState = rememberLazyListState()
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val half = maxHeight / 2
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(top = if (synced) half else 24.dp, bottom = if (synced) half else 48.dp),
+    val density = LocalDensity.current
+    val step = with(density) { (ROW_SLOT + ROW_GAP).toPx() }
+    val slide = remember { Animatable(0f) }
+    LaunchedEffect(lead) {
+        if (!synced) return@LaunchedEffect
+        // the stack is built around the row that leads; it enters one slot low and settles, so the change of line reads
+        // as the stack moving rather than the words being swapped in place
+        slide.snapTo(step)
+        slide.animateTo(0f, tween(SETTLE_MS, easing = LYRIC_EASE))
+    }
+    Box(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.CenterStart) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .graphicsLayer { translationY = if (synced) slide.value else 0f },
             verticalArrangement = Arrangement.spacedBy(ROW_GAP),
-            modifier = Modifier.fillMaxSize(),
         ) {
-            items(count = mains.size, key = { mains[it] }) { position ->
-                val index = mains[position]
-                Line(
-                    timeline,
-                    index,
-                    distance = if (synced) position - active else 0,
-                    synced = synced,
-                    ink = ink,
-                    ticker = ticker,
-                )
-            }
-        }
-        // The reference's focusOffset, expression for expression: LazyListItemInfo.offset is measured from the start of
-        // the content (0 sits right below the padding), so the middle of the viewport is (viewportStartOffset +
-        // viewportEndOffset) / 2, not viewportSize.height / 2. Using the viewport height with the padding already in
-        // place pushed the sung row half a column down, which is what put it under the middle on the device. A row that
-        // is already on screen glides there; one that is not is jumped to first, as the reference does.
-        LaunchedEffect(focus, synced) {
-            if (!synced) return@LaunchedEffect
-            val info = listState.layoutInfo
-            val middle = (info.viewportStartOffset + info.viewportEndOffset) / 2f
-            val visible = info.visibleItemsInfo.firstOrNull { it.index == focus }
-            if (visible != null) {
-                listState.animateScrollBy(visible.offset - (middle - visible.size / 2f), tween(SETTLE_MS, easing = LYRIC_EASE))
-            } else {
-                listState.scrollToItem(focus)
-                val now = listState.layoutInfo
-                val row = now.visibleItemsInfo.firstOrNull { it.index == focus } ?: return@LaunchedEffect
-                val centre = (now.viewportStartOffset + now.viewportEndOffset) / 2f
-                listState.animateScrollBy(row.offset - (centre - row.size / 2f), tween(SETTLE_MS, easing = LYRIC_EASE))
+            for (k in -ROWS_ABOVE..ROWS_ABOVE) {
+                val position = (if (synced) lead else 0) + k
+                Box(Modifier.fillMaxWidth().height(ROW_SLOT), contentAlignment = Alignment.CenterStart) {
+                    if (position in mains.indices) {
+                        Line(
+                            timeline,
+                            mains[position],
+                            distance = if (synced) position - active else 0,
+                            synced = synced,
+                            ink = ink,
+                            ticker = ticker,
+                        )
+                    }
+                }
             }
         }
     }
