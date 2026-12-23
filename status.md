@@ -2,6 +2,17 @@
 
 Last updated: 23 December 2026
 
+## Build 74 - the lyric word grows while it is sung
+
+- `main` = `25a9dbb`, beta `146`, release stays `1.36.0` / code `70` (fix to the same feature).
+- **The enlarged word was wrong, not just its size**: the column picked one short word per line and left it at 1.55x for as long as the line was on screen. The reference grows the word that is *being sung* and lets it come back. Every word now carries its own start and end - the line's `pieces` when the source is word-synced, otherwise the line's span split by letter count, the interpolation `filledChars` already uses - and grows 0.55 of its size with a `smootherstep` ramp of at least 520 ms, so it rises as it is sung and falls when it is done.
+- **The portrait poster band** stops hosting this app's `LyricsPanel` and draws the same slab as the landscape column at three rows, so a long line wraps instead of being cut mid-word; the 34 dp the old view reserved for its source chip is gone.
+- Review fixes that Build 73 did not carry: the status bar returns as soon as the sheet starts opening (`progress > 0.05`), so the staged column no longer drops 24 dp on the last frame of the open; "hide the status bar" now works in landscape as its comments claimed; the bottom dock is suppressed only for the two layouts that host it; the rim's remaining label is skipped for a stream without a duration; a found-but-untimed lyric shows its first line instead of "not found".
+- **`tools/landscape_preview.py` now models the real stack** instead of the measured gaps it used to assume, and gates on each element's top edge (worst **3.3 dp**); ink heights are reported but not gated, because the glyph and the app's font decide them.
+- Run #134 / `51340092403`: **success in 8m 48s** (`BUILD SUCCESSFUL in 7m 42s`, 4 worker leases), cert stable `6ad7295b...a576d7`, `apksigner exit=0`. APK `D:\Downloads\Nocturne-rebase-Build74-arm64.apk`, **41,968,162 bytes**, SHA-256 `AFBAB394D0F4072796A62E1CBF276240DCD1138E0BEFE9432231D3E21F30AC26`.
+- **Not device-tested.** Check: in landscape the word under the playhead grows and shrinks back; in portrait Poster a long line wraps to three rows instead of stopping mid-line.
+- **Known cost**: the lyric text is laid out again on every frame while a line is on screen, which is how the word sizes can follow the clock. If it shows as jank on the phone, quantise the ramp.
+
 ## Build 73 - the landscape column, measured against the reference
 
 - `main` = branch `landscape-parity`, beta `145`, release **`1.36.0`** / code `70`.
