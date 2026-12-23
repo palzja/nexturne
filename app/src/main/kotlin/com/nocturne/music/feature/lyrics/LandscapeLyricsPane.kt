@@ -101,8 +101,21 @@ internal fun LandscapeLyricsPane(player: PlayerConnection, ink: Color, modifier:
             // a source without timings still has lines to read: the stack then runs from the top, unsized by the clock
             ?.takeIf { it.timeline.mainLines.isNotEmpty() && it.songId == item.mediaId }
     Column(modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (lyrics != null) Lines(player, lyrics, ink)
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+            if (lyrics != null) {
+                Lines(player, lyrics, ink)
+            } else {
+                // never silently blank: a song with no lyrics, or with no connection, says so
+                val text =
+                    when (state) {
+                        LyricsState.Offline -> stringResource(R.string.lyrics_offline)
+                        LyricsState.NotFound -> stringResource(R.string.lyrics_not_found)
+                        else -> null
+                    }
+                if (text != null) {
+                    Text(text, style = Au.type.item, color = ink.copy(alpha = 0.55f))
+                }
+            }
         }
         SourceRow(lyrics, ink)
     }

@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import com.nocturne.music.AppGraph
+import com.nocturne.music.R
 import com.nocturne.music.feature.lyrics.LandscapeLyricsPane
 import com.nocturne.music.feature.lyrics.LyricsRepository
 import com.nocturne.music.feature.lyrics.LyricsState
@@ -183,7 +185,17 @@ private fun StagedSungLine(player: PlayerConnection, ink: Color, onOpenLyrics: (
     val lyrics =
         (state as? LyricsState.Ready)?.lyrics
             ?.takeIf { it.timeline.mainLines.isNotEmpty() && it.songId == item.mediaId }
-            ?: return
+    if (lyrics == null) {
+        // the band says why it is empty rather than leaving a gap that reads as a broken layout
+        val text =
+            when (state) {
+                LyricsState.Offline -> stringResource(R.string.lyrics_offline)
+                LyricsState.NotFound -> stringResource(R.string.lyrics_not_found)
+                else -> null
+            }
+        if (text != null) Text(text, style = Au.type.caption, color = ink.copy(alpha = 0.45f), modifier = modifier)
+        return
+    }
     val timeline = lyrics.timeline
     val ticker = rememberLyricsTicker(player, lyrics.offsetMs)
     val index by remember(timeline) {
