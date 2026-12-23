@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import coil3.compose.AsyncImage
 import com.nocturne.music.AppGraph
-import com.nocturne.music.core.feature.PlayerSlots
 import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.ui.icons.AuIcons
 import com.nocturne.music.ui.player.PlayerSheetState
@@ -60,7 +59,6 @@ import com.nocturne.music.ui.player.rememberPositionState
 import com.nocturne.music.ui.player.titleText
 import com.nocturne.music.ui.player.toggleLike
 import com.nocturne.music.ui.player.vinyl.VinylBackdrop
-import com.nocturne.music.ui.player.vinyl.VinylLyricStrip
 import com.nocturne.music.ui.player.vinyl.VinylPill
 import com.nocturne.music.ui.player.vinyl.capsuleInk
 import com.nocturne.music.ui.player.vinyl.coverAccent
@@ -155,14 +153,20 @@ internal fun PosterSkin(
                         Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            // the lyrics view puts its source chip 32 dp above its first row; without this room it
-                            // lands on the credits
-                            .padding(start = 20.dp, top = 34.dp, end = if (compact) 20.dp else 72.dp)
+                            // the reference keeps the band at 20 dp, and 72 dp at the end where its pill rail sits
+                            .padding(start = 20.dp, end = if (compact) 20.dp else 72.dp)
                             .clipToBounds()
                             .graphicsLayer { translationY = expand * 14.dp.toPx() },
                     ) {
-                        val slot = PlayerSlots.lyrics
-                        if (slot != null) slot(player, Modifier.fillMaxSize()) else VinylLyricStrip(player, ink.ink, Modifier.fillMaxWidth(), onOpenLyrics)
+                        // the reference's own block, the same one the landscape column draws, rather than
+                        // this app's full lyrics view: a long line wraps here instead of being cut mid-word
+                        com.nocturne.music.ui.player.staged.StagedLyrics(
+                            player,
+                            ink.ink,
+                            onOpenLyrics,
+                            Modifier.fillMaxSize(),
+                            maxLines = 3,
+                        )
                     }
                 }
             }
