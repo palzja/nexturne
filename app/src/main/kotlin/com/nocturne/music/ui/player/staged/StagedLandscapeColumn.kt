@@ -24,12 +24,17 @@ import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import com.nocturne.music.AppGraph
+import com.nocturne.music.R
 import com.nocturne.music.feature.lyrics.LandscapeLyricsPane
 import com.nocturne.music.graph
 import com.nocturne.music.playback.PlayerConnection
@@ -52,8 +57,9 @@ import com.nocturne.music.ui.theme.Au
 private val BADGE_SLOT = 22.dp
 
 /**
- * The column beside the picture. [short] is the reference's `shortLandscape` (under 420 dp of height), [dockInset] the
- * band the dock needs at the window's bottom, reserved here so the picture pane can run past it.
+ * The column beside the picture. [short] is the reference's `shortLandscape` (under 420 dp of height) and drives the
+ * 2/4 dp block spacing; [dock] is the staged action row, drawn at the foot of this column above [dockBottom], which is
+ * the navigation inset plus the reference's footer padding.
  */
 @Composable
 internal fun StagedLandscapeColumn(
@@ -65,7 +71,10 @@ internal fun StagedLandscapeColumn(
     capsule: Color,
     lyricsOpen: Boolean,
     short: Boolean,
-    dockInset: Dp,
+    /** The band under the dock: the navigation inset plus the reference's footer padding. */
+    dockBottom: Dp,
+    /** The staged dock, hosted at the foot of this column the way the reference hosts its action row. */
+    dock: @Composable () -> Unit,
     onMore: () -> Unit,
     onRotate: () -> Unit,
     onOpenLyrics: () -> Unit,
@@ -99,16 +108,16 @@ internal fun StagedLandscapeColumn(
                     )
                     Text(
                         item?.artistText.orEmpty(),
-                        style = Au.type.small,
-                        color = ink.sub,
+                        style = Au.type.small.copy(fontWeight = FontWeight.Normal),
+                        color = ink.ink.copy(alpha = 0.74f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (origin != null) {
                         Text(
-                            origin,
-                            style = Au.type.caption,
-                            color = ink.sub.copy(alpha = 0.6f),
+                            stringResource(R.string.look_playing_from, origin),
+                            style = Au.type.label.copy(shadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 1f), 4f)),
+                            color = ink.ink.copy(alpha = 0.72f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -140,7 +149,8 @@ internal fun StagedLandscapeColumn(
                 }
             }
         }
-        // the dock only takes room from this column: the picture pane runs to the window's bottom
-        Spacer(Modifier.height(dockInset))
+        // the reference keeps its action row at the foot of this column, above the navigation bar
+        dock()
+        Spacer(Modifier.height(dockBottom))
     }
 }

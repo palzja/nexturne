@@ -1,4 +1,4 @@
-/*
+﻿/*
  * The landscape poster skin, from ReChord's AlternateNowPlaying.kt (GPL-3.0, see licenses/components.json): the picture
  * fills the left pane edge to edge with its rim curving down the inner edge (gutter 42 dp, times at the rim's ends), and
  * the right column carries the credits, the sung line, the transport pills, the quality line and the volume, in that
@@ -6,59 +6,36 @@
  */
 package com.nocturne.music.ui.player.poster
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import coil3.compose.AsyncImage
 import com.nocturne.music.AppGraph
 import com.nocturne.music.playback.PlayerConnection
-import com.nocturne.music.ui.icons.AuIcons
 import com.nocturne.music.ui.player.PlayerSheetState
-import com.nocturne.music.ui.player.QualityLabel
-import com.nocturne.music.ui.player.STAGED_DOCK_HEIGHT
+import com.nocturne.music.ui.player.landscapeFooterBottom
 import com.nocturne.music.ui.player.staged.StagedLandscapeColumn
-import com.nocturne.music.ui.player.VolumeRow
-import com.nocturne.music.ui.player.artistText
-import com.nocturne.music.ui.player.playPauseOrReplay
-import com.nocturne.music.ui.player.rememberLiked
 import com.nocturne.music.ui.player.rememberPositionState
-import com.nocturne.music.ui.player.titleText
-import com.nocturne.music.ui.player.toggleLike
-import com.nocturne.music.ui.player.vinyl.AdaptivePillRow
 import com.nocturne.music.ui.player.vinyl.VinylBackdrop
-import com.nocturne.music.ui.player.vinyl.VinylLyricStrip
-import com.nocturne.music.ui.player.vinyl.VinylPill
 import com.nocturne.music.ui.player.vinyl.capsuleInk
 import com.nocturne.music.ui.player.vinyl.coverAccent
 import com.nocturne.music.ui.player.vinyl.pillInk
@@ -76,6 +53,8 @@ internal fun PosterSkinLandscape(
     onRotate: () -> Unit,
     onOpenLyrics: () -> Unit,
     lyricsOpen: Boolean,
+    /** The staged dock, hosted by the column at the reference's place. */
+    dock: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
     val accent = coverAccent()
@@ -87,6 +66,8 @@ internal fun PosterSkinLandscape(
     val duration = player.durationMs
     val shown: () -> Float = { if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f }
     val bottomInset = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
+    // the reference keeps the status bar in landscape and starts the column below it (AN:933-936)
+    val statusInset = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
     val artwork = item?.mediaMetadata?.artworkUri?.toString()
     val trackKey = item?.mediaId.orEmpty()
     var expand by remember { mutableStateOf(0f) }
@@ -130,14 +111,19 @@ internal fun PosterSkinLandscape(
                     capsule = capsule,
                     lyricsOpen = lyricsOpen,
                     short = short,
-                    dockInset = bottomInset + STAGED_DOCK_HEIGHT + 8.dp,
+                    dockBottom = bottomInset + landscapeFooterBottom(short),
+                    dock = dock,
                     onMore = onMore,
                     onRotate = onRotate,
                     onOpenLyrics = onOpenLyrics,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .padding(start = if (short) 8.dp else 14.dp, end = if (short) 10.dp else 18.dp, top = 44.dp),
+                        .padding(
+                            start = if (narrow) 8.dp else 14.dp,
+                            end = if (narrow) 10.dp else 18.dp,
+                            top = statusInset + 24.dp,
+                        ),
                 )
             }
     }

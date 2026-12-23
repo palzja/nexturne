@@ -1,33 +1,22 @@
-/*
+﻿/*
  * The landscape vinyl player, from ReChord's AlternateNowPlaying.kt (GPL-3.0, see licenses/components.json): the disc
  * owns the left pane (45 % of the width under 680 dp, 50 % above it) and the credits, the like and menu discs, the sung
  * line, the transport and the volume sit in the right column with the reference's insets.
  */
 package com.nocturne.music.ui.player.vinyl
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,22 +24,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import com.nocturne.music.AppGraph
 import com.nocturne.music.playback.PlayerConnection
-import com.nocturne.music.ui.icons.AuIcons
 import com.nocturne.music.ui.player.PlayerSheetState
-import com.nocturne.music.ui.player.STAGED_DOCK_HEIGHT
+import com.nocturne.music.ui.player.landscapeFooterBottom
 import com.nocturne.music.ui.player.staged.StagedLandscapeColumn
-import com.nocturne.music.ui.player.VolumeRow
-import com.nocturne.music.ui.player.artistText
-import com.nocturne.music.ui.player.playPauseOrReplay
-import com.nocturne.music.ui.player.rememberLiked
 import com.nocturne.music.ui.player.rememberPositionState
-import com.nocturne.music.ui.player.titleText
-import com.nocturne.music.ui.player.toggleLike
 import com.nocturne.music.ui.theme.Au
 
 @Composable
@@ -64,6 +45,8 @@ internal fun VinylLandscape(
     onRotate: () -> Unit,
     onOpenLyrics: () -> Unit,
     lyricsOpen: Boolean,
+    /** The staged dock, hosted by the column at the reference's place. */
+    dock: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
     val accent = coverAccent()
@@ -81,6 +64,8 @@ internal fun VinylLandscape(
     val duration = player.durationMs
     val shown: () -> Float = { if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f }
     val bottomInset = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
+    // the reference keeps the status bar in landscape and starts the column below it (AN:933-936)
+    val statusInset = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
     val artwork = item?.mediaMetadata?.artworkUri?.toString()
     val trackKey = item?.mediaId.orEmpty()
 
@@ -127,7 +112,8 @@ internal fun VinylLandscape(
                 capsule = capsule,
                 lyricsOpen = lyricsOpen,
                 short = short,
-                dockInset = bottomInset + STAGED_DOCK_HEIGHT + 8.dp,
+                dockBottom = bottomInset + landscapeFooterBottom(short),
+                dock = dock,
                 onMore = onMore,
                 onRotate = onRotate,
                 onOpenLyrics = onOpenLyrics,
@@ -135,9 +121,9 @@ internal fun VinylLandscape(
                     .weight(1f)
                     .fillMaxHeight()
                     .padding(
-                        start = if (short) 8.dp else 14.dp,
-                        end = if (short) 10.dp else 18.dp,
-                        top = 44.dp,
+                        start = if (narrow) 8.dp else 14.dp,
+                        end = if (narrow) 10.dp else 18.dp,
+                        top = statusInset + 44.dp,
                     ),
             )
         }

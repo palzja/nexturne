@@ -289,16 +289,34 @@ fun FullPlayer(
             val more = { menuAnchor = null; showMenu = true }
             val rotate = { context.toggleOrientation() }
             val openLyrics = { morph.toggle() }
+            // the reference hosts its action row at the foot of the landscape column, and the column is one
+            // implementation shared by both skins: the dock travels as a slot rather than being drawn twice
+            val stagedDock: @Composable () -> Unit = {
+                StagedDock(
+                    ink = dockInk,
+                    hasLyrics = lyricsSlot != null,
+                    lyricsOpen = showLyrics,
+                    outputLabel = stringResource(R.string.look_output_this_phone),
+                    onLyrics = { morph.toggle() },
+                    onQueue = { dockScope.launch { queue.open() } },
+                    onOutput = { openOutputSwitcher(context) },
+                    showCaption = false,
+                )
+            }
             when (layout) {
                 com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL ->
                     if (landscape) {
-                        com.nocturne.music.ui.player.vinyl.VinylLandscape(player, graph, sheet, item, pickLayout, more, rotate, openLyrics, lyricsOpen = showLyrics)
+                        com.nocturne.music.ui.player.vinyl.VinylLandscape(
+                            player, graph, sheet, item, pickLayout, more, rotate, openLyrics, lyricsOpen = showLyrics, dock = stagedDock,
+                        )
                     } else {
                         com.nocturne.music.ui.player.vinyl.VinylPlayer(player, graph, sheet, item, pickLayout, more, rotate, openLyrics)
                     }
                 com.nocturne.music.feature.appearance.NowPlayingLayout.POSTER ->
                     if (landscape) {
-                        com.nocturne.music.ui.player.poster.PosterSkinLandscape(player, graph, sheet, item, pickLayout, more, rotate, openLyrics, lyricsOpen = showLyrics)
+                        com.nocturne.music.ui.player.poster.PosterSkinLandscape(
+                            player, graph, sheet, item, pickLayout, more, rotate, openLyrics, lyricsOpen = showLyrics, dock = stagedDock,
+                        )
                     } else {
                         com.nocturne.music.ui.player.poster.PosterSkin(player, graph, sheet, item, pickLayout, more, rotate, openLyrics)
                     }
@@ -341,26 +359,31 @@ fun FullPlayer(
         }
         // the action bar; the queue sheet itself is drawn by the host above the player (QueueLayer)
         AnimatedVisibility(
-            // In landscape the action row lives at the foot of the right pane (see LandscapePlayer); the Default
-            // layout keeps the row it always had.
-            !lyricsFull,
+            // In landscape the action row lives at the foot of the right column, inside the staged column itself;
+            // the Default layout keeps the row it always had.
+            !lyricsFull && !(staged && landscape),
             enter = slideInVertically { it } + fadeIn(),
             exit = shrinkVertically(shrinkTowards = Alignment.Top) + slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             if (staged) {
                 // the reference's dock: three 44 dp targets and the output's name, not the Default four-icon row
-                StagedDock(
-                    ink = dockInk,
-                    hasLyrics = lyricsSlot != null,
-                    lyricsOpen = showLyrics,
-                    outputLabel = stringResource(R.string.look_output_this_phone),
-                    onLyrics = { morph.toggle() },
-                    onQueue = { dockScope.launch { queue.open() } },
-                    onOutput = { openOutputSwitcher(context) },
-                    // landscape: keep the picture pane's width clear, the row belonging to the column beside it
-                    startInset = if (landscape) with(density) { (config.screenWidthDp.dp * if (config.screenWidthDp < 680) 0.45f else 0.50f) } else 0.dp,
-                )
+                Column(
+                    Modifier
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .height(STAGED_DOCK_HEIGHT),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    StagedDock(
+                        ink = dockInk,
+                        hasLyrics = lyricsSlot != null,
+                        lyricsOpen = showLyrics,
+                        outputLabel = stringResource(R.string.look_output_this_phone),
+                        onLyrics = { morph.toggle() },
+                        onQueue = { dockScope.launch { queue.open() } },
+                        onOutput = { openOutputSwitcher(context) },
+                    )
+                }
             } else {
                 QueueDock(
                     state = queue,
@@ -545,7 +568,8 @@ private fun SheetEffects(sheet: PlayerSheetState, player: PlayerConnection, keep
     }
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
-    // landscape hides the status bar for the whole app (AppRoot.LandscapeStatusBar): this one must not show it on close
+    // landscape shows the status bar while the player is open (AppRoot.LandscapeStatusBar): the lyrics' own
+    // "hide the status bar" still applies on top of that and must give it back on close
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val hideStatus = hideStatusWanted && expandedNow && !landscape
     DisposableEffect(hideStatus) {

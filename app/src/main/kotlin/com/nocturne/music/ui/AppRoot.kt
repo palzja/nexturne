@@ -220,7 +220,8 @@ fun AppRoot(graph: AppGraph, player: PlayerConnection, onExit: () -> Unit) {
     val fullyOpenState = remember { derivedStateOf { sheet.progress.value >= 0.999f } }
     val fullyOpen by fullyOpenState
     SheetWindowEffects(activity, lightTheme = !c.dark, open = fullyOpenState, sheet = sheet, highRefresh = highRefresh)
-    LandscapeStatusBar(activity, LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE)
+    // landscape hides the status bar everywhere except the open player, which shows it as the reference does
+    LandscapeStatusBar(activity, LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE && !fullyOpen)
 
     val hasPlayer = player.current != null
     sheet.onDismiss = { player.uiDismiss() }
@@ -629,9 +630,10 @@ private fun FoldGate(fold: NavFold, allowed: Boolean, sheetClosed: androidx.comp
 }
 
 /**
- * Landscape hides the status bar everywhere, like an iPhone turned sideways (2026-12-02, owner: landscape "biar rapi dan
- * bagus"): on a phone held sideways it took 24 dp of a ~390 dp tall window. A swipe from the top shows it for a moment.
- * The full player's own "hide the status bar" setting steps aside in landscape (its effect would show it again on close).
+ * Landscape hides the status bar everywhere but the open player: a phone held sideways loses 24 dp of a ~390 dp tall
+ * window, so the bar is only brought back while the full player is open, where the reference keeps it and the column
+ * starts below it. A swipe from the top still shows it for a moment anywhere else. The full player's own "hide the
+ * status bar" setting still wins inside the player while the lyrics are full screen.
  */
 @Composable
 private fun LandscapeStatusBar(activity: Activity?, landscape: Boolean) {

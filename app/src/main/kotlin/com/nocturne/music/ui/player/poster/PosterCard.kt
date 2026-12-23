@@ -171,11 +171,11 @@ internal fun PosterCard(
                 val end = measure.getPosition(length)
                 val elapsed = measurer.measure(formatTime((durationMs * progress).toLong()), timeStyle)
                 if (sideways) {
-                    // the arc runs bottom to top: elapsed at the bottom end, the total above the top end
+                    // the arc runs bottom to top: elapsed at the bottom end, what is left above the top end
                     drawText(elapsed, timeColor, topLeft = Offset(start.x + 2.dp.toPx(), start.y + 2.dp.toPx()))
-                    endLabel?.let { label ->
-                        drawText(label, timeColor, topLeft = Offset(end.x + 2.dp.toPx(), end.y - label.size.height - 2.dp.toPx()))
-                    }
+                    val left = (durationMs - (durationMs * progress).toLong()).coerceAtLeast(0L)
+                    val remaining = measurer.measure("-" + formatTime(left), timeStyle)
+                    drawText(remaining, timeColor, topLeft = Offset(end.x + 2.dp.toPx(), end.y - remaining.size.height - 2.dp.toPx()))
                 } else {
                     drawText(elapsed, timeColor, topLeft = Offset(start.x + 2.dp.toPx(), start.y + 6.dp.toPx()))
                     endLabel?.let { label ->

@@ -5,6 +5,9 @@
  * around the three: the reference's capsule belongs to the queue-mode group that replaces the output glyph when the queue
  * is open, which this app does not draw here. The row's margins are a quarter of what the three glyphs leave over, and
  * the output's name sits under the middle glyph, not inside the row.
+ *
+ * This composable draws the row and nothing else: the portrait player wraps it in its own band with the navigation
+ * inset, and the landscape column hosts it at the foot of the right column, where the reference keeps it (AN:1057).
  */
 package com.nocturne.music.ui.player
 
@@ -13,9 +16,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,12 +32,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nocturne.music.ui.icons.AuIcons
 import com.nocturne.music.ui.theme.Au
 
-/** Height the staged row takes from the screen, the output's name included: the band a skin leaves empty. */
+/** The row's own band: the 44 dp glyph row, and the output's name when a skin draws it. */
+internal val STAGED_DOCK_ROW = 44.dp
+
+/** The portrait band a staged skin reserves: the glyph row, the name under it and a little air. */
 internal val STAGED_DOCK_HEIGHT = 72.dp
+
+/** The reference's `landscapeFooterBottomPadding` (LandscapePlayer.kt:108). */
+internal fun landscapeFooterBottom(short: Boolean): Dp = if (short) 8.dp else 20.dp
 
 private val DOCK_TARGET = 44.dp
 private val DOCK_GLYPH = 26.dp
@@ -56,17 +63,10 @@ internal fun StagedDock(
     onQueue: () -> Unit,
     onOutput: () -> Unit,
     modifier: Modifier = Modifier,
-    /** In landscape the row belongs to the right column: the picture pane's width is kept clear on the left. */
-    startInset: androidx.compose.ui.unit.Dp = 0.dp,
+    /** The portrait player names the output under the row; the landscape column does not (NSC:2547). */
+    showCaption: Boolean = true,
 ) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .padding(start = startInset)
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .height(STAGED_DOCK_HEIGHT),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // the reference's edge margin: a quarter of what the three glyphs leave over
             val edge = ((maxWidth - DOCK_TARGET * 2 - MODE_PILL_WIDTH) / 4).coerceAtLeast(0.dp)
@@ -84,14 +84,16 @@ internal fun StagedDock(
                 }
             }
         }
-        Text(
-            outputLabel,
-            style = Au.type.caption,
-            color = ink.sub,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 2.dp, start = 16.dp, end = 16.dp),
-        )
+        if (showCaption) {
+            Text(
+                outputLabel,
+                style = Au.type.caption,
+                color = ink.sub,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp, start = 16.dp, end = 16.dp),
+            )
+        }
     }
 }
 
