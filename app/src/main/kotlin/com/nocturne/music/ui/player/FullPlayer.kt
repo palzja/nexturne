@@ -240,7 +240,15 @@ fun FullPlayer(
         darkTheme = true,
     ).ink
     androidx.compose.runtime.SideEffect {
-        LyricsBridge.ink = if (staged) skinInk else null
+        LyricsBridge.ink =
+            if (staged && (landscape || !showLyrics)) {
+                // landscape keeps the skin: its lyrics sit in the column, on the skin's dark backdrop, so they take
+                // the skin's light ink. A portrait skin steps aside for this app's own lyrics view, which paints
+                // its own pale page - light ink there was white on white.
+                skinInk
+            } else {
+                null
+            }
     }
 
     sheet.flightAllowed = !landscape && !hideThumb && !showLyrics
