@@ -93,7 +93,8 @@ internal fun LandscapeLyricsPane(player: PlayerConnection, ink: Color, modifier:
     val state by remember(item.mediaId) { repo.state(item, lookUp = true) }.collectAsState(initial = LyricsState.Loading)
     val lyrics =
         (state as? LyricsState.Ready)?.lyrics
-            ?.takeIf { it.synced && it.timeline.mainLines.isNotEmpty() && it.songId == item.mediaId }
+            // a source without timings still has lines to read: the stack then runs from the top, unsized by the clock
+            ?.takeIf { it.timeline.mainLines.isNotEmpty() && it.songId == item.mediaId }
     Column(modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (lyrics != null) Lines(player, lyrics, ink)
@@ -108,6 +109,8 @@ private fun Lines(player: PlayerConnection, lyrics: SongLyrics, ink: Color) {
     val timeline = lyrics.timeline
     val ticker = rememberLyricsTicker(player, lyrics.offsetMs)
     val mains = timeline.mainLines
+    // a source without timings is read from the top, the way the reference leaves `centered` off there
+    val synced = lyrics.synced
     // the row the panel follows: the newest line that has started, a beat before its own stamp (the reference's
     // scrollLead), so the movement is over by the time the words are heard
     val focus by remember(timeline) {
@@ -121,26 +124,33 @@ private fun Lines(player: PlayerConnection, lyrics: SongLyrics, ink: Color) {
         val half = maxHeight / 2
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(top = half, bottom = half),
+            contentPadding = PaddingValues(top = if (synced) half else 24.dp, bottom = if (synced) half else 48.dp),
             verticalArrangement = Arrangement.spacedBy(ROW_GAP),
             modifier = Modifier.fillMaxSize(),
         ) {
             items(count = mains.size, key = { mains[it] }) { position ->
                 val index = mains[position]
-                Line(timeline, index, distance = position - focus, ink = ink, ticker = ticker)
+                Line(timeline, index, distance = if (synced) position - focus else 0, synced = synced, ink = ink, ticker = ticker)
             }
         }
-        // jump first, then correct from the measured layout: the row's own height decides where its centre is (the
-        // reference's focusOffset). Animating before measuring read the previous layout and left the row low.
-        LaunchedEffect(focus) {
-            listState.scrollToItem(focus)
-            repeat(2) {
-                val info = listState.layoutInfo
-                val row = info.visibleItemsInfo.firstOrNull { it.index == focus } ?: return@repeat
-                val middle = (info.viewportSize.height - row.size) / 2f
-                val delta = row.offset - middle
-                if (kotlin.math.abs(delta) < 1f) return@repeat
-                listState.animateScrollBy(delta, tween(SETTLE_MS, easing = LYRIC_EASE))
+        // The reference's focusOffset, expression for expression: LazyListItemInfo.offset is measured from the start of
+        // the content (0 sits right below the padding), so the middle of the viewport is (viewportStartOffset +
+        // viewportEndOffset) / 2, not viewportSize.height / 2. Using the viewport height with the padding already in
+        // place pushed the sung row half a column down, which is what put it under the middle on the device. A row that
+        // is already on screen glides there; one that is not is jumped to first, as the reference does.
+        LaunchedEffect(focus, synced) {
+            if (!synced) return@LaunchedEffect
+            val info = listState.layoutInfo
+            val middle = (info.viewportStartOffset + info.viewportEndOffset) / 2f
+            val visible = info.visibleItemsInfo.firstOrNull { it.index == focus }
+            if (visible != null) {
+                listState.animateScrollBy(visible.offset - (middle - visible.size / 2f), tween(SETTLE_MS, easing = LYRIC_EASE))
+            } else {
+                listState.scrollToItem(focus)
+                val now = listState.layoutInfo
+                val row = now.visibleItemsInfo.firstOrNull { it.index == focus } ?: return@LaunchedEffect
+                val centre = (now.viewportStartOffset + now.viewportEndOffset) / 2f
+                listState.animateScrollBy(row.offset - (centre - row.size / 2f), tween(SETTLE_MS, easing = LYRIC_EASE))
             }
         }
     }
@@ -151,15 +161,21 @@ private fun Line(
     timeline: LyricsTimeline,
     index: Int,
     distance: Int,
+    synced: Boolean,
     ink: Color,
     ticker: LyricsTicker,
 ) {
     val text = timeline.lines[index].text
     if (text.isBlank()) return
     val step = kotlin.math.abs(distance).coerceAtMost(FALLOFF_ALPHA.lastIndex)
-    val sung = distance == 0
+    val sung = synced && distance == 0
     val alpha by animateFloatAsState(
-        targetValue = if (sung) 1f else FALLOFF_ALPHA[step],
+        targetValue =
+            when {
+                !synced -> 1f
+                sung -> 1f
+                else -> FALLOFF_ALPHA[step]
+            },
         animationSpec = tween(SETTLE_MS, easing = LYRIC_EASE),
         label = "paneLineAlpha",
     )
@@ -184,7 +200,7 @@ private fun Line(
         }
     Text(
         drawn,
-        style = lineStyle(),
+        style = lineStyle(synced),
         modifier =
             Modifier
                 .fillMaxWidth()
@@ -197,15 +213,15 @@ private fun Line(
     )
 }
 
-/** 34 sp over 41 sp ExtraBold, the reference's synced ramp. Never sized from the box. */
+/** 34 sp over 41 sp ExtraBold once there are timings, 30 over 38 while there are none: the reference's ramp. */
 @Composable
-private fun lineStyle(): TextStyle {
+private fun lineStyle(synced: Boolean): TextStyle {
     val family = Au.type.playerHeadline.fontFamily
-    return remember(family) {
+    return remember(family, synced) {
         TextStyle(
             fontFamily = family,
-            fontSize = 34.sp,
-            lineHeight = 41.sp,
+            fontSize = (if (synced) 34f else 30f).sp,
+            lineHeight = (if (synced) 41f else 38f).sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 0.sp,
         )
