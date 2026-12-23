@@ -1,4 +1,4 @@
-plugins {
+﻿plugins {
     id("com.android.application")
     kotlin("plugin.compose")
     kotlin("plugin.serialization")
@@ -28,7 +28,7 @@ licensee {
     // Concentus (pure-Java Opus decoder of the engine's chord analysis): its POM names its licence only "LICENSE"; that file
     // (lostromb/concentus, the Opus codec licence) is BSD-3-Clause. licenses/components.json lists it with that licence.
     allowDependency("io.github.jaredmdobson", "concentus", "1.0.2") { because("BSD-3-Clause, LICENSE of lostromb/concentus (Opus codec licence)") }
-    // InnerTubeX and QuackJS: both GPL-3.0 (the whole app is a GPL-3.0 fork — NOTICE.md and licenses/components.json credit
+    // InnerTubeX and QuackJS: both GPL-3.0 (the whole app is a GPL-3.0 fork â€” NOTICE.md and licenses/components.json credit
     // them with the full text). Their POMs carry the licence as a URL only (no SPDX id), so they would fail the permissive
     // allow-list without this. innertubex-android pulls in both the common `quackjs` and the `quackjs-android` variant.
     allowDependency("com.github.MetrolistGroup.innertubex", "innertubex-android", "v0.13.2") { because("GPL-3.0, LICENSE of MetrolistGroup/innertubex at v0.13.2") }
@@ -230,8 +230,8 @@ android {
         // the old Auralys ended at 463; the rewrite starts above it (it has had its own id since the first rename; com.nocturne.music since the rename to Nocturne)
         // Continues the Nocturne version line so a release build can update over Nocturne 1.14.0 (48):
         // this fork starts its own lineage but must stay above the version it replaces.
-        versionCode = 69
-        versionName = "1.35.0"
+        versionCode = 70
+        versionName = "1.36.0"
 
         // One ABI only: every device this app targets is 64-bit (Play has required a 64-bit build since 2019), and the
         // bundled ONNX Runtime is the single biggest thing in the APK, measured on Build 20: libonnxruntime.so was
