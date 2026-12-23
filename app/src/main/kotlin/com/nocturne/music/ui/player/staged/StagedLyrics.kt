@@ -296,8 +296,9 @@ internal fun StagedLyrics(
         remember(text, line, timeline) {
             if (line >= 0 && lyrics.synced) wordTimes(timeline.lines[line], timeline, line, words) else LongArray(0)
         }
-    val now = if (times.isNotEmpty()) ticker.time else 0L
 
+    // the baked emphasis of every word, computed once per line
+    val scales = remember(words) { FloatArray(words.size) { bakedScale(words, it) } }
     val measurer = rememberTextMeasurer(cacheSize = 8)
     val density = LocalDensity.current
     val family = Au.type.playerHeadline.fontFamily
@@ -344,6 +345,9 @@ internal fun StagedLyrics(
                     onClick = onOpenLyrics,
                 ),
         ) {
+            // the clock is read here, in the draw phase: a frame then redraws this canvas instead of
+            // recomposing the whole lyric composable, which is what stuttered and drifted behind the song
+            val now = if (times.isNotEmpty()) ticker.time else 0L
             words.forEachIndexed { i, _ ->
                 val (rect, row) = cells[i]
                 val cell = wordLayouts[i]
@@ -351,7 +355,7 @@ internal fun StagedLyrics(
                 val startMs = if (timed) times[i * 2] else 0L
                 val endMs = if (timed) times[i * 2 + 1] else 0L
                 // the reference bakes the emphasised word large and grows it into that size while it is sung
-                val baked = bakedScale(words, i)
+                val baked = scales[i]
                 val rest = if (baked > 1f) 1f / baked else 1f
                 val k = baked * (rest + (1f - rest) * grow(startMs, endMs, now))
                 // sung words take the full ink; a word with no stamp is never dimmed
@@ -375,11 +379,8 @@ internal fun StagedLyrics(
                     } else {
                         null
                     }
-                if (k > 1.001f) {
-                    scale(k, k, pivot = Offset(centreX, baseline - up)) {
-                        drawText(cell, color = colour, topLeft = topLeft, shadow = shadow)
-                    }
-                } else {
+                // one path for every word: switching between scaled and plain drew a one-frame pop at 1.001
+                scale(k, k, pivot = Offset(centreX, baseline - up)) {
                     drawText(cell, color = colour, topLeft = topLeft, shadow = shadow)
                 }
             }
