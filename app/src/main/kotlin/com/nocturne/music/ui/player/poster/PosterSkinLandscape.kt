@@ -29,9 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
@@ -150,16 +148,8 @@ internal fun PosterSkinLandscape(
                     Spacer(Modifier.height(10.dp))
                     // the sung line keeps a fixed band (the reference shows two lines here); the slack goes below the
                     // volume, not between the lyric and the transport
-                    // the reference gives the sung line whatever the credits, transport and volume leave, and shifts it
-                    // sideways while the rim is held
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .clipToBounds()
-                            .graphicsLayer { translationX = expand * 10.dp.toPx() },
-                    ) {
-                        PosterLyricLine(player, ink.ink, portrait = false, Modifier.fillMaxSize())
+                    Box(Modifier.fillMaxWidth().height(74.dp)) {
+                        VinylLyricStrip(player, ink.ink, Modifier.fillMaxWidth(), onOpenLyrics)
                     }
                     Spacer(Modifier.height(10.dp))
                     AdaptivePillRow(buttonCount = 6, modifier = Modifier.fillMaxWidth()) {
