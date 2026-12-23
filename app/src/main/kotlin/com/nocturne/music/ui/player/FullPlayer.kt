@@ -356,6 +356,8 @@ fun FullPlayer(
                     onLyrics = { morph.toggle() },
                     onQueue = { dockScope.launch { queue.open() } },
                     onOutput = { openOutputSwitcher(context) },
+                    // landscape: keep the picture pane's width clear, the row belonging to the column beside it
+                    startInset = if (landscape) with(density) { (config.screenWidthDp.dp * if (config.screenWidthDp < 680) 0.45f else 0.50f) } else 0.dp,
                 )
             } else {
                 QueueDock(

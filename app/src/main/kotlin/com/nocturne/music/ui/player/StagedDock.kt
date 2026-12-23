@@ -56,10 +56,13 @@ internal fun StagedDock(
     onQueue: () -> Unit,
     onOutput: () -> Unit,
     modifier: Modifier = Modifier,
+    /** In landscape the row belongs to the right column: the picture pane's width is kept clear on the left. */
+    startInset: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     Column(
         modifier
             .fillMaxWidth()
+            .padding(start = startInset)
             .windowInsetsPadding(WindowInsets.navigationBars)
             .height(STAGED_DOCK_HEIGHT),
         horizontalAlignment = Alignment.CenterHorizontally,
