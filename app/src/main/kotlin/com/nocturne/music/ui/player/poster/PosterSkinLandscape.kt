@@ -91,8 +91,7 @@ internal fun PosterSkinLandscape(
         val short = maxHeight < 420.dp
         val leftWidth = maxWidth * if (narrow) 0.45f else 0.50f
         VinylBackdrop(artwork, accent, Modifier.fillMaxSize())
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.weight(1f).fillMaxWidth()) {
+        Row(Modifier.fillMaxSize()) {
                 // the picture is full-bleed in its pane; the rim runs down its inner edge
                 PosterCard(
                     shown = shown,
@@ -176,11 +175,9 @@ internal fun PosterSkinLandscape(
                         Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     )
                     VolumeRow(player, ink, Modifier.fillMaxWidth(), ios = Au.look.iosMotion)
-                    Spacer(Modifier.weight(1f))
+                    // the dock only takes room from this column: the picture pane runs to the window's bottom
+                    Spacer(Modifier.height(bottomInset + STAGED_DOCK_HEIGHT + 8.dp))
                 }
             }
-            // the queue dock is drawn across the whole width at the bottom: keep its band out of both panes
-            Spacer(Modifier.height(bottomInset + STAGED_DOCK_HEIGHT + 8.dp))
-        }
     }
 }

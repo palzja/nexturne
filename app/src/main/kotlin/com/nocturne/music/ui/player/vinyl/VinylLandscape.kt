@@ -83,8 +83,7 @@ internal fun VinylLandscape(
         val short = maxHeight < 420.dp
         val leftWidth = maxWidth * if (narrow) 0.45f else 0.50f
         VinylBackdrop(artwork, accent, Modifier.fillMaxSize())
-        Column(Modifier.fillMaxSize()) {
-        Row(Modifier.weight(1f).fillMaxWidth()) {
+        Row(Modifier.fillMaxSize()) {
             Box(Modifier.width(leftWidth).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 VinylDisc(
                     artwork = artwork,
@@ -161,10 +160,9 @@ internal fun VinylLandscape(
                     VinylPill(Icons.Rounded.ScreenRotation, "Rotate", tint = glyph, capsule = capsule, onClick = onRotate)
                 }
                 VolumeRow(player, ink, Modifier.fillMaxWidth(), ios = Au.look.iosMotion)
+                // the dock only takes room from this column: the picture pane runs to the window's bottom
+                Spacer(Modifier.height(bottomInset + STAGED_DOCK_HEIGHT + 8.dp))
             }
-        }
-        // the queue dock is drawn across the whole width at the bottom: keep its band out of both panes
-        Spacer(Modifier.height(bottomInset + STAGED_DOCK_HEIGHT + 8.dp))
         }
     }
 }
