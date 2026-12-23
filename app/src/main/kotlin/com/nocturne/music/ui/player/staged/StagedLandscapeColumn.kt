@@ -30,8 +30,8 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import com.nocturne.music.AppGraph
 import com.nocturne.music.R
@@ -101,7 +101,7 @@ internal fun StagedLandscapeColumn(
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
                     Text(
                         item?.titleText.orEmpty(),
-                        style = Au.type.playerHeadline,
+                        style = Au.type.playerHeadline.copy(lineHeight = 32.sp),
                         color = ink.ink,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
