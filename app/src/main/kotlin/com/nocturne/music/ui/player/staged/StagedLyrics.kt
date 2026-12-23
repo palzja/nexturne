@@ -1,23 +1,27 @@
 /*
- * The sung line of the staged player, as the reference draws it: one lyric line wrapped to at most
- * two rows, the base at 24 sp over a 32 sp line. A word grows while it is being sung (0.55 of the
- * base, eased in and out over at least 520 ms) and comes back to the base when it is done, which is
- * what the reference's `grow()` does (PosterExpressiveLyrics.kt:888-902); words of 9 and 11 letters
- * are stepped down to 0.86 and 0.74 so a long word still fits. Characters already sung take the full
- * ink, the rest 45 %.
+ * The sung line of the staged player, drawn the way the reference draws it (PosterExpressiveLyrics.kt:
+ * `grow()`, `sliceRisen`): the line is laid out **once** at a size that fits the band, and the word
+ * under the playhead is drawn again as a clipped, scaled slice of that same layout.
  *
- * Where the word timings come from: the line's own pieces when the source is word-synced, and
- * otherwise the line's span split between the words by their letter count, the same interpolation
- * the timeline uses for `filledChars`.
+ * Why not a span per word: rebuilding the text with a different font size for every word means a text
+ * layout every frame, which stutters on a phone and glitches when the singing is fast. Here the layout
+ * is cached and only one extra `drawText` happens per frame.
  *
- * The slab is the current line only. A source without timings stands still on its first line, and a
- * song with no lyrics at all says so instead of leaving a gap that reads as a broken layout.
+ * Word times come from the line's own pieces when the source is word-synced; otherwise the line's span
+ * is split between the words by letter count, the interpolation `filledChars` already uses. A word
+ * grows 0.55 of its size while it is sung, easing in and out over at least 520 ms.
+ *
+ * The base size is fitted: 24 sp, stepped down through 22 / 20 / 18 / 17 / 16 until the line fits the
+ * rows the band allows, so a long line is never cut in the middle of a word.
  */
 package com.nocturne.music.ui.player.staged
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -28,16 +32,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nocturne.engine.lyrics.LyricLine
@@ -50,20 +64,16 @@ import com.nocturne.music.graph
 import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.ui.theme.Au
 
-/** The base size and line of the sung line, measured on the reference. */
-private const val LINE_SP = 24f
-private const val LINE_HEIGHT_SP = 32f
+/** The sizes the line is fitted through, biggest first; measured on the reference at 24 sp. */
+private val BASE_SIZES = floatArrayOf(24f, 22f, 20f, 18f, 17f, 16f)
+
+/** The reference's line pitch: 32 sp for a 24 sp line, and the same share below it. */
+private const val LINE_RATIO = 32f / 24f
 
 /** How much a word grows while it is being sung, and the floor of its ease. */
 private const val POP = 0.55f
 private const val GROW_MS = 520f
 private const val GROW_SHARE = 0.75f
-
-/** Words this long are stepped down so they fit the column. */
-private const val LONG_WORD = 9
-private const val LONGEST_WORD = 11
-private const val LONG_SCALE = 0.86f
-private const val LONGEST_SCALE = 0.74f
 
 /** The part of the line that is not sung yet. */
 private const val UNSUNG_ALPHA = 0.45f
@@ -71,20 +81,12 @@ private const val UNSUNG_ALPHA = 0.45f
 /** What a source with no lyrics leaves on screen: one short line, not a hole. */
 private const val MISSING_ALPHA = 0.45f
 
-/** The static step-down of one word, by its length. */
-private fun stagedWordScale(word: String): Float =
-    when {
-        word.length >= LONGEST_WORD -> LONGEST_SCALE
-        word.length >= LONG_WORD -> LONG_SCALE
-        else -> 1f
-    }
-
 private fun smootherstep(x: Float): Float {
     val t = x.coerceIn(0f, 1f)
     return t * t * t * (t * (t * 6f - 15f) + 10f)
 }
 
-/** How far [word] is into its own performance at [t]: 0 before and after, 1 while it is sung. */
+/** How far a word is into its own performance at [t]: 0 before and after, 1 while it is sung. */
 private fun grow(startMs: Long, endMs: Long, t: Long): Float {
     if (startMs <= 0L || endMs <= startMs) return 0f
     val span = maxOf(GROW_MS, (endMs - startMs) * GROW_SHARE)
@@ -93,20 +95,15 @@ private fun grow(startMs: Long, endMs: Long, t: Long): Float {
     return (up - down).coerceIn(0f, 1f)
 }
 
-/**
- * Start and end of every word in [words], two entries each. The line's own pieces win; without
- * them the line's span is split by letter count, the way the timeline interpolates its fill.
- */
+/** Start and end of every word in [words], two entries each. */
 private fun wordTimes(line: LyricLine, timeline: LyricsTimeline, index: Int, words: List<String>): LongArray {
     val n = words.size
     val out = LongArray(n * 2)
     val starts = IntArray(n)
-    run {
-        var pos = 0
-        words.forEachIndexed { i, w ->
-            starts[i] = pos
-            pos += w.length + 1
-        }
+    var pos = 0
+    for (i in 0 until n) {
+        starts[i] = pos
+        pos += words[i].length + 1
     }
     val pieces = line.pieces
     if (pieces.isNotEmpty()) {
@@ -147,9 +144,51 @@ private fun wordTimes(line: LyricLine, timeline: LyricsTimeline, index: Int, wor
 }
 
 /**
- * The sung line of the column: the current line, its words growing as they are sung.
- * [maxLines] is the reference's two rows in landscape and three where the band is taller.
+ * The line as text: whole words already sung in full ink, the rest held back. The split follows the
+ * word, not the character, so the layout only changes once per word instead of once per frame.
  */
+private fun lineString(words: List<String>, sungWords: Int, ink: Color): AnnotatedString =
+    buildAnnotatedString {
+        words.forEachIndexed { i, word ->
+            withStyle(SpanStyle(color = if (i < sungWords) ink else ink.copy(alpha = UNSUNG_ALPHA))) { append(word) }
+            if (i != words.lastIndex) append(" ")
+        }
+    }
+
+/** The biggest size in [BASE_SIZES] whose layout stays inside [maxLines] rows at [widthPx]. */
+private fun fitLayout(
+    measurer: TextMeasurer,
+    words: List<String>,
+    sungWords: Int,
+    ink: Color,
+    family: androidx.compose.ui.text.font.FontFamily?,
+    maxLines: Int,
+    widthPx: Int,
+): Pair<TextLayoutResult, Float> {
+    var last: Pair<TextLayoutResult, Float>? = null
+    for (size in BASE_SIZES) {
+        val style =
+            TextStyle(
+                fontFamily = family,
+                fontSize = size.sp,
+                lineHeight = (size * LINE_RATIO).sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.sp,
+            )
+        val result =
+            measurer.measure(
+                lineString(words, sungWords, ink),
+                style,
+                overflow = TextOverflow.Clip,
+                maxLines = Int.MAX_VALUE,
+                constraints = Constraints(maxWidth = widthPx.coerceAtLeast(1)),
+            )
+        last = result to size
+        if (result.lineCount <= maxLines) return result to size
+    }
+    return last!!
+}
+
 @Composable
 internal fun StagedLyrics(
     player: PlayerConnection,
@@ -164,11 +203,10 @@ internal fun StagedLyrics(
     val state by remember(item.mediaId) { repo.state(item, lookUp = true) }.collectAsState(initial = LyricsState.Loading)
     val lyrics =
         (state as? LyricsState.Ready)?.lyrics
-            // a found source with no visible line is nothing to draw: `isEmpty` is the doc's own answer
             ?.takeIf { it.songId == item.mediaId && !it.doc.isEmpty }
 
     if (lyrics == null) {
-        val text =
+        val message =
             when (state) {
                 LyricsState.Offline -> stringResource(R.string.lyrics_offline)
                 LyricsState.NotFound -> stringResource(R.string.lyrics_not_found)
@@ -176,9 +214,9 @@ internal fun StagedLyrics(
                 is LyricsState.Ready -> stringResource(R.string.lyrics_not_found)
             }
         Box(modifier, contentAlignment = Alignment.CenterStart) {
-            if (text != null) {
+            if (message != null) {
                 Text(
-                    text,
+                    message,
                     style = Au.type.caption,
                     color = ink.copy(alpha = MISSING_ALPHA),
                     maxLines = 1,
@@ -208,8 +246,8 @@ internal fun StagedLyrics(
             }
         }
     }
-    // A source without timings never moves: its first visible line stands still. A timed one
-    // follows the clock, and falls back to the first sung line before the first stamp.
+    // a source without timings stands still on its first line; a timed one follows the clock and
+    // falls back to the first sung line before the first stamp
     val line =
         when {
             !lyrics.synced -> -1
@@ -226,74 +264,85 @@ internal fun StagedLyrics(
     if (text.isBlank()) return
 
     val words = remember(text) { text.split(' ').filter { it.isNotEmpty() } }
-    val scales = remember(text) { FloatArray(words.size) { stagedWordScale(words[it]) } }
     val times =
         remember(text, line, timeline) {
             if (line >= 0 && lyrics.synced) wordTimes(timeline.lines[line], timeline, line, words) else LongArray(0)
         }
-    // the ticker publishes a time every frame the line is on screen, and the word sizes follow it
     val now = if (times.isNotEmpty()) ticker.time else 0L
-    val filled = if (line >= 0 && lyrics.synced) timeline.filledChars(line, ticker.time).toInt() else 0
-    val drawn = stagedLine(text, words, scales, times, now, filled, ink)
-
-    val family = Au.type.playerHeadline.fontFamily
-    val style =
-        remember(family) {
-            TextStyle(
-                fontFamily = family,
-                fontSize = LINE_SP.sp,
-                lineHeight = LINE_HEIGHT_SP.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.sp,
-            )
+    // the split is by whole word: one layout per word instead of one per frame
+    val sungWords =
+        if (times.isEmpty()) {
+            0
+        } else {
+            (0 until words.size).count { i -> times.getOrElse(i * 2 + 1) { 0L } in 1..now }
         }
-    Box(modifier, contentAlignment = Alignment.CenterStart) {
-        Text(
-            drawn,
-            style = style,
-            maxLines = maxLines,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .fillMaxWidth()
+
+    val measurer = rememberTextMeasurer(cacheSize = 8)
+    val density = LocalDensity.current
+    val family = Au.type.playerHeadline.fontFamily
+    BoxWithConstraints(modifier) {
+        val widthPx = with(density) { maxWidth.roundToPx() }
+        val layoutAndSize =
+            remember(text, sungWords, ink, family, maxLines, widthPx) {
+                fitLayout(measurer, words, sungWords, ink, family, maxLines, widthPx)
+            }
+        val layout = layoutAndSize.first
+        // the word rects, so the grown word can be drawn as a slice of the same layout
+        val wordRects =
+            remember(layout, words) {
+                val starts = IntArray(words.size)
+                var p = 0
+                for (i in words.indices) {
+                    starts[i] = p
+                    p += words[i].length + 1
+                }
+                Array(words.size) { i ->
+                    val from = starts[i]
+                    val to = (from + words[i].length - 1).coerceAtLeast(from)
+                    val a = layout.getBoundingBox(from.coerceIn(0, layout.layoutInput.text.length - 1))
+                    val b = layout.getBoundingBox(to.coerceIn(0, layout.layoutInput.text.length - 1))
+                    Rect(
+                        left = minOf(a.left, b.left),
+                        top = minOf(a.top, b.top),
+                        right = maxOf(a.right, b.right),
+                        bottom = maxOf(a.bottom, b.bottom),
+                    )
+                }
+            }
+        val lineHeight = layout.size.height.toFloat()
+        Canvas(
+            Modifier
+                .fillMaxSize()
                 .padding(vertical = 2.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = onOpenLyrics,
                 ),
-        )
-    }
-}
-
-/** The line with each word's size at [t] and each character split where the singing has reached. */
-private fun stagedLine(
-    text: String,
-    words: List<String>,
-    scales: FloatArray,
-    times: LongArray,
-    t: Long,
-    filled: Int,
-    ink: Color,
-): AnnotatedString {
-    val sungEnd = filled.coerceIn(0, text.length)
-    return buildAnnotatedString {
-        var pos = 0
-        words.forEachIndexed { i, word ->
-            val start = pos
-            val end = start + word.length
-            val sung = (start until end).count { it < sungEnd }
-            val g = if (times.size >= (i + 1) * 2) grow(times[i * 2], times[i * 2 + 1], t) else 0f
-            val size = (LINE_SP * scales[i] * (1f + POP * g)).sp
-            withStyle(SpanStyle(fontSize = size)) {
-                if (sung > 0) withStyle(SpanStyle(color = ink)) { append(word.take(sung)) }
-                if (sung < word.length) {
-                    withStyle(SpanStyle(color = ink.copy(alpha = UNSUNG_ALPHA))) { append(word.drop(sung)) }
+        ) {
+            drawText(layout)
+            if (times.isEmpty()) return@Canvas
+            for (i in words.indices) {
+                val t0 = times.getOrElse(i * 2) { 0L }
+                val t1 = times.getOrElse(i * 2 + 1) { 0L }
+                val g = grow(t0, t1, now)
+                if (g <= 0.02f) continue
+                val rect = wordRects[i]
+                val centre = Offset((rect.left + rect.right) / 2f, (rect.top + rect.bottom) / 2f)
+                val k = 1f + POP * g
+                // The grown word hangs past its own box, so the slice is clipped to that box widened
+                // by the growth and held to the line's own bounds; neighbours it overlaps keep their
+                // place because they are painted underneath the same enlarged glyphs.
+                val clip =
+                    Rect(
+                        left = (centre.x - (centre.x - rect.left) * k).coerceAtLeast(0f),
+                        top = (centre.y - (centre.y - rect.top) * k).coerceAtLeast(0f),
+                        right = (centre.x + (rect.right - centre.x) * k).coerceAtMost(size.width),
+                        bottom = (centre.y + (rect.bottom - centre.y) * k).coerceAtMost(lineHeight),
+                    )
+                clipRect(clip.left, clip.top, clip.right, clip.bottom) {
+                    scale(k, k, pivot = centre) { drawText(layout) }
                 }
-            }
-            pos = end
-            if (i != words.lastIndex) {
-                append(" ")
-                pos += 1
             }
         }
     }
