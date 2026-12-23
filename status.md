@@ -2,6 +2,14 @@
 
 Last updated: 23 December 2026
 
+## Build 76 - one portrait deck, and the sung word drawn as a slice
+
+- `main` = `a7ffb24`, beta `148`, release stays `1.36.0` / code `70` (fixes to the same feature).
+- **One portrait player for every staged skin**: `staged/StagedPortraitDeck.kt` owns the credits, the sung line, the pill rail or column, the rotate control, the volume row, the empty badge slot and the dock's band. A skin passes its stage and two parameters — the deck's height (`240/144 dp` for the record, `max(86, 75 x fontScale)` for the poster) and where the rotate control lives (the poster's rail top, floating above the record's footer). Before this, `VinylPlayer` and `PosterSkin` each carried their own deck, which is why the sung line behaved differently in each. A tape deck skin now adds a stage and nothing else.
+- **The lyric line is drawn, not re-laid out**: the line is measured once at a size fitted through 24 / 22 / 20 / 18 / 17 / 16 sp until it fits the rows the band allows, the sung half is split by whole word (so the layout changes once per word, not once per frame), and the word under the playhead is drawn again as a clipped, scaled slice of that same layout — the reference's own approach (`clipRect` + `scale`). Three complaints came from the previous version: it re-laid the text out every frame (stutter and glitches when the singing is fast), `maxLines` with an ellipsis cut a word in half ("beautiful" became "beauti"), and the portrait band drew a different component that did not animate at all.
+- Run #135 (`e4230e9`, beta 147) and run #136 (`a7ffb24`, beta 148): both **success** (6m 36s and 6m 0s), cert stable `6ad7295b...a576d7`, `apksigner exit=0`. APK for beta 148: `D:\Downloads\Nocturne-rebase-Build76-arm64.apk`, **41,967,942 bytes**, SHA-256 `DD7245C0AA2FFF8AF0CE11C48266F41D92185E8F0BC3C360FB93116669FF4664`.
+- **Not device-tested.** Check: the word grows and shrinks back in landscape, in portrait poster and in the record's 38 dp strip; a long line shrinks to fit instead of being cut; both skins show the same credits, pills, volume and dock, with no element missing or doubled.
+
 ## Build 74 - the lyric word grows while it is sung
 
 - `main` = `25a9dbb`, beta `146`, release stays `1.36.0` / code `70` (fix to the same feature).
