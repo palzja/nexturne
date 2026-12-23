@@ -283,20 +283,22 @@ fun FullPlayer(
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
             .draggable(dragState, Orientation.Vertical, onDragStopped = { v -> sheet.release(-v) }),
     ) {
-        if (layout != com.nocturne.music.feature.appearance.NowPlayingLayout.DEFAULT && !showLyrics) {
+        // in landscape a staged skin keeps the screen and swaps its right column to the lyrics pane; in portrait the
+        // lyrics still take the default player's full-screen view
+        if (layout != com.nocturne.music.feature.appearance.NowPlayingLayout.DEFAULT && (!showLyrics || landscape)) {
             val more = { menuAnchor = null; showMenu = true }
             val rotate = { context.toggleOrientation() }
             val openLyrics = { morph.toggle() }
             when (layout) {
                 com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL ->
                     if (landscape) {
-                        com.nocturne.music.ui.player.vinyl.VinylLandscape(player, graph, sheet, item, pickLayout, more, rotate, openLyrics)
+                        com.nocturne.music.ui.player.vinyl.VinylLandscape(player, graph, sheet, item, pickLayout, more, rotate, openLyrics, lyricsOpen = showLyrics)
                     } else {
                         com.nocturne.music.ui.player.vinyl.VinylPlayer(player, graph, sheet, item, pickLayout, more, rotate, openLyrics)
                     }
                 com.nocturne.music.feature.appearance.NowPlayingLayout.POSTER ->
                     if (landscape) {
-                        com.nocturne.music.ui.player.poster.PosterSkinLandscape(player, graph, sheet, item, pickLayout, more, rotate, openLyrics)
+                        com.nocturne.music.ui.player.poster.PosterSkinLandscape(player, graph, sheet, item, pickLayout, more, rotate, openLyrics, lyricsOpen = showLyrics)
                     } else {
                         com.nocturne.music.ui.player.poster.PosterSkin(player, graph, sheet, item, pickLayout, more, rotate, openLyrics)
                     }
@@ -1491,8 +1493,9 @@ internal fun RoundIcon(icon: ImageVector, label: String?, tint: Color, iconSize:
 }
 
 /**
- * Landscape (7B.14): no full-bleed cover, no header; the cover (or the lyrics) on the left, the controls column on the
- * right (weight 1, 0.65 while the lyrics are open), vertically centred; the dock across the full width at the bottom.
+ * Landscape (7B.14): no full-bleed cover, no header; the cover on the left, and on the right either the controls
+ * column (weight 1, 0.8 while the lyrics are open) or, with the lyrics open, the lyrics pane that takes that whole
+ * column the way the reference's `LandscapeLyricsPane` does. The dock runs across the full width at the bottom.
  */
 @Composable
 private fun LandscapePlayer(
@@ -1523,22 +1526,6 @@ private fun LandscapePlayer(
     // a phone held sideways (under 480 dp tall) has no room for the volume row: it was squeezed into a bare bar without
     // its buttons; the phone's own volume keys do that job. Tablets keep it.
     val volume = LocalConfiguration.current.screenHeightDp >= 480
-    // The sleeve, or the lyrics in its place: the left column is the same whichever of the two it shows.
-    val stage: @Composable (Modifier) -> Unit = { fill ->
-        AnimatedContent(showLyrics && lyricsSlot != null, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "landLyrics") { lyrics ->
-            if (lyrics && lyricsSlot != null) {
-                Box(fill) { lyricsSlot(player, Modifier.fillMaxSize()) }
-            } else {
-                val issue = rememberIssue(player)
-                if (issue != null) {
-                    PlaybackErrorView(player, issue, ink, Modifier.fillMaxSize().padding(32.dp))
-                } else {
-                    CoverPager(player, sheet, item, hideThumb, fullBleed = false, side = null)
-                }
-            }
-        }
-    }
-
     Box(Modifier.fillMaxSize()) {
         Row(
             Modifier
@@ -1567,12 +1554,27 @@ private fun LandscapePlayer(
                     .fillMaxHeight()
                     .padding(top = status),
             ) {
-                Spacer(Modifier.weight(1f))
-                Controls(
-                    player, graph, item, ink, sliderStyle, glass, showLyrics, false, open, onCollapse, onMore,
-                    lyricsSlot != null, toggleLyrics, volume = volume, landscape = true, onToggleOrientation = onToggleOrientation,
-                )
-                Spacer(Modifier.weight(1f))
+                // the reference keeps the picture and swaps the column beside it: the lyrics take the whole column
+                AnimatedContent(
+                    showLyrics && lyricsSlot != null,
+                    transitionSpec = { fadeIn(tween(150, delayMillis = 40)) togetherWith fadeOut(tween(90)) },
+                    label = "landLyricsPane",
+                ) { lyrics ->
+                    if (lyrics && lyricsSlot != null) {
+                        Box(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+                            com.nocturne.music.feature.lyrics.LandscapeLyricsPane(player, ink.ink, Modifier.fillMaxSize())
+                        }
+                    } else {
+                        Column(Modifier.fillMaxSize()) {
+                            Spacer(Modifier.weight(1f))
+                            Controls(
+                                player, graph, item, ink, sliderStyle, glass, showLyrics, false, open, onCollapse, onMore,
+                                lyricsSlot != null, toggleLyrics, volume = volume, landscape = true, onToggleOrientation = onToggleOrientation,
+                            )
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
             }
         }
     }

@@ -5,6 +5,11 @@
  */
 package com.nocturne.music.ui.player.vinyl
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -57,6 +62,7 @@ internal fun VinylLandscape(
     onMore: () -> Unit,
     onRotate: () -> Unit,
     onOpenLyrics: () -> Unit,
+    lyricsOpen: Boolean,
 ) {
     val density = LocalDensity.current
     val accent = coverAccent()
@@ -120,46 +126,64 @@ internal fun VinylLandscape(
                         start = if (short) 8.dp else 14.dp,
                         end = if (short) 10.dp else 18.dp,
                         top = 44.dp,
-                    )
-                    .verticalScroll(rememberScrollState()),
+                    ),
                 verticalArrangement = Arrangement.spacedBy(if (short) 2.dp else 4.dp),
             ) {
-                // the title block with the reference's two discs beside it: like, then the player menu
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            item?.titleText.orEmpty(),
-                            style = Au.type.playerHeadline,
-                            color = ink.ink,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            item?.artistText.orEmpty(),
-                            style = Au.type.small,
-                            color = ink.sub,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                // pane swap: the credits column and the full-height lyrics share this slot
+                AnimatedContent(
+                    targetState = lyricsOpen,
+                    transitionSpec = { fadeIn(tween(150, delayMillis = 40)) togetherWith fadeOut(tween(90)) },
+                    label = "skinPane",
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                ) { open ->
+                    if (open) {
+                        Box(Modifier.fillMaxSize()) {
+                            com.nocturne.music.feature.lyrics.LandscapeLyricsPane(player, ink.ink, Modifier.fillMaxSize())
+                        }
+                    } else {
+                        Column(
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(if (short) 2.dp else 4.dp),
+                        ) {
+                            // the title block with the reference's two discs beside it: like, then the player menu
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        item?.titleText.orEmpty(),
+                                        style = Au.type.playerHeadline,
+                                        color = ink.ink,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        item?.artistText.orEmpty(),
+                                        style = Au.type.small,
+                                        color = ink.sub,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                VinylPill(
+                                    if (liked) AuIcons.HeartFilled else AuIcons.Heart,
+                                    "Like",
+                                    tint = glyph,
+                                    capsule = capsule,
+                                    onClick = { item?.let { toggleLike(graph, it, liked) } },
+                                )
+                                VinylPill(AuIcons.More, "More", tint = glyph, capsule = capsule, onClick = onMore)
+                            }
+                            VinylLyricStrip(player, ink.ink, Modifier.fillMaxWidth(), onOpenLyrics)
+                            Spacer(Modifier.height(4.dp))
+                            AdaptivePillRow(buttonCount = 4, modifier = Modifier.fillMaxWidth()) {
+                                VinylPill(AuIcons.Previous, "Previous", tint = glyph, capsule = capsule, enabled = player.hasPrevious) { player.previous() }
+                                VinylPill(if (player.isPlaying) AuIcons.Pause else AuIcons.Play, "Play", tint = glyph, capsule = capsule) { player.playPauseOrReplay() }
+                                VinylPill(AuIcons.SkipNext, "Next", tint = glyph, capsule = capsule, enabled = player.hasNext) { player.next() }
+                                VinylPill(Icons.Rounded.ScreenRotation, "Rotate", tint = glyph, capsule = capsule, onClick = onRotate)
+                            }
+                            VolumeRow(player, ink, Modifier.fillMaxWidth(), ios = Au.look.iosMotion)
+                        }
                     }
-                    VinylPill(
-                        if (liked) AuIcons.HeartFilled else AuIcons.Heart,
-                        "Like",
-                        tint = glyph,
-                        capsule = capsule,
-                        onClick = { item?.let { toggleLike(graph, it, liked) } },
-                    )
-                    VinylPill(AuIcons.More, "More", tint = glyph, capsule = capsule, onClick = onMore)
                 }
-                VinylLyricStrip(player, ink.ink, Modifier.fillMaxWidth(), onOpenLyrics)
-                Spacer(Modifier.height(4.dp))
-                AdaptivePillRow(buttonCount = 4, modifier = Modifier.fillMaxWidth()) {
-                    VinylPill(AuIcons.Previous, "Previous", tint = glyph, capsule = capsule, enabled = player.hasPrevious) { player.previous() }
-                    VinylPill(if (player.isPlaying) AuIcons.Pause else AuIcons.Play, "Play", tint = glyph, capsule = capsule) { player.playPauseOrReplay() }
-                    VinylPill(AuIcons.SkipNext, "Next", tint = glyph, capsule = capsule, enabled = player.hasNext) { player.next() }
-                    VinylPill(Icons.Rounded.ScreenRotation, "Rotate", tint = glyph, capsule = capsule, onClick = onRotate)
-                }
-                VolumeRow(player, ink, Modifier.fillMaxWidth(), ios = Au.look.iosMotion)
                 // the dock only takes room from this column: the picture pane runs to the window's bottom
                 Spacer(Modifier.height(bottomInset + STAGED_DOCK_HEIGHT + 8.dp))
             }
