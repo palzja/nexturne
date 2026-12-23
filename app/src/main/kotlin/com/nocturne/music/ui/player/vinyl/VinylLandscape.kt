@@ -77,7 +77,6 @@ internal fun VinylLandscape(
     val bottomInset = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
     val artwork = item?.mediaMetadata?.artworkUri?.toString()
     val trackKey = item?.mediaId.orEmpty()
-    val origin = player.queueTitle?.takeIf { it.isNotBlank() } ?: item?.mediaMetadata?.albumTitle?.toString()?.takeIf { it.isNotBlank() }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val narrow = maxWidth < 680.dp
@@ -143,15 +142,6 @@ internal fun VinylLandscape(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (origin != null) {
-                            Text(
-                                origin,
-                                style = Au.type.caption,
-                                color = ink.sub.copy(alpha = 0.6f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
                     }
                     VinylPill(
                         if (liked) AuIcons.HeartFilled else AuIcons.Heart,

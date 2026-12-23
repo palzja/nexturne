@@ -104,6 +104,19 @@ internal fun PosterSkin(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         VinylBackdrop(artwork, accent, Modifier.fillMaxSize())
+        // the picture runs under the status bar: the reference's 80 dp scrim keeps the icons readable
+        if (sheet.progress.value > 0.01f) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(80.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Black.copy(alpha = 0.45f * sheet.progress.value), Color.Transparent),
+                        ),
+                    ),
+            )
+        }
         Column(Modifier.fillMaxSize()) {
             BoxWithConstraints(Modifier.weight(1f)) {
                 val stage = maxHeight
@@ -197,14 +210,13 @@ internal fun PosterSkin(
             }
         }
 
-        // the rail: the reference's column, rotate at its top, then menu, like, previous, play, next
+        // the rail: the reference's five pills at the bottom end, above the deck's foot
         Column(
             Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 14.dp)
                 .offset { IntOffset(0, -footerHeightPx) },
         ) {
-            VinylPill(Icons.Rounded.ScreenRotation, "Rotate", tint = glyph, capsule = capsule, onClick = onRotate)
             VinylPill(AuIcons.More, "More", tint = glyph, capsule = capsule, onClick = onMore)
             VinylPill(
                 if (liked) AuIcons.HeartFilled else AuIcons.Heart,
@@ -216,6 +228,7 @@ internal fun PosterSkin(
             VinylPill(AuIcons.Previous, "Previous", tint = glyph, capsule = capsule, enabled = player.hasPrevious) { player.previous() }
             VinylPill(if (player.isPlaying) AuIcons.Pause else AuIcons.Play, "Play", tint = glyph, capsule = capsule) { player.playPauseOrReplay() }
             VinylPill(AuIcons.SkipNext, "Next", tint = glyph, capsule = capsule, enabled = player.hasNext) { player.next() }
+            VinylPill(Icons.Rounded.ScreenRotation, "Rotate", tint = glyph, capsule = capsule, onClick = onRotate)
         }
 
         // a long press on the credits opens the layout chooser, as the vinyl handle does

@@ -96,7 +96,6 @@ internal fun VinylPlayer(
     var maxDiscBottom by remember { mutableStateOf<Float?>(null) }
     val artwork = item?.mediaMetadata?.artworkUri?.toString()
     val trackKey = item?.mediaId.orEmpty()
-    val origin = player.queueTitle?.takeIf { it.isNotBlank() } ?: item?.mediaMetadata?.albumTitle?.toString()?.takeIf { it.isNotBlank() }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val controlHeight = if (maxHeight < 465.dp) 144.dp else 240.dp
@@ -177,15 +176,6 @@ internal fun VinylPlayer(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (origin != null) {
-                        Text(
-                            origin,
-                            style = Au.type.caption,
-                            color = ink.sub.copy(alpha = 0.6f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                     // The strip the reference reserves for the sung line. This app's line needs 14 dp above its 22 dp
                     // of type, so the strip is 38 dp: at 32 dp the descenders were cut.
                     Box(Modifier.fillMaxWidth().height(38.dp), contentAlignment = Alignment.CenterStart) {

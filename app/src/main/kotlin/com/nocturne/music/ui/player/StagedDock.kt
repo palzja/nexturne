@@ -17,10 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -55,20 +51,12 @@ internal fun StagedDock(
     onOutput: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .height(STAGED_DOCK_HEIGHT),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // the reference's row is one capsule, not three bare glyphs: a rounded bar at 12 % of the ink, held to a
-        // readable width instead of running the whole window
+    Column(modifier.fillMaxWidth().height(STAGED_DOCK_HEIGHT), horizontalAlignment = Alignment.CenterHorizontally) {
+        // the reference's row is one capsule, not three bare glyphs: a rounded bar at 12 % of the ink
         Row(
             Modifier
-                .widthIn(max = 420.dp)
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = 16.dp)
                 .height(DOCK_TARGET)
                 .clip(RoundedCornerShape(DOCK_CAPSULE_CORNER))
                 .background(ink.ink.copy(alpha = 0.12f)),
