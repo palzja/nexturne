@@ -25,7 +25,7 @@ import com.nocturne.music.ui.theme.Au
 internal fun VinylBackdrop(artwork: String?, accent: Color, modifier: Modifier = Modifier) {
     val c = Au.colors
     val blurred = rememberBlurredCover(artwork)
-    Box(modifier.background(c.background)) {
+    Box(modifier.background(Color.Black)) {
         if (blurred != null) {
             Crossfade(blurred, animationSpec = tween(600), label = "vinylBg") { bmp ->
                 Image(
@@ -37,10 +37,10 @@ internal fun VinylBackdrop(artwork: String?, accent: Color, modifier: Modifier =
                 )
             }
         }
-        // the veil: black enough that the white type and the pills read, keeping the cover's hue visible
-        val veil =
-            if (c.dark) listOf(Color.Black.copy(alpha = 0.46f), Color.Black.copy(alpha = 0.74f))
-            else listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.78f))
+        // The staged skins are dark in the reference whatever the app theme is: a light theme's white veil
+        // made the deck sit dark-on-dark whenever the cover's own bottom was dark, so the veil is always black
+        // and the ink the light variant (stagedInk(accent, dark = true)).
+        val veil = listOf(Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.82f))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(veil)))
         // the cover colour, low, so the disc and the deck sit on the song's own tone
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.14f), Color.Transparent))))

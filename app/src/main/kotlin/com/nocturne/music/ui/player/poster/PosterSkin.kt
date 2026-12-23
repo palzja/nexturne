@@ -55,7 +55,7 @@ internal fun PosterSkin(
     val density = LocalDensity.current
     val fontScale = density.fontScale
     val accent = coverAccent()
-    val ink = stagedInk(accent, Au.colors.dark)
+    val ink = stagedInk(accent, dark = true)
     val glyph = pillInk(accent, Au.colors.dark)
     val capsule = capsuleInk(accent, Au.colors.dark)
     val position by rememberPositionState(player)

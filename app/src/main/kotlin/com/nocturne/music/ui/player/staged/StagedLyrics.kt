@@ -35,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -70,10 +69,8 @@ private val BASE_SIZES = floatArrayOf(24f, 22f, 20f, 18f, 17f, 16f)
 /** The reference's line pitch: 32 sp for a 24 sp line, and the same share below it. */
 private const val LINE_RATIO = 32f / 24f
 
-/** How much a word grows while it is being sung, and the floor of its ease. */
+/** How much a word grows while it is being sung. */
 private const val POP = 0.55f
-private const val GROW_MS = 520f
-private const val GROW_SHARE = 0.75f
 
 /** The part of the line that is not sung yet. */
 private const val UNSUNG_ALPHA = 0.45f
@@ -89,7 +86,8 @@ private fun smootherstep(x: Float): Float {
 /** How far a word is into its own performance at [t]: 0 before and after, 1 while it is sung. */
 private fun grow(startMs: Long, endMs: Long, t: Long): Float {
     if (startMs <= 0L || endMs <= startMs) return 0f
-    val span = maxOf(GROW_MS, (endMs - startMs) * GROW_SHARE)
+    // a short word finishes its rise well inside its own duration, so the pop reads as on the beat
+    val span = ((endMs - startMs) * 0.35f).coerceIn(160f, 320f)
     val up = smootherstep((t - startMs) / span)
     val down = smootherstep((t - endMs) / span)
     return (up - down).coerceIn(0f, 1f)
@@ -125,8 +123,10 @@ private fun wordTimes(line: LyricLine, timeline: LyricsTimeline, index: Int, wor
         }
     }
     val t0 = line.startMs.coerceAtLeast(0L)
+    // the line ends where the next one starts: the real duration, not the reading-time estimate
+    val next = timeline.singleLineEnd(index).coerceAtLeast(t0)
     val sweep = timeline.sweepEnd.getOrElse(index) { -1L }
-    val t1 = if (sweep > t0) sweep else timeline.singleLineEnd(index).coerceAtLeast(t0)
+    val t1 = if (next > t0) next else sweep.coerceAtLeast(t0)
     if (t1 > t0) {
         val total = words.sumOf { it.length }.coerceAtLeast(1)
         var acc = 0
@@ -164,8 +164,8 @@ private fun fitLayout(
     family: androidx.compose.ui.text.font.FontFamily?,
     maxLines: Int,
     widthPx: Int,
-): Pair<TextLayoutResult, Float> {
-    var last: Pair<TextLayoutResult, Float>? = null
+): Pair<TextLayoutResult, TextStyle> {
+    var last: Pair<TextLayoutResult, TextStyle>? = null
     for (size in BASE_SIZES) {
         val style =
             TextStyle(
@@ -183,8 +183,8 @@ private fun fitLayout(
                 maxLines = Int.MAX_VALUE,
                 constraints = Constraints(maxWidth = widthPx.coerceAtLeast(1)),
             )
-        last = result to size
-        if (result.lineCount <= maxLines) return result to size
+        last = result to style
+        if (result.lineCount <= maxLines) return result to style
     }
     return last!!
 }
@@ -287,6 +287,8 @@ internal fun StagedLyrics(
                 fitLayout(measurer, words, sungWords, ink, family, maxLines, widthPx)
             }
         val layout = layoutAndSize.first
+        val lineStyle = layoutAndSize.second
+        val wordLayouts = remember(lineStyle, words) { words.map { measurer.measure(AnnotatedString(it), lineStyle) } }
         // the word rects, so the grown word can be drawn as a slice of the same layout
         val wordRects =
             remember(layout, words) {
@@ -309,7 +311,6 @@ internal fun StagedLyrics(
                     )
                 }
             }
-        val lineHeight = layout.size.height.toFloat()
         Canvas(
             Modifier
                 .fillMaxSize()
@@ -330,18 +331,13 @@ internal fun StagedLyrics(
                 val rect = wordRects[i]
                 val centre = Offset((rect.left + rect.right) / 2f, (rect.top + rect.bottom) / 2f)
                 val k = 1f + POP * g
-                // The grown word hangs past its own box, so the slice is clipped to that box widened
-                // by the growth and held to the line's own bounds; neighbours it overlaps keep their
-                // place because they are painted underneath the same enlarged glyphs.
-                val clip =
-                    Rect(
-                        left = (centre.x - (centre.x - rect.left) * k).coerceAtLeast(0f),
-                        top = (centre.y - (centre.y - rect.top) * k).coerceAtLeast(0f),
-                        right = (centre.x + (rect.right - centre.x) * k).coerceAtMost(size.width),
-                        bottom = (centre.y + (rect.bottom - centre.y) * k).coerceAtMost(lineHeight),
-                    )
-                clipRect(clip.left, clip.top, clip.right, clip.bottom) {
-                    scale(k, k, pivot = centre) { drawText(layout) }
+                // only the word itself is drawn again, scaled about its own centre: drawing the whole
+                // layout through a clip puts a second copy of the line on screen beside this one
+                val wordLayout = wordLayouts[i]
+                val topLeft = Offset(centre.x - wordLayout.size.width / 2f, centre.y - wordLayout.size.height / 2f)
+                val colour = if (i < sungWords) ink else ink.copy(alpha = UNSUNG_ALPHA)
+                scale(k, k, pivot = centre) {
+                    drawText(wordLayout, color = colour, topLeft = topLeft)
                 }
             }
         }
