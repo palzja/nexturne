@@ -150,7 +150,7 @@ internal fun PosterSkinLandscape(
                     // the sung line keeps a fixed band (the reference shows two lines here); the slack goes below the
                     // volume, not between the lyric and the transport
                     Box(Modifier.fillMaxWidth().height(74.dp)) {
-                        PosterLines(player, ink.ink, Modifier.fillMaxSize())
+                        VinylLyricStrip(player, ink.ink, Modifier.fillMaxWidth(), onOpenLyrics)
                     }
                     Spacer(Modifier.height(10.dp))
                     AdaptivePillRow(buttonCount = 6, modifier = Modifier.fillMaxWidth()) {
