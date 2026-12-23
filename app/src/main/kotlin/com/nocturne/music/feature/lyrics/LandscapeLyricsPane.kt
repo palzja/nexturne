@@ -15,6 +15,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -36,11 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -72,7 +68,6 @@ private const val UNSUNG_ALPHA = 0.45f
 /** Rows other than the sung one sit fractionally back. */
 private const val INACTIVE_SCALE = 0.98f
 
-private val EDGE_FADE = 28.dp
 private val ROW_GAP = 20.dp
 
 internal val LYRIC_EASE = CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f)
@@ -120,19 +115,25 @@ private fun Lines(player: PlayerConnection, lyrics: SongLyrics, ink: Color) {
     val listState = rememberLazyListState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val half = maxHeight / 2
-        // the reference centres by measuring the row; one line-height of padding lands the same row in the middle
-        val padTop = (half - 20.dp).coerceAtLeast(0.dp)
-        LaunchedEffect(focus) { listState.animateScrollToItem(focus) }
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(top = padTop, bottom = half),
+            contentPadding = PaddingValues(top = half, bottom = half),
             verticalArrangement = Arrangement.spacedBy(ROW_GAP),
-            modifier = Modifier.fillMaxSize().fadedEdges(),
+            modifier = Modifier.fillMaxSize(),
         ) {
             items(count = mains.size, key = { mains[it] }) { position ->
                 val index = mains[position]
                 Line(timeline, index, distance = position - focus, ink = ink, ticker = ticker)
             }
+        }
+        // half a viewport of padding can reach the sung line only for the later rows, so it is brought to the middle
+        // after the jump: the row's own height is what decides where its centre is (the reference's focusOffset)
+        LaunchedEffect(focus) {
+            listState.animateScrollToItem(focus)
+            val info = listState.layoutInfo
+            val row = info.visibleItemsInfo.firstOrNull { it.index == focus } ?: return@LaunchedEffect
+            val middle = (info.viewportSize.height - row.size) / 2f
+            listState.animateScrollBy(row.offset - middle, tween(SETTLE_MS, easing = LYRIC_EASE))
         }
     }
 }
@@ -224,23 +225,4 @@ private fun SourceRow(lyrics: SongLyrics?, ink: Color) {
         }
         Box(Modifier.size(34.dp))
     }
-}
-
-/** 28 dp of fade at the top and bottom edge, as the reference's `fadingEdges()`. */
-private fun Modifier.fadedEdges(): Modifier = drawWithContent {
-    drawContent()
-    val fade = EDGE_FADE.toPx()
-    if (fade <= 0f) return@drawWithContent
-    drawRect(
-        Brush.verticalGradient(listOf(Color.Black, Color.Transparent), 0f, fade),
-        topLeft = Offset.Zero,
-        size = Size(size.width, fade),
-        blendMode = BlendMode.DstIn,
-    )
-    drawRect(
-        Brush.verticalGradient(listOf(Color.Transparent, Color.Black), size.height - fade, size.height),
-        topLeft = Offset(0f, size.height - fade),
-        size = Size(size.width, fade),
-        blendMode = BlendMode.DstIn,
-    )
 }
