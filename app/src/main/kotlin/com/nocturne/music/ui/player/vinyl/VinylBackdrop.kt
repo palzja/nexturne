@@ -40,9 +40,9 @@ internal fun VinylBackdrop(artwork: String?, accent: Color, modifier: Modifier =
         // The staged skins are dark in the reference whatever the app theme is: a light theme's white veil
         // made the deck sit dark-on-dark whenever the cover's own bottom was dark, so the veil is always black
         // and the ink the light variant (stagedInk(accent, dark = true)).
-        val veil = listOf(Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.82f))
+        val veil = listOf(accent.copy(alpha = 0.50f), Color.Black.copy(alpha = 0.88f))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(veil)))
         // the cover colour, low, so the disc and the deck sit on the song's own tone
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.14f), Color.Transparent))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.18f), Color.Transparent))))
     }
 }

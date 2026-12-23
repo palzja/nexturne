@@ -108,14 +108,14 @@ internal fun StagedPortraitDeck(
         player.queueTitle?.takeIf { it.isNotBlank() }
             ?: item?.mediaMetadata?.albumTitle?.toString()?.takeIf { it.isNotBlank() }
     var footerHeightPx by remember { mutableIntStateOf(0) }
-    // the reference measures its footer with the action row inside it, so its rail parks above the dock;
-    // here the dock is the host's, and the same band is added to the offset
-    val dockBandPx = with(density) { (STAGED_DOCK_HEIGHT + navInset).roundToPx() }
-    val railLiftPx = footerHeightPx + dockBandPx
+    // the footer already reserves the dock's band inside itself (the Spacer at its end), so the rail is
+    // lifted by the footer alone: adding the band again put the rail and the rotate pill ~100 dp too high
+    val railLiftPx = footerHeightPx
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         backdrop()
-        val deckHeight = if (vinyl) (if (maxHeight < 465.dp) VINYL_DECK_SHORT else VINYL_DECK) else maxOf(86.dp, 75.dp * fontScale)
+        val compactDeck = maxHeight < 465.dp
+        val deckHeight = if (vinyl) (if (compactDeck) VINYL_DECK_SHORT else VINYL_DECK) else maxOf(86.dp, 75.dp * fontScale)
         Column(Modifier.fillMaxSize()) {
             // the stage takes what the deck leaves
             stage(Modifier.weight(1f).fillMaxWidth())
@@ -165,8 +165,10 @@ internal fun StagedPortraitDeck(
                     }
                 }
                 if (vinyl) {
-                    Column {
-                        VinylPill(AuIcons.More, "More", tint = glyph, capsule = capsule, onClick = onMore)
+                    // a 144 dp deck holds three pills, so the reference splits them into two columns there
+                    // (AN:1433-1437); a 240 dp deck holds all five in one column
+                    val menu = @Composable { VinylPill(AuIcons.More, "More", tint = glyph, capsule = capsule, onClick = onMore) }
+                    val like = @Composable {
                         VinylPill(
                             if (liked) AuIcons.HeartFilled else AuIcons.Heart,
                             "Like",
@@ -174,9 +176,23 @@ internal fun StagedPortraitDeck(
                             capsule = capsule,
                             onClick = { item?.let { toggleLike(graph, it, liked) } },
                         )
+                    }
+                    val previous = @Composable {
                         VinylPill(AuIcons.Previous, "Previous", tint = glyph, capsule = capsule, enabled = player.hasPrevious) { player.previous() }
+                    }
+                    val play = @Composable {
                         VinylPill(if (player.isPlaying) AuIcons.Pause else AuIcons.Play, "Play", tint = glyph, capsule = capsule) { player.playPauseOrReplay() }
+                    }
+                    val next = @Composable {
                         VinylPill(AuIcons.SkipNext, "Next", tint = glyph, capsule = capsule, enabled = player.hasNext) { player.next() }
+                    }
+                    if (compactDeck) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column { menu(); like(); previous() }
+                            Column(Modifier.align(Alignment.Bottom)) { play(); next() }
+                        }
+                    } else {
+                        Column { menu(); like(); previous(); play(); next() }
                     }
                 } else {
                     // the poster puts its rail at the bottom end of the screen instead (see below)

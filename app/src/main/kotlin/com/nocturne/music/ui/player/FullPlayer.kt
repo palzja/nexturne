@@ -597,7 +597,11 @@ fun PlayerBackgroundLayer(player: PlayerConnection, sheet: PlayerSheetState) {
     val slot = PlayerSlots.background
     val context = androidx.compose.ui.platform.LocalContext.current
     val bg = context.graph.prefs.state(LookPrefs.PlayerBg)
-    Box(Modifier.fillMaxSize().background(c.background)) {
+    // A staged skin paints its own dark backdrop, so the page behind it is dark too: the sheet is inset by the
+    // side navigation bar in landscape, and a light page showed through that strip as a pale edge.
+    val stagedNow by context.graph.prefs.state(com.nocturne.music.feature.appearance.NowPlayingPrefs.Layout)
+    val page = if (stagedNow == com.nocturne.music.feature.appearance.NowPlayingLayout.DEFAULT) c.background else Color.Black
+    Box(Modifier.fillMaxSize().background(page)) {
         if (slot != null) {
             slot(item, Modifier.fillMaxSize())
             return@Box

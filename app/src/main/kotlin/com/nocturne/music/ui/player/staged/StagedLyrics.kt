@@ -1,18 +1,23 @@
 /*
- * The sung line of the staged player, drawn the way the reference draws it (PosterExpressiveLyrics.kt:
- * `grow()`, `sliceRisen`): the line is laid out **once** at a size that fits the band, and the word
- * under the playhead is drawn again as a clipped, scaled slice of that same layout.
+ * The sung line of the staged player, drawn the way the reference draws it (PosterExpressiveLyrics.kt):
+ * every word is its own cell, measured once, placed by hand on the row's baseline, and drawn exactly
+ * once. A word that is being sung is the same cell at a larger scale — there is no second copy of the
+ * line underneath, so a lyric cannot appear twice whatever the font metrics do.
  *
- * Why not a span per word: rebuilding the text with a different font size for every word means a text
- * layout every frame, which stutters on a phone and glitches when the singing is fast. Here the layout
- * is cached and only one extra `drawText` happens per frame.
+ * Reference mechanics copied here (PEL:838-874, :1060-1074):
+ *  - cells are measured per word with the fitted style;
+ *  - a row's baseline is the tallest cell's baseline, and every word sits on it;
+ *  - the pen advances by the *scaled* width plus one space, so a growing word pushes its neighbours
+ *    instead of overlapping them;
+ *  - the scale is 1 + 0.55 * grow(t), where grow rises as the word starts (60 ms early, 90-180 ms ramp)
+ *    and falls once the word has been sung.
  *
- * Word times come from the line's own pieces when the source is word-synced; otherwise the line's span
- * is split between the words by letter count, the interpolation `filledChars` already uses. A word
- * grows 0.55 of its size while it is sung, easing in and out over at least 520 ms.
+ * Where the word times come from: the line's own pieces when the source is word-synced, otherwise the
+ * line's real span (until the next line starts) split between the words by letter count.
  *
- * The base size is fitted: 24 sp, stepped down through 22 / 20 / 18 / 17 / 16 until the line fits the
- * rows the band allows, so a long line is never cut in the middle of a word.
+ * A source without timings stands still on its first line; a song with no lyrics says so instead of
+ * leaving a gap. The base size is fitted through 24 / 22 / 20 / 18 / 17 / 16 sp until the line fits the
+ * rows the band allows, so a long line shrinks instead of being cut mid-word.
  */
 package com.nocturne.music.ui.player.staged
 
@@ -33,23 +38,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,14 +71,31 @@ private val BASE_SIZES = floatArrayOf(24f, 22f, 20f, 18f, 17f, 16f)
 /** The reference's line pitch: 32 sp for a 24 sp line, and the same share below it. */
 private const val LINE_RATIO = 32f / 24f
 
-/** How much a word grows while it is being sung. */
+/** How much a sung word grows, the ramp it eases with, and how early it may start. */
 private const val POP = 0.55f
+private const val RAMP_MIN_MS = 90f
+private const val RAMP_MAX_MS = 180f
+private const val RAMP_SHARE = 0.30f
+private const val LEAD_MS = 60L
 
 /** The part of the line that is not sung yet. */
 private const val UNSUNG_ALPHA = 0.45f
 
-/** What a source with no lyrics leaves on screen: one short line, not a hole. */
+/** What a source with no lyrics leaves on screen. */
 private const val MISSING_ALPHA = 0.45f
+
+/** One word's own layout, measured once with the fitted style. */
+private class WordCell(val layout: TextLayoutResult) {
+    val width: Float = layout.size.width.toFloat()
+    val baseline: Float = layout.firstBaseline
+    val height: Float = layout.size.height.toFloat()
+}
+
+/** One word placed on a row: where its pen starts and which row it belongs to. */
+private class Placed(val cell: WordCell, val x: Float, val row: Int)
+
+/** A wrapped line: the words, and the baseline of every row. */
+private class LineLayout(val places: List<Placed>, val baselines: FloatArray, val rows: Int, val space: Float)
 
 private fun smootherstep(x: Float): Float {
     val t = x.coerceIn(0f, 1f)
@@ -86,14 +105,13 @@ private fun smootherstep(x: Float): Float {
 /** How far a word is into its own performance at [t]: 0 before and after, 1 while it is sung. */
 private fun grow(startMs: Long, endMs: Long, t: Long): Float {
     if (startMs <= 0L || endMs <= startMs) return 0f
-    // a short word finishes its rise well inside its own duration, so the pop reads as on the beat
-    val span = ((endMs - startMs) * 0.35f).coerceIn(160f, 320f)
-    val up = smootherstep((t - startMs) / span)
-    val down = smootherstep((t - endMs) / span)
+    val ramp = ((endMs - startMs) * RAMP_SHARE).coerceIn(RAMP_MIN_MS, RAMP_MAX_MS)
+    val up = smootherstep((t - (startMs - LEAD_MS)) / ramp)
+    val down = smootherstep((t - endMs) / ramp)
     return (up - down).coerceIn(0f, 1f)
 }
 
-/** Start and end of every word in [words], two entries each. */
+/** Start and end of every word, two entries each, from the line's pieces or from its own span. */
 private fun wordTimes(line: LyricLine, timeline: LyricsTimeline, index: Int, words: List<String>): LongArray {
     val n = words.size
     val out = LongArray(n * 2)
@@ -123,7 +141,7 @@ private fun wordTimes(line: LyricLine, timeline: LyricsTimeline, index: Int, wor
         }
     }
     val t0 = line.startMs.coerceAtLeast(0L)
-    // the line ends where the next one starts: the real duration, not the reading-time estimate
+    // the line ends where the next one starts: the real duration, not a reading-time estimate
     val next = timeline.singleLineEnd(index).coerceAtLeast(t0)
     val sweep = timeline.sweepEnd.getOrElse(index) { -1L }
     val t1 = if (next > t0) next else sweep.coerceAtLeast(t0)
@@ -143,48 +161,57 @@ private fun wordTimes(line: LyricLine, timeline: LyricsTimeline, index: Int, wor
     return out
 }
 
-/**
- * The line as text: whole words already sung in full ink, the rest held back. The split follows the
- * word, not the character, so the layout only changes once per word instead of once per frame.
- */
-private fun lineString(words: List<String>, sungWords: Int, ink: Color): AnnotatedString =
-    buildAnnotatedString {
-        words.forEachIndexed { i, word ->
-            withStyle(SpanStyle(color = if (i < sungWords) ink else ink.copy(alpha = UNSUNG_ALPHA))) { append(word) }
-            if (i != words.lastIndex) append(" ")
-        }
-    }
+/** The bubbles the fitted style is measured with. */
+private fun styleAt(size: Float, family: FontFamily?): TextStyle =
+    TextStyle(
+        fontFamily = family,
+        fontSize = size.sp,
+        lineHeight = (size * LINE_RATIO).sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.sp,
+    )
 
-/** The biggest size in [BASE_SIZES] whose layout stays inside [maxLines] rows at [widthPx]. */
-private fun fitLayout(
+private fun measureCells(measurer: TextMeasurer, words: List<String>, style: TextStyle): List<WordCell> =
+    words.map { measurer.measure(AnnotatedString(it), style, maxLines = 1, softWrap = false, constraints = Constraints()) }
+        .map { WordCell(it) }
+
+/** Greedy word wrap with the pen advancing by each word's own width; returns the rows and baselines. */
+private fun wrap(cells: List<WordCell>, space: Float, maxWidth: Float): LineLayout {
+    val places = ArrayList<Placed>(cells.size)
+    val baselines = ArrayList<Float>(2)
+    var x = 0f
+    var row = 0
+    var rowBaseline = 0f
+    for (cell in cells) {
+        if (x > 0f && x + cell.width > maxWidth) {
+            baselines += rowBaseline
+            row++
+            x = 0f
+            rowBaseline = 0f
+        }
+        places += Placed(cell, x, row)
+        if (cell.baseline > rowBaseline) rowBaseline = cell.baseline
+        x += cell.width + space
+    }
+    baselines += rowBaseline
+    return LineLayout(places, baselines.toFloatArray(), row + 1, space)
+}
+
+/** The biggest size whose wrapped line stays inside [maxLines]. */
+private fun fitCells(
     measurer: TextMeasurer,
     words: List<String>,
-    sungWords: Int,
-    ink: Color,
-    family: androidx.compose.ui.text.font.FontFamily?,
+    family: FontFamily?,
     maxLines: Int,
-    widthPx: Int,
-): Pair<TextLayoutResult, TextStyle> {
-    var last: Pair<TextLayoutResult, TextStyle>? = null
+    maxWidth: Float,
+): Pair<LineLayout, TextStyle> {
+    var last: Pair<LineLayout, TextStyle>? = null
     for (size in BASE_SIZES) {
-        val style =
-            TextStyle(
-                fontFamily = family,
-                fontSize = size.sp,
-                lineHeight = (size * LINE_RATIO).sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.sp,
-            )
-        val result =
-            measurer.measure(
-                lineString(words, sungWords, ink),
-                style,
-                overflow = TextOverflow.Clip,
-                maxLines = Int.MAX_VALUE,
-                constraints = Constraints(maxWidth = widthPx.coerceAtLeast(1)),
-            )
-        last = result to style
-        if (result.lineCount <= maxLines) return result to style
+        val style = styleAt(size, family)
+        val space = measurer.measure(AnnotatedString(" "), style, maxLines = 1, softWrap = false, constraints = Constraints()).size.width.toFloat()
+        val layout = wrap(measureCells(measurer, words, style), space, maxWidth)
+        last = layout to style
+        if (layout.rows <= maxLines) return layout to style
     }
     return last!!
 }
@@ -246,8 +273,6 @@ internal fun StagedLyrics(
             }
         }
     }
-    // a source without timings stands still on its first line; a timed one follows the clock and
-    // falls back to the first sung line before the first stamp
     val line =
         when {
             !lyrics.synced -> -1
@@ -269,51 +294,17 @@ internal fun StagedLyrics(
             if (line >= 0 && lyrics.synced) wordTimes(timeline.lines[line], timeline, line, words) else LongArray(0)
         }
     val now = if (times.isNotEmpty()) ticker.time else 0L
-    // the split is by whole word: one layout per word instead of one per frame
-    val sungWords =
-        if (times.isEmpty()) {
-            0
-        } else {
-            (0 until words.size).count { i -> times.getOrElse(i * 2 + 1) { 0L } in 1..now }
-        }
 
     val measurer = rememberTextMeasurer(cacheSize = 8)
     val density = LocalDensity.current
     val family = Au.type.playerHeadline.fontFamily
     BoxWithConstraints(modifier) {
         val widthPx = with(density) { maxWidth.roundToPx() }
-        val layoutAndSize =
-            remember(text, sungWords, ink, family, maxLines, widthPx) {
-                fitLayout(measurer, words, sungWords, ink, family, maxLines, widthPx)
+        val fitted =
+            remember(text, family, maxLines, widthPx) {
+                fitCells(measurer, words, family, maxLines, widthPx.toFloat())
             }
-        val layout = layoutAndSize.first
-        val lineStyle = layoutAndSize.second
-        val starts = remember(words) {
-            IntArray(words.size).also {
-                var pos = 0
-                for (i in words.indices) {
-                    it[i] = pos
-                    pos += words[i].length + 1
-                }
-            }
-        }
-        val wordLayouts = remember(lineStyle, words) { words.map { measurer.measure(AnnotatedString(it), lineStyle) } }
-        // the word rects, so the grown word can be drawn as a slice of the same layout
-        val wordRects =
-            remember(layout, starts) {
-                Array(words.size) { i ->
-                    val from = starts[i]
-                    val to = (from + words[i].length - 1).coerceAtLeast(from)
-                    val a = layout.getBoundingBox(from.coerceIn(0, layout.layoutInput.text.length - 1))
-                    val b = layout.getBoundingBox(to.coerceIn(0, layout.layoutInput.text.length - 1))
-                    Rect(
-                        left = minOf(a.left, b.left),
-                        top = minOf(a.top, b.top),
-                        right = maxOf(a.right, b.right),
-                        bottom = maxOf(a.bottom, b.bottom),
-                    )
-                }
-            }
+        val layout = fitted.first
         Canvas(
             Modifier
                 .fillMaxSize()
@@ -324,26 +315,25 @@ internal fun StagedLyrics(
                     onClick = onOpenLyrics,
                 ),
         ) {
-            drawText(layout)
-            if (times.isEmpty()) return@Canvas
-            for (i in words.indices) {
-                val t0 = times.getOrElse(i * 2) { 0L }
-                val t1 = times.getOrElse(i * 2 + 1) { 0L }
-                val g = grow(t0, t1, now)
-                if (g <= 0.02f) continue
-                val rect = wordRects[i]
-                val k = 1f + POP * g
-                // The word is drawn again on its own baseline so it covers the base copy exactly instead of
-                // sitting beside it: an offset copy is what read as a second lyric. Scaling about the same
-                // point on the baseline keeps the glyphs planted on the line.
-                val wordLayout = wordLayouts[i]
-                val layoutLine = layout.getLineForOffset(starts[i].coerceIn(0, layout.layoutInput.text.length - 1))
-                val baseline = layout.getLineBaseline(layoutLine)
-                val pivot = Offset((rect.left + rect.right) / 2f, baseline)
-                val topLeft = Offset(pivot.x - wordLayout.size.width / 2f, baseline - wordLayout.getLineBaseline(0))
-                val colour = if (i < sungWords) ink else ink.copy(alpha = UNSUNG_ALPHA)
-                scale(k, k, pivot = pivot) {
-                    drawText(wordLayout, color = colour, topLeft = topLeft)
+            layout.places.forEachIndexed { i, place ->
+                val cell = place.cell
+                val timed = times.size >= (i + 1) * 2
+                val startMs = if (timed) times[i * 2] else 0L
+                val endMs = if (timed) times[i * 2 + 1] else 0L
+                val k = 1f + POP * grow(startMs, endMs, now)
+                // sung words take the full ink; a word without a stamp is never dimmed
+                val colour = if (!timed || (endMs > 0L && now >= endMs)) ink else ink.copy(alpha = UNSUNG_ALPHA)
+                val baseline = layout.baselines[place.row.coerceAtMost(layout.baselines.lastIndex)]
+                // the word is drawn once, centred on the space it now takes, so a growing word pushes
+                // its neighbours instead of being painted over them
+                val drawnWidth = cell.width * k
+                val topLeft = Offset(place.x + (drawnWidth - cell.width) / 2f, baseline - cell.baseline)
+                if (k > 1.001f) {
+                    scale(k, k, pivot = Offset(place.x + drawnWidth / 2f, baseline)) {
+                        drawText(cell.layout, color = colour, topLeft = topLeft)
+                    }
+                } else {
+                    drawText(cell.layout, color = colour, topLeft = Offset(place.x, baseline - cell.baseline))
                 }
             }
         }
