@@ -72,12 +72,33 @@ private val BASE_SIZES = floatArrayOf(24f, 22f, 20f, 18f, 17f, 16f)
 /** The reference's line pitch: 32 sp for a 24 sp line, and the same share below it. */
 private const val LINE_RATIO = 32f / 24f
 
-/** How much a sung word grows, the ramp it eases with, and how early it may start. */
-private const val POP = 0.55f
+/** The reference's emphasis: one short word is baked bigger and grows into that size as it is sung. */
+private const val EMPHASIS = 1.55f
+private const val LONG_WORD = 9
+private const val LONGEST_WORD = 11
+private const val LONG_SCALE = 0.86f
+private const val LONGEST_SCALE = 0.74f
+
+/** How the growth eases, how long the little rise lasts, and when the glow fades out. */
 private const val RAMP_MIN_MS = 90f
-private const val RAMP_MAX_MS = 180f
-private const val RAMP_SHARE = 0.30f
-private const val LEAD_MS = 60L
+private const val RAMP_MAX_MS = 220f
+private const val RAMP_SHARE = 0.35f
+private const val LEAD_MS = 40L
+private const val LIFT_MS = 320f
+private const val LIFT_SHARE = 0.06f
+private const val GLOW_MS = 420f
+
+/** One short word (the first shortest of 3+ letters) is emphasised; long words are stepped down. */
+private fun bakedScale(words: List<String>, index: Int): Float {
+    val emphasised = words.withIndex().filter { it.value.length >= 3 }.minByOrNull { it.value.length }?.index ?: -1
+    val w = words[index]
+    return when {
+        index == emphasised && words.size > 1 -> EMPHASIS
+        w.length >= LONGEST_WORD -> LONGEST_SCALE
+        w.length >= LONG_WORD -> LONG_SCALE
+        else -> 1f
+    }
+}
 
 /** The part of the line that is not sung yet. */
 private const val UNSUNG_ALPHA = 0.45f
@@ -90,13 +111,23 @@ private fun smootherstep(x: Float): Float {
     return t * t * t * (t * (t * 6f - 15f) + 10f)
 }
 
-/** How far a word is into its own performance at [t]: 0 before and after, 1 while it is sung. */
+/** How far a word is into its own performance: it rises as it is sung and stays there, as the reference does. */
 private fun grow(startMs: Long, endMs: Long, t: Long): Float {
     if (startMs <= 0L || endMs <= startMs) return 0f
     val ramp = ((endMs - startMs) * RAMP_SHARE).coerceIn(RAMP_MIN_MS, RAMP_MAX_MS)
-    val up = smootherstep((t - (startMs - LEAD_MS)) / ramp)
-    val down = smootherstep((t - endMs) / ramp)
-    return (up - down).coerceIn(0f, 1f)
+    return smootherstep((t - (startMs - LEAD_MS)) / ramp)
+}
+
+/** The little lift a word gives just as it is sung, decaying afterwards. */
+private fun lift(startMs: Long, t: Long): Float =
+    if (startMs <= 0L) 0f else 1f - smootherstep((t - startMs) / LIFT_MS)
+
+/** The glow that follows the word being sung, gone shortly after it. */
+private fun glow(startMs: Long, endMs: Long, t: Long): Float {
+    if (startMs <= 0L) return 0f
+    val inAt = smootherstep((t - (startMs - LEAD_MS)) / RAMP_MIN_MS)
+    val out = smootherstep((t - maxOf(endMs, startMs + 120L)) / GLOW_MS)
+    return (inAt - out).coerceIn(0f, 1f)
 }
 
 /** Start and end of every word, two entries each, from the line's pieces or from its own span. */
@@ -319,20 +350,37 @@ internal fun StagedLyrics(
                 val timed = times.size >= (i + 1) * 2
                 val startMs = if (timed) times[i * 2] else 0L
                 val endMs = if (timed) times[i * 2 + 1] else 0L
-                val k = 1f + POP * grow(startMs, endMs, now)
+                // the reference bakes the emphasised word large and grows it into that size while it is sung
+                val baked = bakedScale(words, i)
+                val rest = if (baked > 1f) 1f / baked else 1f
+                val k = baked * (rest + (1f - rest) * grow(startMs, endMs, now))
                 // sung words take the full ink; a word with no stamp is never dimmed
                 val colour = if (!timed || (endMs > 0L && now >= endMs)) ink else ink.copy(alpha = UNSUNG_ALPHA)
                 val baseline = layout.getLineBaseline(row)
                 val centreX = (rect.left + rect.right) / 2f
                 // the word is drawn where the layout put it, and scaled about the centre of its own box on
                 // the row's baseline, so the grown glyph covers that box instead of sitting beside it
-                val topLeft = Offset(rect.left, baseline - cell.getLineBaseline(0))
+                val sizePx = style.fontSize.toPx()
+                val up = lift(startMs, now) * LIFT_SHARE * sizePx
+                val topLeft = Offset(rect.left, baseline - cell.getLineBaseline(0) - up)
+                // the reference glows the word it is singing; a shadow on the same draw is that glow
+                val shine = glow(startMs, endMs, now)
+                val shadow =
+                    if (shine > 0.02f) {
+                        androidx.compose.ui.graphics.Shadow(
+                            color = colour.copy(alpha = 0.55f * shine),
+                            offset = Offset.Zero,
+                            blurRadius = sizePx * 0.35f,
+                        )
+                    } else {
+                        null
+                    }
                 if (k > 1.001f) {
-                    scale(k, k, pivot = Offset(centreX, baseline)) {
-                        drawText(cell, color = colour, topLeft = topLeft)
+                    scale(k, k, pivot = Offset(centreX, baseline - up)) {
+                        drawText(cell, color = colour, topLeft = topLeft, shadow = shadow)
                     }
                 } else {
-                    drawText(cell, color = colour, topLeft = topLeft)
+                    drawText(cell, color = colour, topLeft = topLeft, shadow = shadow)
                 }
             }
         }
