@@ -85,7 +85,7 @@ private const val RAMP_MAX_MS = 220f
 private const val RAMP_SHARE = 0.35f
 private const val LEAD_MS = 40L
 private const val LIFT_MS = 320f
-private const val LIFT_SHARE = 0.06f
+private const val LIFT_SHARE = 0.10f
 private const val GLOW_MS = 420f
 
 /** One short word (the first shortest of 3+ letters) is emphasised; long words are stepped down. */
@@ -160,20 +160,26 @@ private fun wordTimes(line: LyricLine, timeline: LyricsTimeline, index: Int, wor
         }
     }
     val t0 = line.startMs.coerceAtLeast(0L)
-    // the line ends where the next one starts: the real duration, not a reading-time estimate
     val next = timeline.singleLineEnd(index).coerceAtLeast(t0)
     val sweep = timeline.sweepEnd.getOrElse(index) { -1L }
     val t1 = if (next > t0) next else sweep.coerceAtLeast(t0)
     if (t1 > t0) {
-        val total = words.sumOf { it.length }.coerceAtLeast(1)
-        var acc = 0
+        // When a word has no stamp of its own, its window is read off the singing position the app already
+        // computes (`filledChars`, the source the small strip uses) rather than split evenly by letters: an
+        // even split made the last words of a line fall behind the voice.
+        fun whenChar(reaches: Int): Long {
+            var lo = t0
+            var hi = t1
+            repeat(14) {
+                val mid = (lo + hi) / 2
+                if (timeline.filledChars(index, mid) >= reaches.toFloat()) hi = mid else lo = mid
+            }
+            return hi
+        }
         for (i in 0 until n) {
             if (out[i * 2 + 1] <= 0L) {
-                val from = t0 + (t1 - t0) * acc / total
-                acc += words[i].length
-                val to = t0 + (t1 - t0) * acc / total
-                out[i * 2] = from
-                out[i * 2 + 1] = to
+                out[i * 2] = whenChar(starts[i] + 1)
+                out[i * 2 + 1] = whenChar(starts[i] + words[i].length)
             }
         }
     }
