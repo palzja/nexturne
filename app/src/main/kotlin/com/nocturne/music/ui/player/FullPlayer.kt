@@ -229,7 +229,7 @@ fun FullPlayer(
         if (staged) {
             com.nocturne.music.ui.player.vinyl.stagedInk(
                 com.nocturne.music.ui.player.vinyl.coverAccent(),
-                dark = true,
+                darkTheme = true,
             )
         } else {
             ink
@@ -237,7 +237,7 @@ fun FullPlayer(
     // the lyrics view belongs to the player: a staged skin paints it with its own cover-derived ink
     val skinInk = com.nocturne.music.ui.player.vinyl.stagedInk(
         com.nocturne.music.ui.player.vinyl.coverAccent(),
-        dark = true,
+        darkTheme = true,
     ).ink
     androidx.compose.runtime.SideEffect {
         LyricsBridge.ink = if (staged) skinInk else null

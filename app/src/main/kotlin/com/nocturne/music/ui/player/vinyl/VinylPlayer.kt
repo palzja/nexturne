@@ -38,7 +38,7 @@ internal fun VinylPlayer(
 ) {
     val density = LocalDensity.current
     val accent = coverAccent()
-    val ink = stagedInk(accent, dark = true)
+    val ink = stagedInk(accent, darkTheme = true)
     val glyph = pillInk(accent, Au.colors.dark)
     val capsule = capsuleInk(accent, Au.colors.dark)
     val disc by graph.prefs.state(com.nocturne.music.feature.appearance.NowPlayingPrefs.Disc)
