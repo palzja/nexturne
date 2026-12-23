@@ -15,10 +15,12 @@ import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -64,7 +66,18 @@ import kotlin.math.roundToInt
  * iOS media scrubber instead, 6 dp without a thumb or percent, thickening to 11 dp and stretching 3 % while held.
  */
 @Composable
-internal fun VolumeRow(player: PlayerConnection, ink: PlayerInk, modifier: Modifier = Modifier, ios: Boolean = false) {
+internal fun VolumeRow(
+    player: PlayerConnection,
+    ink: PlayerInk,
+    modifier: Modifier = Modifier,
+    ios: Boolean = false,
+    /**
+     * The reference's landscape row: the two speakers around the bar alone, no mute button and no output
+     * button, 20 dp glyphs at a 10 dp gap and a 32 dp row, the bar 6 dp thick and 10 dp while held
+     * (PlayerControls.kt:696-733). The Default player keeps the full row.
+     */
+    minimal: Boolean = false,
+) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val c = Au.colors
@@ -81,28 +94,41 @@ internal fun VolumeRow(player: PlayerConnection, ink: PlayerInk, modifier: Modif
         player.uiSetSystemVolume(context, f)
     }
     val level = scrub ?: shown.value
-    Row(modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.padding(start = 12.dp)) {
-            IconButton(
-                onClick = {
-                    val now = scrub ?: system.fraction
-                    if (now > 0f) {
-                        if (now >= 0.05f) lastAudible = now
-                        haptic.performHapticFeedback(HapticFeedbackType.ToggleOff)
-                        set(0f)
-                    } else {
-                        haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                        set(lastAudible.coerceAtLeast(0.05f))
+    val rowHeight = if (minimal) 32.dp else 48.dp
+    Row(modifier.fillMaxWidth().height(rowHeight), verticalAlignment = Alignment.CenterVertically) {
+        if (minimal) {
+            Box(Modifier.padding(start = 2.dp)) {
+                Icon(
+                    if (level <= 0f) AuIcons.VolumeOff else AuIcons.VolumeDown,
+                    null,
+                    tint = ink.ink.copy(alpha = 0.65f),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+        } else {
+            Box(Modifier.padding(start = 12.dp)) {
+                IconButton(
+                    onClick = {
+                        val now = scrub ?: system.fraction
+                        if (now > 0f) {
+                            if (now >= 0.05f) lastAudible = now
+                            haptic.performHapticFeedback(HapticFeedbackType.ToggleOff)
+                            set(0f)
+                        } else {
+                            haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                            set(lastAudible.coerceAtLeast(0.05f))
+                        }
+                    },
+                ) {
+                    Crossfade(level <= 0f, animationSpec = tween(200), label = "mute") { muted ->
+                        Icon(
+                            if (muted) AuIcons.VolumeOff else AuIcons.VolumeDown,
+                            stringResource(R.string.look_mute),
+                            tint = if (muted) ink.ink else ink.ink.copy(alpha = 0.72f),
+                            modifier = Modifier.size(24.dp),
+                        )
                     }
-                },
-            ) {
-                Crossfade(level <= 0f, animationSpec = tween(200), label = "mute") { muted ->
-                    Icon(
-                        if (muted) AuIcons.VolumeOff else AuIcons.VolumeDown,
-                        stringResource(R.string.look_mute),
-                        tint = if (muted) ink.ink else ink.ink.copy(alpha = 0.72f),
-                        modifier = Modifier.size(24.dp),
-                    )
                 }
             }
         }
@@ -111,7 +137,7 @@ internal fun VolumeRow(player: PlayerConnection, ink: PlayerInk, modifier: Modif
         Box(
             Modifier
                 .weight(1f)
-                .height(48.dp)
+                .height(rowHeight)
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -176,7 +202,8 @@ internal fun VolumeRow(player: PlayerConnection, ink: PlayerInk, modifier: Modif
                         val left = inset
                         val right = size.width - inset
                         val x = left + (right - left) * level
-                        val thick = (4.dp + 4.dp * h).toPx()
+                        val idle = if (minimal) 6.dp else 4.dp
+                        val thick = (idle + 4.dp * h).toPx()
                         drawLine(ink.ink.copy(alpha = 0.25f), Offset(left, cy), Offset(right, cy), strokeWidth = thick, cap = StrokeCap.Round)
                         if (level > 0f) drawLine(ink.ink, Offset(left, cy), Offset(x, cy), strokeWidth = thick, cap = StrokeCap.Round)
                         if (h > 0.01f) {
@@ -198,12 +225,19 @@ internal fun VolumeRow(player: PlayerConnection, ink: PlayerInk, modifier: Modif
                     }
                 },
         )
-        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            Icon(AuIcons.Volume, null, tint = ink.ink.copy(alpha = 0.72f), modifier = Modifier.size(24.dp))
-        }
-        Box(Modifier.padding(end = 12.dp)) {
-            IconButton(onClick = { openOutputSwitcher(context) }, modifier = Modifier.size(40.dp)) {
-                Icon(AuIcons.Bluetooth, stringResource(R.string.look_output_device), tint = ink.ink, modifier = Modifier.size(24.dp))
+        if (minimal) {
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.padding(end = 2.dp)) {
+                Icon(AuIcons.Volume, null, tint = ink.ink.copy(alpha = 0.65f), modifier = Modifier.size(20.dp))
+            }
+        } else {
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(AuIcons.Volume, null, tint = ink.ink.copy(alpha = 0.72f), modifier = Modifier.size(24.dp))
+            }
+            Box(Modifier.padding(end = 12.dp)) {
+                IconButton(onClick = { openOutputSwitcher(context) }, modifier = Modifier.size(40.dp)) {
+                    Icon(AuIcons.Bluetooth, stringResource(R.string.look_output_device), tint = ink.ink, modifier = Modifier.size(24.dp))
+                }
             }
         }
     }
