@@ -157,8 +157,11 @@ fun PlayerSheetHost(
         // ---- the sheet ----
         val foldDrop = with(density) { (8.dp + 32.dp + 6.dp + geometry.pill / 2 - (geometry.pill - 64.dp) / 2).toPx() }
         // the card starts as wide as the mini player (12 dp from each side) and grows to the whole window (beta 28)
-        val cardStart = if (geometry.tablet) 1f else ((widthPx - dp(24.dp)) / widthPx).coerceIn(0.5f, 1f)
-        val cardCorner = if (glass) 32.dp else 16.dp
+        // a staged skin owns the whole window like the reference's player does: no card, no corner
+        val stagedSkin by graph.prefs.state(com.nocturne.music.feature.appearance.NowPlayingPrefs.Layout)
+        val stagedOn = stagedSkin != com.nocturne.music.feature.appearance.NowPlayingLayout.DEFAULT
+        val cardStart = if (geometry.tablet || stagedOn) 1f else ((widthPx - dp(24.dp)) / widthPx).coerceIn(0.5f, 1f)
+        val cardCorner = if (stagedOn) 0.dp else if (glass) 32.dp else 16.dp
         val statusTop = WindowInsets.statusBars.getTop(density).toFloat()
         // how deep the player sinks behind the open queue: only where the performance mode allows motion (Hemat: the
         // sheet only slides over a dimmed player)
