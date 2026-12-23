@@ -52,8 +52,8 @@ internal fun VinylLandscape(
     val accent = coverAccent()
     val darkTheme = Au.colors.dark
     val ink = stagedInk(accent, darkTheme = true)
-    val glyph = pillInk(accent, darkTheme)
-    val capsule = capsuleInk(accent, darkTheme)
+    val glyph = pillInk(accent, darkTheme = true)
+    val capsule = capsuleInk(accent, darkTheme = true)
     val disc by graph.prefs.state(com.nocturne.music.feature.appearance.NowPlayingPrefs.Disc)
     val style = remember(disc) {
         VinylAppearance(

@@ -60,8 +60,8 @@ internal fun PosterSkinLandscape(
     val accent = coverAccent()
     val darkTheme = Au.colors.dark
     val ink = stagedInk(accent, darkTheme = true)
-    val glyph = pillInk(accent, darkTheme)
-    val capsule = capsuleInk(accent, darkTheme)
+    val glyph = pillInk(accent, darkTheme = true)
+    val capsule = capsuleInk(accent, darkTheme = true)
     val position by rememberPositionState(player)
     val duration = player.durationMs
     val shown: () -> Float = { if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f }
