@@ -2,6 +2,15 @@
 
 Last updated: 24 December 2026
 
+## Build 91 - the lyric no longer carries the spatial mix's offset
+
+- `main` = `22fa82b`, beta `165`, release stays `1.36.0` / code `70`.
+- **Cause of the Ghost lag, from the phone log:** `pos` and the lyric `clock` tracked within ~20 ms, `off=0`, `src=betterlyrics`, `sync=WORD`. The lyric document is Apple TTML carrying `<audio lyricOffset="0.836" role="spatial"/>`, the Atmos mix's offset. `Ttml.parse` added it to every line, so Ghost ran 836 ms late (its `<p begin="32.023">` was shown at 32.859 s). Other songs carry no offset, which is why only Ghost looked wrong.
+- `Ttml.lyricOffset` now skips an offset that belongs to a named rendition (`role` present and not `default`); an offset with no role still applies. Unit test `theSpatialMixOffsetIsNotAppliedToThePlainStream` covers both cases in `engine/src/test/.../LyricsCoreTest.kt`; Android CI assembles only, so it is not executed there.
+- The temporary `NocturneLyric` probe is removed from `StagedLyrics.kt`.
+- Run #157 / `51579934287`: success in 5m 4s, cert stable `6ad7295b…a576d7`.
+- APK `D:\Downloads\Nocturne-rebase-Build91-arm64.apk`, **42,013,330 bytes**, SHA-256 `078B97471887885B6628F3C3811D34E62875C868A31B146ED8C9E122B58FFB7E`. Not yet confirmed on a phone: play Ghost and check that the line lands with the vocal.
+
 ## Build 90 - the reel colour swatches, and the tape deck named in the layout row
 
 - `main` = `1f0d173`, beta `164`, release stays `1.36.0` / code `70`.
