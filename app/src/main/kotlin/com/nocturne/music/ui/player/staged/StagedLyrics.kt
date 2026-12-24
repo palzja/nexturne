@@ -329,10 +329,11 @@ internal fun StagedLyrics(
                 val active = smootherstep(through / 0.15f) * (1f - smootherstep(since / GLOW_TRAIL_CHARS))
                 val d = k - n / 2f
                 val wave = smootherstep((d + WAVE_LEAD) / WAVE_LEAD) * (1f - smootherstep(d / WAVE_SPAN)) * active
-                // the emphasised word is baked large and grows into that size as it is sung; long words are
-                // stepped down and stay there
+                // the emphasised word is large while it is being sung and is released once the head has
+                // moved on: a word that stayed 1.55x for the rest of the line read as stuck
                 val baked = scales[i]
-                val s = if (baked > 1f) 1f + (baked - 1f) * rise else baked
+                val held = rise * (1f - smootherstep(since / GLOW_TRAIL_CHARS))
+                val s = if (baked > 1f) 1f + (baked - 1f) * held else baked
                 val width = cell.size.width.toFloat()
                 val drawn = width * s
                 val sizePx = cell.layoutInput.style.fontSize.toPx()
