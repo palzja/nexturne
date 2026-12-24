@@ -18,7 +18,7 @@ enum class ReelFinish { ALUMINUM, BLACK, GOLD, CHROME, SMOKED }
 enum class ReelColorMode { NATURAL, ALBUM, CUSTOM }
 
 /** The colour of the tape wound on the tape deck's reels. */
-enum class TapeColor { BROWN, BLACK }
+enum class TapeColour { BROWN, BLACK }
 
 /**
  * How much of the tape deck's reels the album cover fills: the supply reel's centre, the whole face of both reels with
@@ -31,7 +31,7 @@ data class TapeDeckAppearance(
     val finish: ReelFinish = ReelFinish.ALUMINUM,
     val colorMode: ReelColorMode = ReelColorMode.NATURAL,
     val customColor: Int = 0xFF33668D.toInt(),
-    val tape: TapeColor = TapeColor.BROWN,
+    val tape: TapeColour = TapeColour.BROWN,
     val cover: ReelCover = ReelCover.CENTER,
 )
 
@@ -43,11 +43,11 @@ object NowPlayingPrefs {
     val Disc = Pref.enum("look_vinyl_disc", VinylDisc.LABEL)
 
     /** The tape deck's appearance and its two reel switches, as ReChord keeps them. */
-    val TapeFinish = Pref.enum("look_tape_finish", ReelFinish.ALUMINUM)
-    val TapeColorMode = Pref.enum("look_tape_color_mode", ReelColorMode.NATURAL)
-    val TapeCustomColor = Pref.int("look_tape_custom_color", 0xFF33668D.toInt())
-    val TapeColor = Pref.enum("look_tape_color", TapeColor.BROWN)
-    val TapeCover = Pref.enum("look_tape_cover", ReelCover.CENTER)
-    val TapeWholeReels = Pref.bool("look_tape_whole_reels", true)
-    val TapeReelsLevel = Pref.bool("look_tape_reels_level", false)
+    val TapeDeckFinish = Pref.enum("look_tape_finish", ReelFinish.ALUMINUM)
+    val TapeDeckColorMode = Pref.enum("look_tape_color_mode", ReelColorMode.NATURAL)
+    val TapeDeckCustomColor = Pref.int("look_tape_custom_color", 0xFF33668D.toInt())
+    val TapeColour = Pref.enum("look_tape_color", TapeColour.BROWN)
+    val TapeDeckCover = Pref.enum("look_tape_cover", ReelCover.CENTER)
+    val TapeDeckWholeReels = Pref.bool("look_tape_whole_reels", true)
+    val TapeDeckReelsLevel = Pref.bool("look_tape_reels_level", false)
 }

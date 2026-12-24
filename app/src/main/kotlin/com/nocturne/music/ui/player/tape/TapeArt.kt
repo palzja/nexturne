@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.nocturne.music.feature.appearance.ReelColorMode
 import com.nocturne.music.feature.appearance.ReelCover
 import com.nocturne.music.feature.appearance.ReelFinish
-import com.nocturne.music.feature.appearance.TapeColor
+import com.nocturne.music.feature.appearance.TapeColour
 import com.nocturne.music.feature.appearance.TapeDeckAppearance
 import java.lang.ref.WeakReference
 import kotlin.math.cos
@@ -103,8 +103,8 @@ internal fun reelColors(appearance: TapeDeckAppearance, palette: Color): ReelCol
         else -> lerp(c, tint.copy(alpha = c.alpha), amount)
     }
     val (tapeMid, tapeEdge) = when (appearance.tape) {
-        TapeColor.BROWN -> Color(0xFF3A2619) to tapeDark
-        TapeColor.BLACK -> Color(0xFF26262A) to Color(0xFF09090B)
+        TapeColour.BROWN -> Color(0xFF3A2619) to tapeDark
+        TapeColour.BLACK -> Color(0xFF26262A) to Color(0xFF09090B)
     }
     return ReelColors(
         light = tinted(light, 0.30f),
@@ -112,7 +112,7 @@ internal fun reelColors(appearance: TapeDeckAppearance, palette: Color): ReelCol
         dark = tinted(dark, 0.45f),
         tapeMid = tapeMid,
         tapeEdge = tapeEdge,
-        tapeLight = if (appearance.tape == TapeColor.BLACK) Color(0xFF6C6D76) else Color(0xFF8F6646),
+        tapeLight = if (appearance.tape == TapeColour.BLACK) Color(0xFF6C6D76) else Color(0xFF8F6646),
         grain = when (appearance.finish) {
             ReelFinish.CHROME -> 1.25f
             ReelFinish.SMOKED -> 0.6f

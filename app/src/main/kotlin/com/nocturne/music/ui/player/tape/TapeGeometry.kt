@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import com.nocturne.music.feature.appearance.ReelCover
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
@@ -36,6 +37,12 @@ internal const val TAPE_THICKNESS = (REEL_FULL_FRACTION - REEL_CORE_FRACTION) / 
 
 // A pack this much smaller than the bare core is hidden under the hub: a reel with no tape on it.
 internal const val BARE_REEL = 0.12f
+
+// The wound tape's picture: its size in pixels.
+internal const val WOUND_PX = 1024
+
+// Just short of a full turn, which an arc would treat as none at all.
+internal const val WRAP_DEGREES = 359f
 
 /** Fine machined rings across a reel whose face is filled by a cover. */
 internal const val TURNED_RINGS = 44
