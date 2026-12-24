@@ -1,6 +1,15 @@
 # Nocturne / Nexturne status
 
-Last updated: 23 December 2026
+Last updated: 24 December 2026
+
+## Build 89 - the tape deck layout, ported from ReChord
+
+- `main` = `87cd10b` (feature commit `3b6eaab`, compile fixes `8d78648` and `87cd10b`), beta `163`, release stays `1.36.0` / code `70`.
+- Adds `NowPlayingLayout.TAPE_DECK`: a vinyl-like staged skin where the stage is the tape deck (two reels, head, pad, sensors, rollers, capstan, wound-tape picture, cover fills, scrubber on the reel, and the between-song reload). Portrait and landscape skins, LookPage rows, `RestorableSettings` restore keys, and labelled menu entries are included.
+- Geometry is ported from ReChord's `TapeDeck.kt`; the portrait stage draws full-screen behind the deck with its bottom measured from the credits column top less 8 dp (the vinyl stage stops above the deck). Checked off-device against the operator's ReChord screenshots (1080x2340 and 2340x1080, density 2.75) with `tools/tape_preview.py`; the token comparison in `diff_port.py` matched the geometry and drawing helpers.
+- Run #155 / `51559733621`: success in 8m 5s (`BUILD SUCCESSFUL in 7m 31s`), cert stable `6ad7295b…a576d7` reported by CI. Runs #153/#154 failed on Kotlin compile errors (tape colour enum/pref name clash, missing `WOUND_PX`/`WRAP_DEGREES`, missing `positionChanged` import); fixed before #155.
+- APK `D:\Downloads\Nocturne-rebase-Build89-arm64.apk`, **42,014,682 bytes**, SHA-256 `3BF1D2A12004B4A858823AB94413520AE57198485FBFAC06A82AF56DC61B7DF8`. Not tested on a physical phone.
+- Not yet wired: the custom-colour picker UI for `TapeDeckAppearance.customColor` (pref `look_tape_custom_color` exists). The `NocturneLyric` probe in `StagedLyrics.kt` is still present.
 
 ## Build 88 - a timing probe for the staged lyric (measurement only)
 
