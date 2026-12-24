@@ -66,6 +66,7 @@ import com.nocturne.music.feature.lyrics.rememberLyricsTicker
 import com.nocturne.music.graph
 import com.nocturne.music.playback.PlayerConnection
 import com.nocturne.music.ui.theme.Au
+import kotlin.math.roundToInt
 
 /** The sizes the line is fitted through, biggest first; measured on the reference at 24 sp. */
 private val BASE_SIZES = floatArrayOf(24f, 22f, 20f, 18f, 17f, 16f)
@@ -334,7 +335,7 @@ internal fun StagedLyrics(
                 val s = if (baked > 1f) 1f + (baked - 1f) * rise else baked
                 val width = cell.size.width.toFloat()
                 val drawn = width * s
-                val sizePx = cell.style.fontSize.toPx()
+                val sizePx = cell.layoutInput.style.fontSize.toPx()
                 val lift = (rise * RISE_SHARE + wave * WAVE_LIFT) * sizePx
                 // the row is laid out again from its own left edge as words grow, so a growing word pushes
                 // its neighbours instead of sitting on top of them
