@@ -2,6 +2,21 @@
 
 Last updated: 23 December 2026
 
+## Build 88 - a timing probe for the staged lyric (measurement only)
+
+- `main` = `b45ae85`, beta `161`, release stays `1.36.0` / code `70`.
+- **No behaviour change.** `StagedLyrics` logs every 400 ms and at every line change, under tag `NocturneLyric`: `pos` (player position), `clock` (lyric clock), `d = clock - pos`, `line`, `start`, `end`, `len`, `head` (`filledChars`), `p0`/`p1` (first/last piece), `pieces`, `sync`, `off`, `play`, `src`. Read back with `...` -> "Salin log". Parser kept at `C:\Users\Administrator\AppData\Local\Temp\opencode\lyric_log.py`. The probe is still in the file; remove it once the lag is settled.
+- Run #152 / `51528698642`: success in 7m 30s (`BUILD SUCCESSFUL in 6m 40s`), cert stable. APK `D:\Downloads\Nocturne-rebase-Build88-arm64.apk`, **41,968,650 bytes**, SHA-256 `C2E7E0D24556E94438D51F4F74BE8B763736DDE236720BCB7B9D5787A010AD79`.
+- **Open: Ghost (Justin Bieber) lags, other songs (One Direction) are accurate.** Per-song, not global. Checked off-device: the lyric the app uses for Ghost is the LyricsPlus/Apple syllable-timed document (text `Since the love that you left is all that I get` at 32023 / 81872 ms, `I'd leave it all behind if I could follow` at 75903 ms; album length 2:33.190), so the timings themselves are exact. Two candidates remain, both per-song and both unverified because no log was sent: (1) a stored per-song lyric offset (`LyricsEntity.offsetMs`, menu `...` -> Offset lirik on that song), (2) the streamed audio version differs from the version the lyric was timed for. Next step on resume: read `off=` and `src=` from one log of that song, or read the offset dialog value.
+
+## Build 87 - the emphasised word grows from its left edge and is released after it is sung
+
+- `main` = `6c1e1bf`, beta `160`, release stays `1.36.0` / code `70`.
+- **Pivot fix (`95f3e9d`)**: the grown word was scaled about the centre of its grown box, so a 1.55x word spread 27.5 % of its width to the left and covered the word before it (`the` over `Since`; `I'd` off the left edge). The row already reserves the grown width to the right, so the pivot is the word's left edge on the row baseline.
+- **Emphasis released (`6c1e1bf`)**: the baked 1.55x word stayed 1.55x for the rest of the line, which read as stuck. It now fades back to 1x over 2.5 characters after the head leaves it; only the word under the head is large.
+- Run #151 / `51524723108`: success in 6m 36s (`BUILD SUCCESSFUL in 5m 5s`), cert stable. APK `D:\Downloads\Nocturne-rebase-Build87-arm64.apk`, **41,969,174 bytes**, SHA-256 `EBFD6927F87ADB81145A4BAB1C2EF2121E2E0D4AAFCF46BF806F385AE76BF3A0`.
+- Operator verdict: the "stuck" part is gone; the remaining complaint is that the lyric runs late (see Build 88).
+
 ## Build 86 - the lyric driven by the singing head, and a clock that stops losing time
 
 - `main` = `a0cba66`, beta `158`, release stays `1.36.0` / code `70` (fixes to the same feature).
