@@ -7,10 +7,11 @@
  * row's baseline for the y. Only the word itself is drawn again when it grows, so a second copy of a
  * lyric is impossible: nothing draws the line as a whole.
  *
- * The scale is 1 + 0.55 x grow(t): grow rises as the word starts (60 ms early, 90-180 ms ramp) and falls
- * once the word has been sung, which is what the reference's grow() does (PosterExpressiveLyrics.kt:888).
- * A word's window comes from the line's own pieces when the source is word-synced, otherwise from the
- * line's real span (until the next line starts) split between the words by letter count.
+ * Everything that moves is driven by one number: the singing head, in characters, read from the timeline's
+ * `filledChars` - the same sweep the small strip fills with, so the line cannot drift from it. A sung word
+ * rises 7% of its size and stays up; the head carries a small travelling wave (3.5% zoom, 2.5% lift); the
+ * word under the head is wiped from full ink to dim across one letter's width; and a glow trails 2.5
+ * characters behind the head. Those are the reference's own numbers (PosterExpressiveLyrics.kt:1744-1754).
  *
  * A source without timings stands still on its first line; a song with no lyrics says so instead of
  * leaving a gap; and the base size is fitted through 24 / 22 / 20 / 18 / 17 / 16 sp until the line fits
@@ -36,7 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -56,8 +59,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nocturne.engine.lyrics.LyricLine
-import com.nocturne.engine.lyrics.LyricsTimeline
 import com.nocturne.music.R
 import com.nocturne.music.feature.lyrics.LyricsRepository
 import com.nocturne.music.feature.lyrics.LyricsState
@@ -79,14 +80,17 @@ private const val LONGEST_WORD = 11
 private const val LONG_SCALE = 0.86f
 private const val LONGEST_SCALE = 0.74f
 
-/** How the growth eases, how long the little rise lasts, and when the glow fades out. */
-private const val RAMP_MIN_MS = 90f
-private const val RAMP_MAX_MS = 220f
-private const val RAMP_SHARE = 0.35f
-private const val LEAD_MS = 40L
-private const val LIFT_MS = 320f
-private const val LIFT_SHARE = 0.10f
-private const val GLOW_MS = 420f
+/** The reference's motion: a sung word rises and stays up, the head carries a wave, the glow trails behind. */
+private const val RISE_SHARE = 0.07f
+private const val WAVE_ZOOM = 0.035f
+private const val WAVE_LIFT = 0.025f
+private const val WAVE_LEAD = 1.6f
+private const val WAVE_SPAN = 3.2f
+private const val GLOW_ALPHA = 0.6f
+private const val GLOW_SOFTNESS = 0.13f
+private const val GLOW_REST = 0.3f
+private const val GLOW_TRAIL_CHARS = 2.5f
+private const val GLOW_CUTOFF = 0.04f
 
 /** One short word (the first shortest of 3+ letters) is emphasised; long words are stepped down. */
 private fun bakedScale(words: List<String>, index: Int): Float {
@@ -111,85 +115,11 @@ private fun smootherstep(x: Float): Float {
     return t * t * t * (t * (t * 6f - 15f) + 10f)
 }
 
-/** How far a word is into its own performance: it rises as it is sung and stays there, as the reference does. */
-private fun grow(startMs: Long, endMs: Long, t: Long): Float {
-    if (startMs <= 0L || endMs <= startMs) return 0f
-    val ramp = ((endMs - startMs) * RAMP_SHARE).coerceIn(RAMP_MIN_MS, RAMP_MAX_MS)
-    return smootherstep((t - (startMs - LEAD_MS)) / ramp)
-}
-
-/** The little lift a word gives just as it is sung, decaying afterwards. */
-private fun lift(startMs: Long, t: Long): Float =
-    if (startMs <= 0L) 0f else 1f - smootherstep((t - startMs) / LIFT_MS)
-
-/** The glow that follows the word being sung, gone shortly after it. */
-private fun glow(startMs: Long, endMs: Long, t: Long): Float {
-    if (startMs <= 0L) return 0f
-    val inAt = smootherstep((t - (startMs - LEAD_MS)) / RAMP_MIN_MS)
-    val out = smootherstep((t - maxOf(endMs, startMs + 120L)) / GLOW_MS)
-    return (inAt - out).coerceIn(0f, 1f)
-}
-
-/** Start and end of every word, two entries each, from the line's pieces or from its own span. */
-private fun wordTimes(line: LyricLine, timeline: LyricsTimeline, index: Int, words: List<String>): LongArray {
-    val n = words.size
-    val out = LongArray(n * 2)
-    val starts = IntArray(n)
-    var pos = 0
-    for (i in 0 until n) {
-        starts[i] = pos
-        pos += words[i].length + 1
-    }
-    val pieces = line.pieces
-    if (pieces.isNotEmpty()) {
-        for (i in 0 until n) {
-            val from = starts[i]
-            val to = from + words[i].length
-            var s = Long.MAX_VALUE
-            var e = -1L
-            for (p in pieces) {
-                if (p.charEnd > from && p.charStart < to) {
-                    if (p.startMs < s) s = p.startMs
-                    if (p.endMs > e) e = p.endMs
-                }
-            }
-            if (e > s) {
-                out[i * 2] = s
-                out[i * 2 + 1] = e
-            }
-        }
-    }
-    val t0 = line.startMs.coerceAtLeast(0L)
-    val next = timeline.singleLineEnd(index).coerceAtLeast(t0)
-    val sweep = timeline.sweepEnd.getOrElse(index) { -1L }
-    val t1 = if (next > t0) next else sweep.coerceAtLeast(t0)
-    if (t1 > t0) {
-        // When a word has no stamp of its own, its window is read off the singing position the app already
-        // computes (`filledChars`, the source the small strip uses) rather than split evenly by letters: an
-        // even split made the last words of a line fall behind the voice.
-        fun whenChar(reaches: Int): Long {
-            var lo = t0
-            var hi = t1
-            repeat(14) {
-                val mid = (lo + hi) / 2
-                if (timeline.filledChars(index, mid) >= reaches.toFloat()) hi = mid else lo = mid
-            }
-            return hi
-        }
-        for (i in 0 until n) {
-            if (out[i * 2 + 1] <= 0L) {
-                out[i * 2] = whenChar(starts[i] + 1)
-                out[i * 2 + 1] = whenChar(starts[i] + words[i].length)
-            }
-        }
-    }
-    return out
-}
-
 /** The line as one paragraph, used only to find where each word sits and where the rows break. */
 private fun fitLine(
     measurer: TextMeasurer,
     words: List<String>,
+    scales: FloatArray,
     family: FontFamily?,
     maxLines: Int,
     widthPx: Int,
@@ -211,13 +141,23 @@ private fun fitLine(
                     if (i != words.lastIndex) append(" ")
                 }
             }
+        // the one word that grows needs its extra width reserved here, or the row it sits in would run
+        // past the band once it is sung
+        val grown = scales.indexOfFirst { it > 1f }
+        val extra =
+            if (grown >= 0) {
+                val alone = measurer.measure(AnnotatedString(words[grown]), style, maxLines = 1, softWrap = false, constraints = Constraints())
+                alone.size.width * (scales[grown] - 1f)
+            } else {
+                0f
+            }
         val result =
             measurer.measure(
                 text,
                 style,
                 overflow = TextOverflow.Clip,
                 maxLines = Int.MAX_VALUE,
-                constraints = Constraints(maxWidth = widthPx.coerceAtLeast(1)),
+                constraints = Constraints(maxWidth = (widthPx - extra).roundToInt().coerceAtLeast(1)),
             )
         last = result to style
         if (result.lineCount <= maxLines) return result to style
@@ -298,34 +238,43 @@ internal fun StagedLyrics(
     if (text.isBlank()) return
 
     val words = remember(text) { text.split(' ').filter { it.isNotEmpty() } }
-    val times =
-        remember(text, line, timeline) {
-            if (line >= 0 && lyrics.synced) wordTimes(timeline.lines[line], timeline, line, words) else LongArray(0)
-        }
 
     // the baked emphasis of every word, computed once per line
     val scales = remember(words) { FloatArray(words.size) { bakedScale(words, it) } }
+    // where each word starts in the line's own text, the space the timeline counts characters with
+    val starts =
+        remember(words) {
+            val out = IntArray(words.size)
+            var pos = 0
+            for (i in words.indices) {
+                out[i] = pos
+                pos += words[i].length + 1
+            }
+            out
+        }
     val measurer = rememberTextMeasurer(cacheSize = 8)
     val density = LocalDensity.current
     val family = Au.type.playerHeadline.fontFamily
+    // a source with no timings stands still, fully lit: there is no singing head to follow
+    val animated = line >= 0 && lyrics.synced
     BoxWithConstraints(modifier) {
         val widthPx = with(density) { maxWidth.roundToPx() }
         val fitted =
             remember(text, family, maxLines, widthPx) {
-                fitLine(measurer, words, family, maxLines, widthPx)
+                fitLine(measurer, words, scales, family, maxLines, widthPx)
             }
         val layout = fitted.first
         val style = fitted.second
-        val wordLayouts = remember(style, words) { words.map { measurer.measure(AnnotatedString(it), style, maxLines = 1, softWrap = false, constraints = Constraints()) } }
-        // each word's own place in the laid-out line: its box, and the baseline of the row it landed on
+        // each word measured at the line's own size, the size the line was fitted at
+        val wordLayouts =
+            remember(style, words) {
+                words.map { w ->
+                    measurer.measure(AnnotatedString(w), style, maxLines = 1, softWrap = false, constraints = Constraints())
+                }
+            }
+        // each word's own place in the laid-out line: its box, and the row it landed on
         val cells =
             remember(layout, words) {
-                val starts = IntArray(words.size)
-                var pos = 0
-                for (i in words.indices) {
-                    starts[i] = pos
-                    pos += words[i].length + 1
-                }
                 val lastChar = (layout.layoutInput.text.length - 1).coerceAtLeast(0)
                 Array(words.size) { i ->
                     val from = starts[i].coerceIn(0, lastChar)
@@ -341,6 +290,17 @@ internal fun StagedLyrics(
                     ) to row
                 }
             }
+        // the space after each word, as the line laid it out
+        val gaps =
+            remember(cells) {
+                FloatArray(words.size) { i ->
+                    if (i + 1 < words.size && cells[i].second == cells[i + 1].second) {
+                        (cells[i + 1].first.left - cells[i].first.right).coerceAtLeast(0f)
+                    } else {
+                        0f
+                    }
+                }
+            }
         Canvas(
             Modifier
                 .fillMaxSize()
@@ -351,43 +311,67 @@ internal fun StagedLyrics(
                     onClick = onOpenLyrics,
                 ),
         ) {
-            // the clock is read here, in the draw phase: a frame then redraws this canvas instead of
-            // recomposing the whole lyric composable, which is what stuttered and drifted behind the song
-            val now = if (times.isNotEmpty()) ticker.time else 0L
-            words.forEachIndexed { i, _ ->
-                val (rect, row) = cells[i]
+            // The singing head is read here, in the draw phase: a frame redraws this canvas instead of
+            // recomposing the lyric, and it is the same sweep the small strip fills with, so it cannot lag.
+            val head = if (animated) timeline.filledChars(line, ticker.time) else Float.MAX_VALUE
+            var row = -1
+            var cursor = 0f
+            words.forEachIndexed { i, word ->
+                val (_, wordRow) = cells[i]
                 val cell = wordLayouts[i]
-                val timed = times.size >= (i + 1) * 2
-                val startMs = if (timed) times[i * 2] else 0L
-                val endMs = if (timed) times[i * 2 + 1] else 0L
-                // the reference bakes the emphasised word large and grows it into that size while it is sung
+                val n = word.length
+                val from = starts[i].toFloat()
+                val k = (head - from).coerceIn(0f, n.toFloat())
+                val through = k / n
+                val since = head - (from + n)
+                val rise = smootherstep(through / 0.85f)
+                val active = smootherstep(through / 0.15f) * (1f - smootherstep(since / GLOW_TRAIL_CHARS))
+                val d = k - n / 2f
+                val wave = smootherstep((d + WAVE_LEAD) / WAVE_LEAD) * (1f - smootherstep(d / WAVE_SPAN)) * active
+                // the emphasised word is baked large and grows into that size as it is sung; long words are
+                // stepped down and stay there
                 val baked = scales[i]
-                val rest = if (baked > 1f) 1f / baked else 1f
-                val k = baked * (rest + (1f - rest) * grow(startMs, endMs, now))
-                // sung words take the full ink; a word with no stamp is never dimmed
-                val colour = if (!timed || (endMs > 0L && now >= endMs)) ink else ink.copy(alpha = UNSUNG_ALPHA)
-                val baseline = layout.getLineBaseline(row)
-                val centreX = (rect.left + rect.right) / 2f
-                // the word is drawn where the layout put it, and scaled about the centre of its own box on
-                // the row's baseline, so the grown glyph covers that box instead of sitting beside it
-                val sizePx = style.fontSize.toPx()
-                val up = lift(startMs, now) * LIFT_SHARE * sizePx
-                val topLeft = Offset(rect.left, baseline - cell.getLineBaseline(0) - up)
-                // the reference glows the word it is singing; a shadow on the same draw is that glow
-                val shine = glow(startMs, endMs, now)
+                val s = if (baked > 1f) 1f + (baked - 1f) * rise else baked
+                val width = cell.size.width.toFloat()
+                val drawn = width * s
+                val sizePx = cell.style.fontSize.toPx()
+                val lift = (rise * RISE_SHARE + wave * WAVE_LIFT) * sizePx
+                // the row is laid out again from its own left edge as words grow, so a growing word pushes
+                // its neighbours instead of sitting on top of them
+                if (wordRow != row) {
+                    row = wordRow
+                    cursor = layout.getLineLeft(wordRow)
+                }
+                val x = cursor
+                cursor += drawn + gaps[i]
+                val baseline = layout.getLineBaseline(wordRow)
+                val topLeft = Offset(x, baseline - cell.getLineBaseline(0) - lift)
+                val dim = ink.copy(alpha = UNSUNG_ALPHA)
+                val soft = (width / n) * 1.15f
+                val front = width * through + soft * through
+                val trail = if (since <= 0f) 1f else 1f - smootherstep(since / GLOW_TRAIL_CHARS)
+                val glow = if (head <= from) 0f else (active * (GLOW_REST + (1f - GLOW_REST) * trail)).coerceIn(0f, 1f)
                 val shadow =
-                    if (shine > 0.02f) {
-                        androidx.compose.ui.graphics.Shadow(
-                            color = colour.copy(alpha = 0.55f * shine),
-                            offset = Offset.Zero,
-                            blurRadius = sizePx * 0.35f,
-                        )
+                    if (glow > GLOW_CUTOFF) {
+                        Shadow(ink.copy(alpha = GLOW_ALPHA * glow), Offset.Zero, sizePx * GLOW_SOFTNESS)
                     } else {
                         null
                     }
-                // one path for every word: switching between scaled and plain drew a one-frame pop at 1.001
-                scale(k, k, pivot = Offset(centreX, baseline - up)) {
-                    drawText(cell, color = colour, topLeft = topLeft, shadow = shadow)
+                val zoom = s * (1f + wave * WAVE_ZOOM)
+                // one path for every word: switching between scaled and plain drew a one-frame pop
+                scale(zoom, zoom, pivot = Offset(x + drawn / 2f, baseline - lift)) {
+                    when {
+                        head >= from + n -> drawText(cell, color = ink, topLeft = topLeft, shadow = shadow)
+                        head <= from -> drawText(cell, color = dim, topLeft = topLeft)
+                        // the word being sung is wiped from full ink to dim across one letter's width
+                        else ->
+                            drawText(
+                                cell,
+                                brush = Brush.horizontalGradient(0f to ink, 1f to dim, startX = front - soft, endX = front),
+                                topLeft = topLeft,
+                                shadow = shadow,
+                            )
+                    }
                 }
             }
         }

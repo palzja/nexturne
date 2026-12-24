@@ -19,7 +19,7 @@ import kotlin.math.exp
 /**
  * The lyrics clock (7D.5): it moves by the frame time x the playback speed; the gap to the player's reading closes with
  * a 300 ms time constant, at most 25 % faster or 50 % slower than real time, never backwards. It jumps when the reading
- * is 500 ms or more ahead or 1300 ms or more behind, and when the speed changes; a reading that stops moving while
+ * is 400 ms or more ahead or 350 ms or more behind, and when the speed changes; a reading that stops moving while
  * playing (casting) is carried at most 800 ms forward. Paused, it stands exactly at the player's position.
  */
 class LyricsClock {
@@ -34,7 +34,9 @@ class LyricsClock {
         private set
 
     fun update(frameNanos: Long, reported: Long, playing: Boolean, speed: Float = 1f): Long {
-        val dt = if (lastFrame == 0L) 0.0 else ((frameNanos - lastFrame) / 1_000_000.0).coerceIn(0.0, 120.0)
+        // a long frame (a lyric line change re-measures the line) must not lose the time it covered: clamped
+        // at 120 ms it did, so every stall left the clock permanently behind the voice
+        val dt = if (lastFrame == 0L) 0.0 else ((frameNanos - lastFrame) / 1_000_000.0).coerceIn(0.0, 500.0)
         lastFrame = frameNanos
         jumped = false
         fun jumpTo(v: Long): Long {
@@ -57,7 +59,9 @@ class LyricsClock {
         }
         val advance = dt * speed
         val diff = reported - (shown + advance)
-        if (diff >= 500.0 || diff <= -1300.0) {
+        // 350 ms is the widest a lyric may sit off the voice: the old -1300 ms let the sweep run a whole
+        // line late and never jump back to the song
+        if (diff >= 400.0 || diff <= -350.0) {
             jumped = true
             return jumpTo(reported)
         }
