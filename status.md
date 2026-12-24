@@ -2,6 +2,16 @@
 
 Last updated: 23 December 2026
 
+## Build 86 - the lyric driven by the singing head, and a clock that stops losing time
+
+- `main` = `a0cba66`, beta `158`, release stays `1.36.0` / code `70` (fixes to the same feature).
+- **Why builds 84 and 85 read as "the same":** the word windows were an estimate (the line span split evenly by letters - `filledChars` for a line-synced source is linear in characters, so the bisection gave the identical numbers), and the motion was one 320 ms transient per word plus a single baked word. Nothing persisted, so nothing read as animation.
+- **Now:** `StagedLyrics` reads the timeline's own `filledChars` as the singing head, in the draw phase, per frame - the same sweep the small strip fills with, so the sweep cannot drift from the strip. Per word: a sung word rises 7 % of its size and stays up; the head carries the reference's travelling wave (3.5 % zoom, 2.5 % lift, lead 1.6 chars, span 3.2); the word under the head is wiped full ink to dim across one letter's width; a glow trails 2.5 chars behind (PEL:1744-1754). The emphasised word (first shortest >= 3 chars) is baked 1.55x and grows 1.0 to 1.55 as it is sung; long words 0.86 / 0.74 and stay there.
+- **Rows are laid out again from their left edge as words grow**, so the growing word pushes its neighbours instead of covering them; the fitted width reserves the emphasis word's extra size (measured alone per candidate size) so a row cannot run past the band.
+- **Clock (`LyricsMotion.kt`)**: the frame step was clamped at 120 ms, so every long frame (a lyric line change re-measures the line) lost the time it covered and left the clock permanently behind the voice; the clamp is 500 ms. The behind-jump threshold was 1300 ms - a lyric could sit a whole line late and never snap back; it is 350 ms (ahead 400 ms).
+- Run #149 / `51521286082`: **success in 6m 8s** (`BUILD SUCCESSFUL in 6m 1s`), cert stable `6ad7295b...a576d7`. APK `D:\Downloads\Nocturne-rebase-Build86-arm64.apk`, **41,969,158 bytes**, SHA-256 `2DC6510718532F4C0E98FF144341FD3693C03970BA0CF2BC653438CDD3364470`. Run #148 failed on two compile errors (`TextLayoutResult` has no `style`; missing `roundToInt` import) - fixed in `a0cba66`.
+- **Not confirmed on a phone yet.** Off-device mirror of the algorithm: `D:\Downloads\lyric-new.html`.
+
 ## Build 81 - the lyric word drawn per cell, and a full-bleed staged player
 
 - `main` = `a35671d`, beta `153`, release stays `1.36.0` / code `70` (fixes to the same feature).
