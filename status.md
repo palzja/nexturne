@@ -2,6 +2,15 @@
 
 Last updated: 24 December 2026
 
+## Build 90 - the reel colour swatches, and the tape deck named in the layout row
+
+- `main` = `1f0d173`, beta `164`, release stays `1.36.0` / code `70`.
+- `ReelColorMode.CUSTOM` now shows the same seven reel colours as ReChord's `TapeDeckAppearanceEditor` (`0xFFC53C54`, `0xFFD39433`, `0xFF278170`, `0xFF33668D`, `0xFF704D99`, `0xFFE3D8BE`, `0xFF14161A`); the tap saves `look_tape_custom_color` and the player picks it up live. The cover-derived swatch ReChord puts first is not included: the Look page has no now-playing palette.
+- Fixed the layout row, whose `when` fell back to Default for `TAPE_DECK`.
+- Run #156 / `51573100946`: success in 5m 5s, cert stable `6ad7295b…a576d7` reported by CI.
+- APK `D:\Downloads\Nocturne-rebase-Build90-arm64.apk`, **42,014,502 bytes**, SHA-256 `4629F0B005F3A56BC159666A0EC7F5CF6D8523D0A073AF273C1004D86B475D00`. Not installed or tested on a phone; it is a settings-only change on top of Build 89.
+- `NocturneLyric` probe still in `StagedLyrics.kt`, waiting on one Ghost log or the lyric offset value.
+
 ## Build 89 - the tape deck layout, ported from ReChord
 
 - `main` = `87cd10b` (feature commit `3b6eaab`, compile fixes `8d78648` and `87cd10b`), beta `163`, release stays `1.36.0` / code `70`.

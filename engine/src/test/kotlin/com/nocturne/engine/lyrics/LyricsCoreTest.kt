@@ -162,6 +162,18 @@ class TtmlTest {
     }
 
     @Test
+    fun theSpatialMixOffsetIsNotAppliedToThePlainStream() {
+        fun doc(head: String) =
+            """<tt xmlns="http://www.w3.org/ns/ttml" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" itunes:timing="Line"><head><metadata>
+<iTunesMetadata xmlns="http://music.apple.com/lyric-ttml-internal">$head</iTunesMetadata></metadata></head>
+<body><div><p begin="10.000" end="12.000">Line</p></div></body></tt>"""
+        // Apple puts the Atmos offset on its own rendition: the plain stream keeps the document's times.
+        assertEquals(10_000, assertNotNull(Ttml.parse(doc("""<audio lyricOffset="0.836" role="spatial"/>"""))).doc.lines[0].startMs)
+        // An offset without a rendition is the document's own and still moves the lines.
+        assertEquals(10_836, assertNotNull(Ttml.parse(doc("""<audio lyricOffset="0.836"/>"""))).doc.lines[0].startMs)
+    }
+
+    @Test
     fun times() {
         assertEquals(12_345, Ttml.time("12.345"))
         assertEquals(62_345, Ttml.time("1:02.345"))

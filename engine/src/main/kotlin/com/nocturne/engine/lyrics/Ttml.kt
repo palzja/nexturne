@@ -203,8 +203,14 @@ object Ttml {
             return if (t.endsWith("ms") || ('.' !in t && !t.endsWith("s") && kotlin.math.abs(d) >= 20)) d.toLong() else (d * 1000).toLong()
         }
         fun visit(e: XElement): Long? {
-            for ((k, v) in e.attrs) if (k.substringAfter(':').equals("lyricOffset", ignoreCase = true)) read(v)?.let { return it }
-            if (e.local.equals("lyricOffset", ignoreCase = true)) read(e.textContent())?.let { return it }
+            // Apple stamps the offset on the rendition it belongs to (<audio role="spatial" lyricOffset="0.836"/>):
+            // the Atmos mix is 836 ms off the plain one on "Ghost". This app plays the plain stream, which follows
+            // the document's own times, so a named rendition's offset is not applied.
+            val role = e.attr("role")
+            if (role == null || role.equals("default", ignoreCase = true)) {
+                for ((k, v) in e.attrs) if (k.substringAfter(':').equals("lyricOffset", ignoreCase = true)) read(v)?.let { return it }
+                if (e.local.equals("lyricOffset", ignoreCase = true)) read(e.textContent())?.let { return it }
+            }
             for (c in e.elements()) visit(c)?.let { return it }
             return null
         }

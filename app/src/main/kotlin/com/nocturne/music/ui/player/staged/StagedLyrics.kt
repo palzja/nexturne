@@ -260,23 +260,6 @@ internal fun StagedLyrics(
     val family = Au.type.playerHeadline.fontFamily
     // a source with no timings stands still, fully lit: there is no singing head to follow
     val animated = line >= 0 && lyrics.synced
-    // temporary probe: what the lyric sees against the player, to be read back from "Salin log"
-    LaunchedEffect(line, timeline, animated) {
-        if (!animated) return@LaunchedEffect
-        while (true) {
-            val pos = player.positionMs()
-            val t = ticker.time
-            val l = timeline.lines[line]
-            android.util.Log.i(
-                "NocturneLyric",
-                "pos=$pos clock=$t d=${t - pos} line=$line start=${l.startMs} end=${timeline.singleLineEnd(line)} " +
-                    "len=${l.text.length} head=${timeline.filledChars(line, t)} p0=${l.pieces.firstOrNull()?.startMs ?: -1} " +
-                    "p1=${l.pieces.lastOrNull()?.endMs ?: -1} pieces=${l.pieces.size} sync=${lyrics.doc.kind} " +
-                    "off=${lyrics.offsetMs} play=${player.isPlaying} src=${lyrics.source}",
-            )
-            delay(400)
-        }
-    }
     BoxWithConstraints(modifier) {
         val widthPx = with(density) { maxWidth.roundToPx() }
         val fitted =
