@@ -24,7 +24,7 @@
       "id": "rechord-skins",
       "name": "ReChord / BitChord (Now Playing skins)",
       "group": "data",
-      "use": "the vinyl disc, its tonearm, the staged pill row, the poster's rim geometry and the two staged player layouts",
+      "use": "the vinyl disc, its tonearm, the tape deck's reels and transport, the staged pill row, the poster's rim geometry and the three staged player layouts",
       "url": "https://github.com/dabestakoh/ReChord, a GPL-3.0 fork of https://github.com/kushagrasinghx/BitChord",
       "licences": ["GPL-3.0"],
       "copyright": [

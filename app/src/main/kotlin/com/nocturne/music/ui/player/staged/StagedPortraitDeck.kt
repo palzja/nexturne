@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -42,8 +43,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import androidx.media3.common.MediaItem
 import com.nocturne.music.AppGraph
 import com.nocturne.music.R
@@ -74,12 +78,21 @@ private val BADGE_SLOT = 30.dp
 private val VINYL_DECK = 240.dp
 private val VINYL_DECK_SHORT = 144.dp
 
-/** Where the skin's own stage is drawn: the record and arm, or the poster and its band. */
-typealias StagedStage = @Composable (Modifier) -> Unit
+/**
+ * Where the skin's own stage is drawn: the record and arm, or the poster and its band. The float is the stage's
+ * bottom limit in pixels (the top of the credits column less 8 dp, as the reference measures it), or null until it
+ * has been measured; only a stage that fills the window behind the deck (the tape deck) uses it.
+ */
+typealias StagedStage = @Composable (Modifier, Float?) -> Unit
+
+/** The last measured stage bottom per stage size, so a skin does not jump on its first frame (AN:771). */
+private val lastStageBottom = HashMap<Long, Float>()
 
 /**
  * The portrait player body. [vinyl] only selects the reference's two branches — the deck's height and where
- * the rotate control lives; [stage] is the skin.
+ * the rotate control lives; [stage] is the skin. [overlayStage] draws the stage full-screen behind the deck instead
+ * of in the space above it, the way the reference draws the record and the reels; [lyricAlpha] fades the sung line
+ * while a tape deck reload still holds the previous song's title.
  */
 @Composable
 internal fun StagedPortraitDeck(
@@ -96,6 +109,9 @@ internal fun StagedPortraitDeck(
     onRotate: () -> Unit,
     onOpenLyrics: () -> Unit,
     modifier: Modifier = Modifier,
+    overlayStage: Boolean = false,
+    lyricAlpha: () -> Float = { 1f },
+    creditsAlpha: () -> Float = { 1f },
     /** The whole window behind everything: the skin's blurred cover. */
     backdrop: @Composable () -> Unit,
     stage: StagedStage,
@@ -111,14 +127,26 @@ internal fun StagedPortraitDeck(
     // the footer already reserves the dock's band inside itself (the Spacer at its end), so the rail is
     // lifted by the footer alone: adding the band again put the rail and the rotate pill ~100 dp too high
     val railLiftPx = footerHeightPx
+    var rootTopPx by remember { mutableIntStateOf(0) }
+    var creditsTopPx by remember { mutableIntStateOf(0) }
 
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier.fillMaxSize().onGloballyPositioned { rootTopPx = it.positionInRoot().y.roundToInt() },
+    ) {
         backdrop()
         val compactDeck = maxHeight < 465.dp
         val deckHeight = if (vinyl) (if (compactDeck) VINYL_DECK_SHORT else VINYL_DECK) else maxOf(86.dp, 75.dp * fontScale)
+        val sizeKey = (maxWidth.value.roundToInt().toLong() shl 32) or (maxHeight.value.roundToInt().toLong() and 0xFFFFFFFFL)
+        val clearancePx = with(density) { 8.dp.toPx() }
+        val measured = if (creditsTopPx > 0) creditsTopPx - rootTopPx - clearancePx else 0f
+        val stageBottom: Float? = if (measured > 1f) measured else lastStageBottom[sizeKey]?.takeIf { it > 1f }
+        LaunchedEffect(sizeKey, measured) { if (measured > 1f) lastStageBottom[sizeKey] = measured }
+        // the reference draws the record and the reels behind the deck, so a skin that asks for it gets the whole
+        // window; the deck column then starts with a spacer where the stage used to sit
+        if (overlayStage) stage(Modifier.fillMaxSize(), stageBottom)
         Column(Modifier.fillMaxSize()) {
             // the stage takes what the deck leaves
-            stage(Modifier.weight(1f).fillMaxWidth())
+            if (overlayStage) Spacer(Modifier.weight(1f).fillMaxWidth()) else stage(Modifier.weight(1f).fillMaxWidth(), stageBottom)
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -131,6 +159,7 @@ internal fun StagedPortraitDeck(
                         .weight(1f)
                         .align(Alignment.Bottom)
                         .padding(bottom = if (vinyl) 10.dp else 0.dp)
+                        .onGloballyPositioned { creditsTopPx = it.positionInRoot().y.roundToInt() }
                         .pointerInput(onPickLayout) { detectTapGestures(onLongPress = { onPickLayout() }) },
                     verticalArrangement = Arrangement.spacedBy(if (vinyl) 6.dp else 4.dp),
                 ) {
@@ -140,6 +169,7 @@ internal fun StagedPortraitDeck(
                         color = ink.ink,
                         maxLines = if (vinyl) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.graphicsLayer { alpha = creditsAlpha() },
                     )
                     Text(
                         item?.artistText.orEmpty(),
@@ -147,6 +177,7 @@ internal fun StagedPortraitDeck(
                         color = ink.ink.copy(alpha = 0.74f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.graphicsLayer { alpha = creditsAlpha() },
                     )
                     if (origin != null) {
                         Text(
@@ -159,7 +190,10 @@ internal fun StagedPortraitDeck(
                     }
                     if (vinyl) {
                         // the record's own band for the sung line, 38 dp (32 dp cut the descenders)
-                        Box(Modifier.fillMaxWidth().height(38.dp), contentAlignment = Alignment.CenterStart) {
+                        Box(
+                            Modifier.fillMaxWidth().height(38.dp).graphicsLayer { alpha = lyricAlpha() },
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
                             StagedLyrics(player, ink.ink, onOpenLyrics, Modifier.fillMaxWidth(), maxLines = 1)
                         }
                     }

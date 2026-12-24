@@ -120,6 +120,7 @@ internal fun PlayerMenuHost(
                     when (it) {
                         com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL -> R.string.look_layout_vinyl
                         com.nocturne.music.feature.appearance.NowPlayingLayout.POSTER -> R.string.look_layout_poster
+                        com.nocturne.music.feature.appearance.NowPlayingLayout.TAPE_DECK -> R.string.look_layout_tape_deck
                         else -> R.string.look_layout_default
                     },
                 )
@@ -238,6 +239,7 @@ private fun PlayerMenu(
                         when (layoutNow) {
                             com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL -> R.string.look_layout_vinyl
                             com.nocturne.music.feature.appearance.NowPlayingLayout.POSTER -> R.string.look_layout_poster
+                            com.nocturne.music.feature.appearance.NowPlayingLayout.TAPE_DECK -> R.string.look_layout_tape_deck
                             else -> R.string.look_layout_default
                         },
                     ),

@@ -328,6 +328,14 @@ fun FullPlayer(
                     } else {
                         com.nocturne.music.ui.player.poster.PosterSkin(player, graph, sheet, item, pickLayout, more, rotate, openLyrics)
                     }
+                com.nocturne.music.feature.appearance.NowPlayingLayout.TAPE_DECK ->
+                    if (landscape) {
+                        com.nocturne.music.ui.player.tape.TapeLandscape(
+                            player, graph, sheet, item, pickLayout, more, rotate, openLyrics, lyricsOpen = showLyrics, dock = stagedDock,
+                        )
+                    } else {
+                        com.nocturne.music.ui.player.tape.TapePlayer(player, graph, sheet, item, pickLayout, more, rotate, openLyrics)
+                    }
                 else -> Unit
             }
         } else if (landscape) {
@@ -369,7 +377,13 @@ fun FullPlayer(
         AnimatedVisibility(
             // In landscape the action row lives at the foot of the right column, inside the staged column itself;
             // the Default layout keeps the row it always had.
-            !lyricsFull && !(landscape && (layout == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL || layout == com.nocturne.music.feature.appearance.NowPlayingLayout.POSTER)),
+            !lyricsFull && !(
+                landscape && (
+                    layout == com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL ||
+                        layout == com.nocturne.music.feature.appearance.NowPlayingLayout.POSTER ||
+                        layout == com.nocturne.music.feature.appearance.NowPlayingLayout.TAPE_DECK
+                    )
+                ),
             enter = slideInVertically { it } + fadeIn(),
             exit = shrinkVertically(shrinkTowards = Alignment.Top) + slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -421,6 +435,7 @@ fun FullPlayer(
                         when (it) {
                             com.nocturne.music.feature.appearance.NowPlayingLayout.VINYL -> R.string.look_layout_vinyl
                             com.nocturne.music.feature.appearance.NowPlayingLayout.POSTER -> R.string.look_layout_poster
+                            com.nocturne.music.feature.appearance.NowPlayingLayout.TAPE_DECK -> R.string.look_layout_tape_deck
                             else -> R.string.look_layout_default
                         },
                     )

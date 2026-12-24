@@ -186,6 +186,31 @@ internal object LookPage {
                     { stringResource(if (it == VinylDisc.PICTURE) R.string.look_disc_picture else R.string.look_disc_label) },
                     icon = AuIcons.Album,
                 )
+                val layoutNow by prefs.state(NowPlayingPrefs.Layout)
+                if (layoutNow == NowPlayingLayout.TAPE_DECK) {
+                    ChoiceRow(
+                        prefs, NowPlayingPrefs.TapeFinish, R.string.look_tape_finish, ReelFinish.entries,
+                        { stringResource(tapeFinishLabel(it)) },
+                        icon = AuIcons.Album,
+                    )
+                    ChoiceRow(
+                        prefs, NowPlayingPrefs.TapeColorMode, R.string.look_tape_color_mode, ReelColorMode.entries,
+                        { stringResource(tapeColorModeLabel(it)) },
+                        icon = AuIcons.Palette,
+                    )
+                    ChoiceRow(
+                        prefs, NowPlayingPrefs.TapeColor, R.string.look_tape_color, TapeColor.entries,
+                        { stringResource(if (it == TapeColor.BLACK) R.string.look_tape_color_black else R.string.look_tape_color_brown) },
+                        icon = AuIcons.Palette,
+                    )
+                    ChoiceRow(
+                        prefs, NowPlayingPrefs.TapeCover, R.string.look_tape_cover, ReelCover.entries,
+                        { stringResource(tapeCoverLabel(it)) },
+                        icon = AuIcons.Album,
+                    )
+                    SwitchRow(prefs, NowPlayingPrefs.TapeWholeReels, R.string.look_tape_whole_reels, icon = AuIcons.Album)
+                    SwitchRow(prefs, NowPlayingPrefs.TapeReelsLevel, R.string.look_tape_reels_level, icon = AuIcons.Equalizer)
+                }
                 ChoiceRow(prefs, LookPrefs.PlayerBg, R.string.look_player_background, PlayerBackground.entries.filter { it != PlayerBackground.BLUR || Build.VERSION.SDK_INT >= 31 }, {
                     stringResource(when (it) { PlayerBackground.THEME -> R.string.look_bg_theme; PlayerBackground.GRADIENT -> R.string.look_bg_gradient; PlayerBackground.BLUR -> R.string.look_bg_blur; PlayerBackground.MESH -> R.string.look_bg_mesh })
                 }, icon = AuIcons.Gradient)
@@ -362,4 +387,24 @@ private fun DensityDialog(onDismiss: () -> Unit) {
             )
         }
     }
+}
+
+private fun tapeFinishLabel(f: ReelFinish): Int = when (f) {
+    ReelFinish.ALUMINUM -> R.string.look_tape_finish_aluminum
+    ReelFinish.BLACK -> R.string.look_tape_finish_black
+    ReelFinish.GOLD -> R.string.look_tape_finish_gold
+    ReelFinish.CHROME -> R.string.look_tape_finish_chrome
+    ReelFinish.SMOKED -> R.string.look_tape_finish_smoked
+}
+
+private fun tapeColorModeLabel(m: ReelColorMode): Int = when (m) {
+    ReelColorMode.NATURAL -> R.string.look_tape_color_natural
+    ReelColorMode.ALBUM -> R.string.look_tape_color_album
+    ReelColorMode.CUSTOM -> R.string.look_tape_color_custom
+}
+
+private fun tapeCoverLabel(c: ReelCover): Int = when (c) {
+    ReelCover.CENTER -> R.string.look_tape_cover_center
+    ReelCover.WHOLE_REEL -> R.string.look_tape_cover_whole
+    ReelCover.FULL -> R.string.look_tape_cover_full
 }

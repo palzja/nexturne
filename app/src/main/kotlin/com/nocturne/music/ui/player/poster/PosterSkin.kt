@@ -84,7 +84,7 @@ internal fun PosterSkin(
         onRotate = onRotate,
         onOpenLyrics = onOpenLyrics,
         backdrop = { VinylBackdrop(artwork, accent, Modifier.fillMaxSize()) },
-    ) { stageModifier ->
+    ) { stageModifier, _ ->
         BoxWithConstraints(stageModifier) {
             val stage = maxHeight
             val compact = stage < 465.dp

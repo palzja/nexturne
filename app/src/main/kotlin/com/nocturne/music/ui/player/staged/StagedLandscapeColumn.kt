@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,6 +81,10 @@ internal fun StagedLandscapeColumn(
     onRotate: () -> Unit,
     onOpenLyrics: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Fades the sung line while a tape deck reload still holds the previous song's title. */
+    lyricAlpha: () -> Float = { 1f },
+    /** Fades the title and artist as a tape deck reload lifts the old reels off and lands the new ones. */
+    creditsAlpha: () -> Float = { 1f },
 ) {
     val liked = rememberLiked(graph, item)
     val origin =
@@ -106,6 +111,7 @@ internal fun StagedLandscapeColumn(
                         color = ink.ink,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.graphicsLayer { alpha = creditsAlpha() },
                     )
                     Text(
                         item?.artistText.orEmpty(),
@@ -113,6 +119,7 @@ internal fun StagedLandscapeColumn(
                         color = ink.ink.copy(alpha = 0.74f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.graphicsLayer { alpha = creditsAlpha() },
                     )
                     if (origin != null) {
                         Text(
@@ -125,7 +132,7 @@ internal fun StagedLandscapeColumn(
                     }
                     // the sung line takes whatever the credits and the transport leave: the reference's
                     // own slab, one line wrapped to two rows with its short word enlarged
-                    Box(Modifier.fillMaxWidth().weight(1f)) {
+                    Box(Modifier.fillMaxWidth().weight(1f).graphicsLayer { alpha = lyricAlpha() }) {
                         StagedLyrics(player, ink.ink, onOpenLyrics, Modifier.fillMaxSize())
                     }
                     AdaptivePillRow(buttonCount = 6, modifier = Modifier.fillMaxWidth()) {
