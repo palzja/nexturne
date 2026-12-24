@@ -359,8 +359,10 @@ internal fun StagedLyrics(
                         null
                     }
                 val zoom = s * (1f + wave * WAVE_ZOOM)
-                // one path for every word: switching between scaled and plain drew a one-frame pop
-                scale(zoom, zoom, pivot = Offset(x + drawn / 2f, baseline - lift)) {
+                // one path for every word: switching between scaled and plain drew a one-frame pop.
+                // The pivot is the word's own left edge on the row baseline: growing from the centre made
+                // the big word spread left and cover the word before it.
+                scale(zoom, zoom, pivot = Offset(x, baseline - lift)) {
                     when {
                         head >= from + n -> drawText(cell, color = ink, topLeft = topLeft, shadow = shadow)
                         head <= from -> drawText(cell, color = dim, topLeft = topLeft)
