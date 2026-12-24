@@ -103,6 +103,20 @@ class LyricsRepository private constructor(private val graph: AppGraph) {
 
     init {
         watchNetwork(graph.app)
+        dropStaleDocs()
+    }
+
+    /**
+     * Stored documents keep the times they were parsed with, so a parser fix reaches nothing until they are fetched
+     * again. 1: TTML documents parsed before the spatial-mix offset was skipped carry it (Ghost ran 836 ms late).
+     * Hand-made lyrics are kept.
+     */
+    private fun dropStaleDocs() {
+        graph.scope.launch {
+            if (graph.prefs.now(LyricsPrefs.DocVersion) >= DOC_VERSION) return@launch
+            dao.clearUnpinned()
+            graph.prefs.put(LyricsPrefs.DocVersion, DOC_VERSION)
+        }
     }
 
     private fun watchNetwork(context: Context) {
@@ -403,6 +417,9 @@ class LyricsRepository private constructor(private val graph: AppGraph) {
 
     companion object {
         private const val TAG = "NocturneLyrics"
+
+        /** Version of the stored lyric documents; see [dropStaleDocs]. */
+        private const val DOC_VERSION = 1
         const val MAX_HAND_MADE = 450
         const val MAX_PICKS = 400
         const val MAX_PREVIOUS_SONGS = 400

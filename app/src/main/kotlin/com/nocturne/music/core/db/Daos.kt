@@ -460,6 +460,9 @@ interface LyricsDao {
     @Query("UPDATE lyrics SET romanize = :on WHERE songId = :id")
     suspend fun setRomanize(id: String, on: Boolean)
 
+    @Query("DELETE FROM lyrics WHERE pinned = 0")
+    suspend fun clearUnpinned()
+
     @Query("UPDATE lyrics SET translation = :text, translationLang = :lang, translationMode = :mode WHERE songId = :id")
     suspend fun setTranslation(id: String, text: String?, lang: String?, mode: String?)
 

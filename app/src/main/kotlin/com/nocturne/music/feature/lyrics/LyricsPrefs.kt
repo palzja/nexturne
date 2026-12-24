@@ -35,6 +35,9 @@ object LyricsPrefs {
     /** "Lyrics on lock screen". */
     val LockScreen = Pref.bool("lyrics_lock_screen", false)
 
+    /** Bumped when the stored lyric documents must be fetched again (see [LyricsRepository] on start). */
+    val DocVersion = Pref.int("lyrics_doc_version", 0)
+
     // romanization (16.14)
     val RomanMain = Pref.bool("lyrics_roman_as_main", false)
     val RomanPerLine = Pref.bool("lyrics_roman_line_by_line", false)
