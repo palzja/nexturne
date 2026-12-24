@@ -1,12 +1,15 @@
 package com.nocturne.music.feature.appearance
 
 import android.os.Build
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -15,10 +18,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -31,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -107,6 +113,7 @@ internal object LookPage {
             }
         }
 
+    @OptIn(ExperimentalLayoutApi::class)
     @Composable
     fun Content(scope: SettingsScope) {
         val context = LocalContext.current
@@ -176,6 +183,7 @@ internal object LookPage {
                         when (it) {
                             NowPlayingLayout.VINYL -> R.string.look_layout_vinyl
                             NowPlayingLayout.POSTER -> R.string.look_layout_poster
+                            NowPlayingLayout.TAPE_DECK -> R.string.look_layout_tape_deck
                             else -> R.string.look_layout_default
                         },
                     ) },
@@ -188,6 +196,8 @@ internal object LookPage {
                 )
                 val layoutNow by prefs.state(NowPlayingPrefs.Layout)
                 if (layoutNow == NowPlayingLayout.TAPE_DECK) {
+                    val reelColorMode by prefs.state(NowPlayingPrefs.TapeDeckColorMode)
+                    val reelColor by prefs.state(NowPlayingPrefs.TapeDeckCustomColor)
                     ChoiceRow(
                         prefs, NowPlayingPrefs.TapeDeckFinish, R.string.look_tape_finish, ReelFinish.entries,
                         { stringResource(tapeFinishLabel(it)) },
@@ -198,6 +208,21 @@ internal object LookPage {
                         { stringResource(tapeColorModeLabel(it)) },
                         icon = AuIcons.Palette,
                     )
+                    if (reelColorMode == ReelColorMode.CUSTOM) {
+                        FlowRow(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            TAPE_REEL_SWATCHES.forEach { swatch ->
+                                Box(
+                                    Modifier.size(32.dp).clip(CircleShape).background(Color(swatch))
+                                        .border(if (swatch == reelColor) 2.dp else 1.dp, if (swatch == reelColor) Au.colors.text else Au.colors.line, CircleShape)
+                                        .clickable { prefs.put(NowPlayingPrefs.TapeDeckCustomColor, swatch) },
+                                )
+                            }
+                        }
+                    }
                     ChoiceRow(
                         prefs, NowPlayingPrefs.TapeDeckTapeColour, R.string.look_tape_color, TapeColour.entries,
                         { stringResource(if (it == TapeColour.BLACK) R.string.look_tape_color_black else R.string.look_tape_color_brown) },
@@ -408,3 +433,7 @@ private fun tapeCoverLabel(c: ReelCover): Int = when (c) {
     ReelCover.WHOLE_REEL -> R.string.look_tape_cover_whole
     ReelCover.FULL -> R.string.look_tape_cover_full
 }
+
+/** The reel colours offered in custom mode, the same set as ReChord's tape appearance editor. */
+private val TAPE_REEL_SWATCHES =
+    listOf(0xFFC53C54, 0xFFD39433, 0xFF278170, 0xFF33668D, 0xFF704D99, 0xFFE3D8BE, 0xFF14161A).map { it.toInt() }
