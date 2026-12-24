@@ -15,6 +15,7 @@ import com.nocturne.engine.model.Unplayable
 import com.nocturne.engine.net.BrowserAgents
 import com.nocturne.engine.net.Clients
 import com.nocturne.engine.stream.StreamResolver
+import com.nocturne.music.playback.jiosaavn.JioSaavn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -77,10 +78,16 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
     private val lookups = ConcurrentHashMap<String, Lookup>()
     private val excluded = ConcurrentHashMap<String, Long>()
     private val meta = ConcurrentHashMap<String, SongMeta>()
+    /** Songs JioSaavn did not hold (or failed to answer for), until when. */
+    private val saavnMiss = ConcurrentHashMap<String, Long>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val probeClient: OkHttpClient by lazy {
         http.newBuilder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(3, TimeUnit.SECONDS).callTimeout(4, TimeUnit.SECONDS).build()
+    }
+
+    init {
+        JioSaavn.init(http)
     }
 
     fun describe(videoId: String, title: String, artists: List<String>, durationSec: Int?) {
@@ -184,7 +191,9 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
         val tried = HashSet<String>()
         var lastReason = "no client gave audio"
         var ageRestricted = false
-        // the web-client mint first: on the networks that refuse the Apple clients (403) it is the reliable address
+        // the 320 kbps catalogue first when asked for: a miss falls through to YouTube, never blocks it
+        jiosaavn(videoId, stillCurrent)?.let { return it }
+        // the web-client mint next: on the networks that refuse the Apple clients (403) it is the reliable address
         InnerTubeXStreams.resolve(videoId)?.let { set ->
             val format = choose(set, videoId)
             if (format != null && endByteAnswers(format)) return store(videoId, set, format, null, stillCurrent)
@@ -222,6 +231,37 @@ class StreamUrlCache(private val youtube: YouTubeMusic, private val http: OkHttp
         }
         alternative(videoId, stillCurrent)?.let { return it }
         throw NoStreamException(videoId, lastReason, ageRestricted)
+    }
+
+    /**
+     * JioSaavn's 320 kbps stream when the setting is on and the quality in force is High; null falls through to
+     * YouTube. Downloads and other uploads are not substituted (shortcut: downloads stay on YouTube; upgrade if the
+     * download quality row should use JioSaavn too).
+     */
+    private suspend fun jiosaavn(videoId: String, stillCurrent: () -> Boolean): Entry? {
+        if (!prefs.now(PlaybackPrefs.HighSource) || effectiveQuality() != StreamQuality.HIGH) return null
+        if (videoId in prefs.now(QualityUpgrade.PinnedOriginal)) return null
+        if ((saavnMiss[videoId] ?: 0) > System.currentTimeMillis()) return null
+        val m = meta[videoId] ?: return null
+        val format = JioSaavn.find(m.title, m.artists, m.durationSec)
+        if (format == null || format.bitrate <= 0) {
+            // remember the miss so the next play of the song does not wait on the lookup again
+            saavnMiss[videoId] = System.currentTimeMillis() + 30 * 60_000
+            return null
+        }
+        val set =
+            StreamSet(
+                videoId = videoId,
+                formats = listOf(format),
+                expiresAt = System.currentTimeMillis() / 1000 + 30 * 60,
+                loudnessDb = null,
+                durationSec = m.durationSec,
+                title = m.title,
+                author = m.artists.firstOrNull(),
+                clientName = "jiosaavn",
+                userAgent = BrowserAgents.chrome140,
+            )
+        return store(videoId, set, format, null, stillCurrent)
     }
 
     private fun store(videoId: String, set: StreamSet, format: AudioFormat, alternativeId: String?, stillCurrent: () -> Boolean): Entry {

@@ -41,6 +41,8 @@
     <string name="playback_quality_wifi">Kualitas di Wi-Fi</string>
     <string name="playback_quality_mobile">Kualitas di data seluler</string>
     <string name="playback_quality_download">Kualitas unduhan</string>
+    <string name="playback_high_source">Sumber 320 kbps</string>
+    <string name="playback_high_source_desc">Pakai JioSaavn saat kualitas Tinggi. Kalau lagunya tidak ada di sana, tetap dari YouTube. Unduhan tidak berubah.</string>
     <string name="playback_quality_high">Tinggi</string>
     <string name="playback_quality_medium">Sedang</string>
     <string name="playback_quality_low">Hemat</string>

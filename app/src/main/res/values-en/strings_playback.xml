@@ -41,6 +41,8 @@
     <string name="playback_quality_wifi">Quality on Wi-Fi</string>
     <string name="playback_quality_mobile">Quality on mobile data</string>
     <string name="playback_quality_download">Download quality</string>
+    <string name="playback_high_source">320 kbps source</string>
+    <string name="playback_high_source_desc">Use JioSaavn when the quality is High. Songs it does not hold still come from YouTube. Downloads stay the same.</string>
     <string name="playback_quality_high">High</string>
     <string name="playback_quality_medium">Medium</string>
     <string name="playback_quality_low">Low</string>

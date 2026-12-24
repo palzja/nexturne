@@ -27,6 +27,12 @@ object PlaybackPrefs {
     val QualityDownload = Pref.enum("playback_quality_download", StreamQuality.HIGH)
     val DataSaver = Pref.bool("playback_data_saver", false)
     val DataSaverMobileOnly = Pref.bool("playback_data_saver_mobile_only", true)
+
+    /**
+     * Take JioSaavn's 320 kbps stream when the quality in force is Tinggi (ReChord's High rung). A song it does not
+     * hold, or a network that refuses it, falls back to YouTube; downloads are not substituted.
+     */
+    val HighSource = Pref.bool("playback_high_source", true)
     val Crossfade = Pref.bool("playback_crossfade", false)
     /** Whole seconds 1-15, stored as a float for the slider row. */
     val CrossfadeSeconds = Pref.float("playback_crossfade_seconds", 5f)

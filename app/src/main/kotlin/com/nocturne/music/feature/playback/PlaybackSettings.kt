@@ -121,6 +121,7 @@ private fun PlaybackSettingsContent(scope: SettingsScope) {
             QualityRow(prefs, PlaybackPrefs.QualityWifi, R.string.playback_quality_wifi, AuIcons.Wifi)
             QualityRow(prefs, PlaybackPrefs.QualityMobile, R.string.playback_quality_mobile, AuIcons.Bitrate)
             QualityRow(prefs, PlaybackPrefs.QualityDownload, R.string.playback_quality_download, AuIcons.Download)
+            SwitchRow(prefs, PlaybackPrefs.HighSource, R.string.playback_high_source, R.string.playback_high_source_desc, icon = AuIcons.Bitrate)
             SwitchRow(prefs, PlaybackPrefs.DataSaver, R.string.playback_data_saver, R.string.playback_data_saver_desc, icon = AuIcons.Drive)
             if (dataSaver) SwitchRow(prefs, PlaybackPrefs.DataSaverMobileOnly, R.string.playback_data_saver_mobile, icon = AuIcons.Wifi)
             SwitchRow(prefs, SoundPrefs.Normalization, R.string.sound_normalization, icon = AuIcons.Volume)
