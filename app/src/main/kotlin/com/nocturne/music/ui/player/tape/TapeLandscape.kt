@@ -62,7 +62,7 @@ internal fun TapeLandscape(
     val finish by graph.prefs.state(NowPlayingPrefs.TapeDeckFinish)
     val colorMode by graph.prefs.state(NowPlayingPrefs.TapeDeckColorMode)
     val customColor by graph.prefs.state(NowPlayingPrefs.TapeDeckCustomColor)
-    val tapeColor by graph.prefs.state(NowPlayingPrefs.TapeColour)
+    val tapeColor by graph.prefs.state(NowPlayingPrefs.TapeDeckTapeColour)
     val coverMode by graph.prefs.state(NowPlayingPrefs.TapeDeckCover)
     val wholeReels by graph.prefs.state(NowPlayingPrefs.TapeDeckWholeReels)
     val levelReels by graph.prefs.state(NowPlayingPrefs.TapeDeckReelsLevel)

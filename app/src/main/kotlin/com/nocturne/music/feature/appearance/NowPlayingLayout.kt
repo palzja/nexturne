@@ -46,7 +46,7 @@ object NowPlayingPrefs {
     val TapeDeckFinish = Pref.enum("look_tape_finish", ReelFinish.ALUMINUM)
     val TapeDeckColorMode = Pref.enum("look_tape_color_mode", ReelColorMode.NATURAL)
     val TapeDeckCustomColor = Pref.int("look_tape_custom_color", 0xFF33668D.toInt())
-    val TapeColour = Pref.enum("look_tape_color", TapeColour.BROWN)
+    val TapeDeckTapeColour = Pref.enum("look_tape_color", TapeColour.BROWN)
     val TapeDeckCover = Pref.enum("look_tape_cover", ReelCover.CENTER)
     val TapeDeckWholeReels = Pref.bool("look_tape_whole_reels", true)
     val TapeDeckReelsLevel = Pref.bool("look_tape_reels_level", false)

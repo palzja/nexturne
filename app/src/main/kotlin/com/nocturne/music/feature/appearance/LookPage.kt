@@ -199,7 +199,7 @@ internal object LookPage {
                         icon = AuIcons.Palette,
                     )
                     ChoiceRow(
-                        prefs, NowPlayingPrefs.TapeColour, R.string.look_tape_color, TapeColour.entries,
+                        prefs, NowPlayingPrefs.TapeDeckTapeColour, R.string.look_tape_color, TapeColour.entries,
                         { stringResource(if (it == TapeColour.BLACK) R.string.look_tape_color_black else R.string.look_tape_color_brown) },
                         icon = AuIcons.Palette,
                     )
